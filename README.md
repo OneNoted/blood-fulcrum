@@ -44,6 +44,10 @@ Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc agai
 
 Try `mise run run -- play @examples/cart.fcm examples/cart.keys`. The two [button controls](docs/controls.md) accelerate the carriage to 4 m/s, let it coast and bring it to rest in the receiving zone. Use `--csv` to see the motion at every tick.
 
+## Play an arcade machine
+
+Eight [arcade games](docs/arcade.md) pair timed goals with live buttons. Run a recorded solution with `mise run run -- arcade games/tram.fga games/runs/tram.keys`. Verify a complete entry with `mise run run -- referee games/tram.fga my-run.fga`. Each game includes its own mechanism and rules.
+
 ## Take a work order
 
 ![A player-built reduction gear passes the second of three gates in the offline job board](docs/reducer.png)

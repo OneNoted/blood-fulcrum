@@ -11,7 +11,9 @@ struct Verdict {
 
 fn trial_text(t: Trial) -> str {
     match t.outcome {
+        0 => "In progress",
         DELIVERED => "Delivered",
+        OUT_OF_KEYS => "Button budget exceeded",
         TRIPPED => "Guard S${t.blocked} tripped",
         EXPIRED => "Deadline reached",
         OBSTRUCTED => "Shape ${t.blocked} starts inside another part",
@@ -27,7 +29,8 @@ fn verdict(j: WorkOrder, t: Trial, json: bool) -> str {
             result: summary, cost: j.spent, budget: j.budget, deadline: j.deadline, stages: j.stages, trial: t,
         })
     }
-    let text = "$summary    ${t.tick}/${j.deadline} ticks    ${j.spent}/${j.budget} credits"
+    let unit = if j.arcade { "presses" } else { "credits" }
+    let text = "$summary    ${t.tick}/${j.deadline} ticks    ${j.spent}/${j.budget} $unit"
     for i in 0..j.stages {
         let g = j.goals[i]
         let label = if g.hold { "hold" } else { "trip" }
@@ -36,14 +39,14 @@ fn verdict(j: WorkOrder, t: Trial, json: bool) -> str {
         else if i == t.stage { text.push("${t.progress}/${g.amount}") }
         else { text.push("pending") }
     }
-    text.push("\n${t.stars}/3 stars    ${t.score} points    targets ${j.par_cost} credits and ${j.par_ticks} ticks")
+    text.push("\n${t.stars}/3 stars    ${t.score} points    targets ${j.par_cost} $unit and ${j.par_ticks} ticks")
     text
 }
 
 fn check_regular(path: str) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     let stat = std.sys.Fs.stat(path)?
     if !(stat.kind is .File) || stat.len > PLAN_LIMIT {
-        fail Invalid { why: "expected a regular work order or build of at most 65536 bytes" }
+        fail Invalid { why: "expected a regular file of at most 65536 bytes" }
     }
 }
 

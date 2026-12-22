@@ -18,7 +18,7 @@ fn write_progress(t: Trial, mut card: [f64]) {
 
 fn write_card(j: WorkOrder, t: Trial, mut card: [f64]) {
     for k in 0..CARD_WORDS { card[k] = 0.0 }
-    card[0] = 1.0
+    card[0] = if j.arcade { 2.0 } else { 1.0 }
     card[1] = j.deadline.to_f64()
     card[2] = j.budget.to_f64()
     card[3] = j.par_cost.to_f64()
@@ -47,7 +47,8 @@ fn write_card(j: WorkOrder, t: Trial, mut card: [f64]) {
 }
 
 fn restore_terms(w: World, card: [f64], mut j: WorkOrder) -> bool {
-    if card[0] != 1.0 { return false }
+    let version = if j.arcade { 2.0 } else { 1.0 }
+    if card[0] != version { return false }
     for i in 1..14 { if !natural(card[i], PLAN_LIMIT) { return false } }
     j.deadline = card[1].to_u64()
     j.budget = card[2].to_u64()
@@ -98,7 +99,8 @@ fn restore_splits(j: WorkOrder, card: [f64], mut t: Trial) -> bool {
 }
 
 fn restore_progress(w: World, j: WorkOrder, card: [f64], mut t: Trial) -> bool {
-    if !natural(card[112], STRAINED) || card[113] != w.tick.to_f64() ||
+    let ceiling = if j.arcade { OUT_OF_KEYS } else { STRAINED }
+    if !natural(card[112], ceiling) || card[113] != w.tick.to_f64() ||
         !natural(card[114], j.stages) || !natural(card[115], 14400) || !natural(card[116], MAX_PARTS) {
         return false
     }
@@ -118,6 +120,7 @@ fn restore_progress(w: World, j: WorkOrder, card: [f64], mut t: Trial) -> bool {
     if t.outcome == TRIPPED {
         return t.blocked > 0 && t.blocked <= j.base.sensors && j.guards[t.blocked - 1] && w.sensors[t.blocked - 1].on
     }
+    if t.outcome == OUT_OF_KEYS { return t.tick > 0 && t.blocked <= 4 && t.blocked + j.spent > j.budget }
     if t.blocked != 0 || (t.outcome == EXPIRED && t.tick != j.deadline) { return false }
     t.outcome != 0 || t.tick < j.deadline
 }

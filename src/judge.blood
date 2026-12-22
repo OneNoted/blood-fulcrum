@@ -6,6 +6,7 @@ const EXPIRED: u64 = 3
 const OVERLOADED: u64 = 4
 const OBSTRUCTED: u64 = 5
 const STRAINED: u64 = 6
+const OUT_OF_KEYS: u64 = 7
 
 pub copy struct Trial {
     outcome: u64 = 0,
@@ -95,7 +96,7 @@ pub fn score_tick(w: World, j: WorkOrder, mut t: Trial) {
 pub fn trial_step(mut w: World, mut c: Solver, j: WorkOrder, mut t: Trial) {
     if t.outcome != 0 { return }
     tick(mut w, mut c)
-    if c.omitted != 0 {
+    if c.omitted != 0 || c.air.stalled {
         t.tick = w.tick
         t.outcome = OVERLOADED
         return

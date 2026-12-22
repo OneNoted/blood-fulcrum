@@ -160,6 +160,14 @@ Button sensors use offset 2 of their sensor row for the key number. Offset 6 is 
 
 `decode_recording(frame, count, bytes, length, output, 14403, diagnostic, 3)` validates a complete text recording against the connected buttons. The output and diagnostic are arrays of 32-bit unsigned integers. Outputs 0–2 are the duration, change count and individual press count. One complete mask per tick follows. On invalid input only the diagnostic changes. It contains line, column and error code. Codes 15 and 16 describe a bad recording header and a bad transition respectively.
 
+## Arcade games
+
+`load_game(bytes, length, frame, 6208, card, 128, inputs, 14403, why, 3)` reads a [game with an optional run](arcade.md). The machine starts at tick zero. The input array and diagnostic use the same format as `decode_recording`. The scorecard follows the [work order layout](#work-orders) with version 2 at offset 0. Costs are individual presses. Offsets 7 and 8 mark the start of the arcade terms and play header in bytes. Positions 14 and 15 hold the connected and held masks. Stock slots are unused.
+
+`advance_game(frame, 6208, card, 128, mask, ticks)` holds a complete mask for the requested interval, stopping on the first result. It checks the number of presses and held levels against the restored buttons. For a live run use the player’s mask each tick. For replay use each input row, combining identical masks if desired. Save card and frame together to rewind. Code 7 in the outcome field means that a proposed set of new presses would have exceeded the budget. The blocked field gives the size of that rejected press.
+
+`referee(reference, referenceLength, submission, submissionLength, card, 128, why, 3)` compares both sets of terms and replays the submitted controls from scratch. The return value describes input validity. Check the outcome at card index 112 for victory or loss and index 113 for the actual tick reached. A valid recording can stop before a result. In that case the outcome is zero.
+
 ## Flight records
 
 Use `flight_tick(frame, count, output, 290)` on a [flight-enabled machine](engine.md#continuous-flight) to advance one tick and save every swept impact. Output 0 gives the record count, output 1 indicates saturation. Starting at 2, each record takes nine doubles. They hold time as a fraction of the current tick, part numbers A and B starting at 1, point X and Y, normal X and Y, normal and tangential impulses. The normal points from A towards B.

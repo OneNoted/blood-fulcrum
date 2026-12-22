@@ -18,6 +18,7 @@ fn problem_text(code: u64) -> str {
         14 => "the supplied machine or work order has changed",
         15 => "expected play 1 STEPS with at most 14400 ticks and connected buttons",
         16 => "expected an increasing tick and a changed mask using only connected buttons",
+        17 => "expected arcade 1 TICKS PRESSES PAR_PRESSES PAR_TICKS, connected buttons, goals and a play header within the deadline",
         _ => "invalid plan",
     }
 }

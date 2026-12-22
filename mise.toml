@@ -107,3 +107,7 @@ run = "node tools/shot-test.mjs"
 [tasks.test-buttons]
 depends = ["wasm"]
 run = "node tools/button-test.mjs"
+
+[tasks.test-arcade]
+depends = ["wasm"]
+run = "node tools/arcade-test.mjs"

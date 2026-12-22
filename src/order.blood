@@ -19,6 +19,8 @@ pub copy struct Requirement {
 }
 
 pub copy struct WorkOrder {
+    arcade: bool = false,
+    build_row: u64 = 0,
     deadline: u64 = 0,
     budget: u64 = 0,
     par_cost: u64 = 0,
@@ -49,7 +51,7 @@ fn valid_terms(j: WorkOrder) -> bool {
 
 fn contract_line(word: [u8], ins: Instruction, mut j: WorkOrder) -> u64 {
     let a = ins.args
-    if same_word(word, b"order") {
+    if same_word(word, b"order") || same_word(word, b"arcade") {
         if j.deadline != 0 || a[0] != 1.0 { return 9 }
         for i in 1..5 { if !natural(a[i], 14400) { return 9 } }
         j.deadline = a[1].to_u64()
@@ -99,6 +101,12 @@ fn any_stock(j: WorkOrder) -> bool {
 }
 
 fn parse_contract(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
+    parse_spec(source, false, mut w, mut j)
+}
+
+fn parse_spec(source: [u8], arcade: bool, mut w: World, mut j: WorkOrder) -> Fault {
+    j.arcade = arcade
+    let invalid = if arcade { 17u64 } else { 9u64 }
     if source.len() > PLAN_LIMIT { return Fault { line: 1, column: 1, code: 8 } }
     let begin = 0u64
     let row = 0u64
@@ -114,23 +122,30 @@ fn parse_contract(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
         let cursor = start
         while cursor < line.len() && !padding(line[cursor]) { cursor += 1 }
         let word = line[start..cursor]
+        let header = if arcade { same_word(word, b"arcade") } else { same_word(word, b"order") }
         if j.deadline == 0 {
-            if !same_word(word, b"order") { continue }
+            if !header { continue }
             let issue = parse_plan(source[0..offset], mut w)
             if issue.code != 0 { return issue }
             j.base = remember_stock(w)
             j.order_at = offset
         }
-        if same_word(word, b"allow") {
+        if arcade && same_word(word, b"play") {
+            if j.stages == 0 || connected_keys(w) == 0 { return Fault { line: row, column: start + 1, code: 17 } }
+            j.build_at = offset
+            j.build_row = row
+            return Fault {}
+        }
+        if !arcade && same_word(word, b"allow") {
             let issue = read_stock(line, row, cursor, mut j)
             if issue.code != 0 { return issue }
             continue
         }
         let n = 0u64
-        if same_word(word, b"order") { n = 5 }
+        if header { n = 5 }
         else if same_word(word, b"avoid") { n = 1 }
         else if same_word(word, b"hold") || same_word(word, b"trip") { n = 2 }
-        else if !same_word(word, b"build") { return Fault { line: row, column: start + 1, code: 9 } }
+        else if arcade || !same_word(word, b"build") { return Fault { line: row, column: start + 1, code: invalid } }
         let ins = Instruction {}
         let issue = numeric_fields(line, row, start, cursor, n, mut ins)
         if issue.code != 0 { return issue }
@@ -140,9 +155,9 @@ fn parse_contract(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
             return build_order(source[j.build_at..source.len()], row, mut w, mut j)
         }
         let code = contract_line(word, ins, mut j)
-        if code != 0 { return Fault { line: row, column: start + 1, code: code } }
+        if code != 0 { return Fault { line: row, column: start + 1, code: if code == 9 { invalid } else { code } } }
     }
-    Fault { line: row, column: 1, code: 9 }
+    Fault { line: row, column: 1, code: invalid }
 }
 
 pub fn read_order(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
