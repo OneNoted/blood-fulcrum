@@ -66,24 +66,47 @@ fn rack() -> World {
     w
 }
 
+pub fn preset(id: u64) -> World {
+    match id {
+        1 => throw_disc(),
+        2 => exchange(),
+        3 => rebound(),
+        4 => incline(),
+        5 => tower(),
+        6 => rack(),
+        7 => pendulum(),
+        8 => bungee(),
+        9 => oscillator(),
+        10 => hanging_chain(),
+        11 => footbridge(),
+        12 => motor_bench(),
+        13 => reducer(),
+        14 => piston_press(),
+        15 => eccentric(),
+        16 => turnstile(),
+        _ => World {},
+    }
+}
+
 fn experiment(name: str) -> World fails { Invalid } {
-    match name {
-        "throw" => throw_disc(),
-        "exchange" => exchange(),
-        "bounce" => rebound(),
-        "ramp" => incline(),
-        "tower" => tower(),
-        "rack" => rack(),
-        "pendulum" => pendulum(),
-        "cable" => bungee(),
-        "spring" => oscillator(),
-        "chain" => hanging_chain(),
-        "bridge" => footbridge(),
-        "drive" => motor_bench(),
-        "gears" => reducer(),
-        "press" => piston_press(),
-        "eccentric" => eccentric(),
-        "turnstile" => turnstile(),
+    let id = match name {
+        "throw" => 1u64,
+        "exchange" => 2u64,
+        "bounce" => 3u64,
+        "ramp" => 4u64,
+        "tower" => 5u64,
+        "rack" => 6u64,
+        "pendulum" => 7u64,
+        "cable" => 8u64,
+        "spring" => 9u64,
+        "chain" => 10u64,
+        "bridge" => 11u64,
+        "drive" => 12u64,
+        "gears" => 13u64,
+        "press" => 14u64,
+        "eccentric" => 15u64,
+        "turnstile" => 16u64,
         _ => fail Invalid { why: "unknown experiment, use --help for the list" },
     }
+    preset(id)
 }

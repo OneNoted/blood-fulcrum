@@ -33,3 +33,13 @@ run = "python3 tools/drives.py"
 
 [tasks.test-dyno]
 run = "python3 tools/dynamometer.py"
+
+[tasks.wasm]
+run = [
+    "mkdir -p build",
+    "transfusion build fulcrum.main --target wasm32-unknown-unknown -o build/fulcrum.wasm",
+]
+
+[tasks.differential]
+depends = ["wasm"]
+run = "node tools/differential.mjs"

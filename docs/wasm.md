@@ -1,0 +1,39 @@
+# WebAssembly interface
+
+`mise run wasm` builds an import-free `build/fulcrum.wasm`. The engine is deterministic at 120 Hz. A host owns the storage for each machine, so it can copy a snapshot, alternate between several experiments or undo a change by restoring previous bytes.
+
+```js
+const e = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
+const count = e.machine_words()
+const p = e.blood_alloc(count * 8, 8)
+const state = new Float64Array(e.memory.buffer, p, count)
+if (e.machine(14, p, count)) throw Error("Cannot build press")
+if (e.run_ticks(p, count, 130)) throw Error("Cannot run press")
+console.log(state[1], state[32])
+```
+
+Always pass the address and the number of elements, not the byte count, for a slice. Recreate typed views if allocating more buffers grows the memory. Use disjoint slices.
+
+## Calls
+
+- `machine(id, p, count)` resets a buffer to a preset. Choose 0 for an empty workshop. IDs 1–16 are throw, exchange, bounce, ramp, tower, rack, pendulum, cable, spring, chain, bridge, drive, gears, press, eccentric and turnstile.
+- `run_ticks(p, count, n)` advances by up to 14400 ticks. Splitting a run into several calls produces the same state. A zero count of ticks validates the simulation inputs without writing.
+- `machine_pick(p, count, x, y)` returns the one-based body ID at a world point or zero for an empty spot or invalid state.
+
+Status calls return 0 for success, 1 for a short buffer, 2 for an invalid argument and 3 for inconsistent state. A failed operation leaves the buffer intact. Treat a frame as local simulation memory. Counts, owners, endpoints, flags, axis lengths, signs and numeric ranges are checked. Calculated fields such as energy are outputs. Use the complete machine when copying state.
+
+## Layout
+
+Each frame is 5232 doubles. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.
+
+| Base | Row size | Records | Fields in order |
+| --- | --- | --- | --- |
+| 0 | 16 | Header | Format 1, elapsed ticks, body count, part count, link count, gravity x and y, contact pair count, omitted pairs, kinetic energy, gravitational potential, elastic energy, linear momentum x and y, angular momentum, contact site count |
+| 16 | 8 | Bodies | Centre x and y, angle, velocity x and y, spin, inverse mass, inverse inertia |
+| 400 | 16 | Parts | Body ID, disc flag, half width and half height, local position x and y, local axis x and y, density, bounce, grip, world position x and y, world axis x and y, reserved |
+| 1680 | 26 | Links | Kind, body A and B, local anchors A and B with two components each, rest length, stiffness, damping, target speed, torque cap, ratio, phase, local axis x and y, world points A and B, force on B x and y, torque on B, position error, angle error, relative spin |
+| 2928 | 8 | Contact sites | Fixture indices A and B, unit normal x and y, position x and y, normal impulse and signed tangent impulse |
+
+A link kind is 1 for pin, 2 for rod, 3 for cable, 4 for spring, 5 for guide and 6 for gears. The part axis is the direction of local positive x. Rotating it by a quarter turn gives local y. The disc radius fills both half extents. Read [the mechanics guide](engine.md) for signs, units, constraint behaviour and limits.
+
+Use `mise run differential` with Node.js 22 or newer to compare body states, constraint diagnostics and split runs against the native CLI.

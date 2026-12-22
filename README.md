@@ -13,6 +13,8 @@ mise run test
 mise run run -- --help
 ```
 
+For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](docs/wasm.md). The module has no imports. `mise run differential` compares native and WebAssembly trajectories with Node.js 22 or newer.
+
 ## Run an experiment
 
 ```sh
