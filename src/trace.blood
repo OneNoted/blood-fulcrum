@@ -21,6 +21,11 @@ fn channel(name: str) -> u32 {
         "error" => 17u32,
         "rate" => 18u32,
         "power" => 19u32,
+        "reading" => 20u32,
+        "active" => 21u32,
+        "trips" => 22u32,
+        "held" => 23u32,
+        "peak" => 24u32,
         _ => 0u32,
     }
 }
@@ -37,7 +42,7 @@ fn scope_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails
     let stride = step_count(std.sys.Env.arg(5) ?? "1")?
     if stride == 0 { fail Invalid { why: "stride must be positive" } }
     let c = Solver {}
-    let data = [0.0; 5232]
+    let data = [0.0; 6208]
     let out = [0.0; 2]
     loop {
         pack(w, c, mut data)

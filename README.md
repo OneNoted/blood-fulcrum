@@ -69,6 +69,15 @@ Try `mise run run -- demo press 130` to inspect a slider near the end of its ret
 
 See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 
+## Count crossings and detect loads
+
+```sh
+mise run run -- run examples/reader.fcm 120 --json
+mise run run -- scope @examples/reader.fcm trips 1 150 3
+```
+
+The [reader](examples/reader.fcm) counts three lanes with finite optical beams and an occupancy zone. Its first beam trips at 0.4, 0.75 and 1 second. A load switch can also watch any link and a timer produces periodic pulses. See [instruments](docs/plans.md#instruments) for thresholds, polarity and timing. Run `mise run test-instruments` for independent event and motion checks.
+
 ## Trace a signal
 
 ```sh

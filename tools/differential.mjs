@@ -49,7 +49,7 @@ for (let id=1; id<counts.length; id++) {
 
 assert.equal(e.machine(14,row,words),0)
 const before = a.slice()
-for(const [key,value] of [[0,2],[1,1.3],[2,49],[3,-1],[4,100],[5,NaN],[16,Infinity],[21,-Infinity],
+for(const [key,value] of [[0,3],[1,1.3],[2,49],[3,-1],[4,100],[5,NaN],[16,Infinity],[21,-Infinity],
         [22,0],[400,0],[401,0.5],[402,-.2],[406,0.7],[408,-1],[409,2],
         [1680,0],[1681,99],[1682,.1],[1691,-1],[1690,NaN],[1680+26*3+14,0]]) {
     a.set(before)
@@ -60,6 +60,11 @@ for(const [key,value] of [[0,2],[1,1.3],[2,49],[3,-1],[4,100],[5,NaN],[16,Infini
     assert.equal(e.machine_pick(row,words,0,0),0)
 }
 
+a.set(before)
+a[0]=2
+const incomplete=a.slice()
+assert.equal(e.run_ticks(row,words,10),1)
+assert.deepEqual(a,incomplete)
 a.set(before)
 assert.equal(e.run_ticks(row,words-1,2),1)
 assert.equal(e.machine(17,row,words),2)

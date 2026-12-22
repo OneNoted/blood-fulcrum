@@ -48,6 +48,7 @@ fn recalculate(mut w: World, id: u64) -> bool {
 }
 
 fn remove_link(mut w: World, index: u64) {
+    prune_targets(mut w, index + 1, true)
     for k in index + 1..w.link_count { w.links[k - 1] = w.links[k] }
     w.link_count -= 1
     w.links[w.link_count] = Link {}
@@ -64,17 +65,15 @@ fn erase_body(mut w: World, id: u64) {
     }
     for i in keep..w.size { w.parts[i] = Part {} }
     w.size = keep
-    keep = 0
-    for i in 0..w.link_count {
-        let link = w.links[i]
-        if link.a == id || link.b == id { continue }
-        if link.a > id { link.a -= 1 }
-        if link.b > id { link.b -= 1 }
-        w.links[keep] = link
-        keep += 1
+    prune_targets(mut w, id, false)
+    let links = w.link_count
+    for i in 0..links {
+        let k = links - 1 - i
+        let link = w.links[k]
+        if link.a == id || link.b == id { remove_link(mut w, k); continue }
+        if link.a > id { w.links[k].a -= 1 }
+        if link.b > id { w.links[k].b -= 1 }
     }
-    for i in keep..w.link_count { w.links[i] = Link {} }
-    w.link_count = keep
     for i in id + 1..w.count + 1 { w.bodies[i - 1] = w.bodies[i] }
     w.bodies[w.count] = Body {}
     w.count -= 1

@@ -1,5 +1,5 @@
 const e = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)))).exports
-const count=e.machine_words()
+const count=e.automation_words()
 const alloc=n=>e.blood_alloc(n,8)
 const runningFrame=alloc(8*count), spareFrame=alloc(8*count)
 const planStore=alloc(65536), errors=alloc(12), result=alloc(1158*8)

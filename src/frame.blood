@@ -120,4 +120,5 @@ fn pack(w: World, c: Solver, mut data: [f64]) {
     for i in 0..w.size { write_part(w, i, mut data) }
     for i in 0..w.link_count { write_link(w, c, i, mut data) }
     write_sites(c, mut data)
+    if data.len() >= AUTOMATION_WORDS { write_automation(w, mut data) }
 }

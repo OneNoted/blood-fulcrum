@@ -5,6 +5,7 @@ struct Snapshot {
     time: f64,
     bodies: Vec<Body>,
     links: Vec<Load>,
+    sensors: Vec<Sensor>,
     contacts: u64,
     omitted: u64,
     totals: Totals,
@@ -21,8 +22,10 @@ fn snapshot(w: World, c: Solver) -> Snapshot {
     for i in 1..w.count + 1 { bodies.push(w.bodies[i]) }
     let links: Vec<Load> = []
     for i in 0..w.link_count { links.push(load_at(w, c, i)) }
+    let sensors: Vec<Sensor> = []
+    for i in 0..w.sensor_count { sensors.push(w.sensors[i]) }
     Snapshot {
-        tick: w.tick, time: w.tick.to_f64() * DT, bodies: bodies, links: links,
+        sensors: sensors, tick: w.tick, time: w.tick.to_f64() * DT, bodies: bodies, links: links,
         contacts: c.count, omitted: c.omitted, totals: totals(w),
     }
 }
@@ -42,6 +45,11 @@ fn table_text(w: World, c: Solver) -> str {
             out.push("   ${reading(load.torque)} N·m")
         }
         if link.kind == SLIDE || link.kind == GEAR { out.push("   ${reading(load.angle_error)} rad") }
+    }
+    for i in 0..w.sensor_count {
+        let s = w.sensors[i]
+        let active = if s.on { "on" } else { "off" }
+        out.push("\nSensor ${i + 1}   $active   ${reading(s.value)} now   ${s.trips} trips   ${s.held} ticks high")
     }
     let sum = totals(w)
     out.push("\nKinetic ${reading(sum.kinetic)} J    potential ${reading(sum.potential)} J")

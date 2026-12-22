@@ -25,6 +25,15 @@ const UNLINK: u64 = 21
 const PIVOT: u64 = 22
 const RATIO: u64 = 23
 const TENSION: u64 = 24
+const PUT_ZONE: u64 = 25
+const PUT_BEAM: u64 = 26
+const PUT_LIMIT: u64 = 27
+const PUT_TIMER: u64 = 28
+const EDIT_ZONE: u64 = 29
+const EDIT_BEAM: u64 = 30
+const EDIT_LIMIT: u64 = 31
+const EDIT_TIMER: u64 = 32
+const DISCARD: u64 = 33
 
 copy struct Instruction {
     op: u64 = 0,
@@ -68,6 +77,15 @@ fn opcode(s: [u8]) -> u64 {
     if same_word(s, b"pivot") { return PIVOT }
     if same_word(s, b"ratio") { return RATIO }
     if same_word(s, b"tension") { return TENSION }
+    if same_word(s, b"zone") { return PUT_ZONE }
+    if same_word(s, b"beam") { return PUT_BEAM }
+    if same_word(s, b"limit") { return PUT_LIMIT }
+    if same_word(s, b"timer") { return PUT_TIMER }
+    if same_word(s, b"editzone") { return EDIT_ZONE }
+    if same_word(s, b"editbeam") { return EDIT_BEAM }
+    if same_word(s, b"editlimit") { return EDIT_LIMIT }
+    if same_word(s, b"edittimer") { return EDIT_TIMER }
+    if same_word(s, b"discard") { return DISCARD }
     0
 }
 
@@ -97,6 +115,15 @@ fn arity(op: u64) -> u64 {
         PIVOT => 3,
         RATIO => 2,
         TENSION => 4,
+        PUT_ZONE => 5,
+        PUT_BEAM => 6,
+        PUT_LIMIT => 3,
+        PUT_TIMER => 3,
+        EDIT_ZONE => 6,
+        EDIT_BEAM => 7,
+        EDIT_LIMIT => 4,
+        EDIT_TIMER => 4,
+        DISCARD => 1,
         _ => 0,
     }
 }

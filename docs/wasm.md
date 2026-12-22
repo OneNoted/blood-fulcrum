@@ -80,9 +80,17 @@ Pass a [plan](plans.md) to `blueprint(bytes, byteCount, p, count, diagnostics, 3
 
 Run `mise run test-plans` to compare assembled machines and diagnostics with the native file reader.
 
+## Sensor extension
+
+Allocate `automation_words()` doubles (6208) when importing plans that may include [instruments](plans.md#instruments). Sensor-free plans still accept the original `machine_words()` capacity and use format 1. Instrumented plans use format 2 and return 1 for a short buffer without changing the machine or diagnostic. Frame layout through offset 5231 is identical for both formats apart from the format number.
+
+Offset 5232 holds sensor count. Up to 24 records of 24 doubles start at 5248. In order they contain kind (1 zone, 2 beam, 3 load limit, 4 timer), target, two x/y pairs, beam direction, high flag, reading, trip count, last trip tick, last falling tick, cumulative ticks high, consecutive ticks high, last detected body, peak reading and reserved space. For a zone the pairs are centre and full size. For a beam they are the two endpoints. A limit stores its upper and lower threshold in the first pair. A timer stores first tick, period and width in the first three slots after target.
+
+Scope metrics 20–24 take the sensor ID and read `reading`, `active`, `trips`, `held` (seconds) or `peak`. A single beam pulse lasts one tick. Use the cumulative trip count with a slower sample rate.
+
 ## Layout
 
-Each frame is 5232 doubles. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.
+A basic machine uses 5232 doubles. Use `automation_words()` for instrumented machines. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.
 
 | Base | Row size | Records | Fields in order |
 | --- | --- | --- | --- |

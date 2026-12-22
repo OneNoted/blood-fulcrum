@@ -70,6 +70,27 @@ unlink LINK
 
 When the centre of mass changes, the original world locations of the other fixtures and all joint anchors stay fixed. Velocities at points on the body stay continuous. For example, a body spinning at 2 rad/s whose centre moves 0.5 m to the right gains 1 m/s of upward centre velocity.
 
+## Instruments
+
+Sensors sample the completed tick without applying any forces. They begin off at tick zero. Up to 24 instruments share a list of IDs starting at 1. The first example counts moving bodies entering a rectangle two metres wide and one metre tall. The second catches their centres crossing a vertical beam from left to right.
+
+```text
+zone 0 0 3 2 1
+beam 0 4 1 4 5 -1
+limit 1 80 50
+timer 30 120 12
+```
+
+- `zone BODY X Y WIDTH HEIGHT` tests actual fixture overlap with a fixed rectangle at the given centre. The reading is the number of bodies inside. A compound counts once. An empty-to-occupied change counts one trip.
+- `beam BODY AX AY BX BY DIRECTION` counts centres that crossed the finite segment since the previous tick, including crossings between samples. A body arriving on the beam counts on arrival. Use 0 for either direction, 1 for crossing from right to left when looking from A to B and −1 for the reverse. Simultaneous crossings count separately.
+- `limit LINK HIGH LOW` watches the magnitude of the link reaction in newtons. A reading at or above HIGH trips the switch. It stays high until the force is at or below LOW. Supply a lower reset threshold to avoid chatter.
+- `timer FIRST PERIOD WIDTH` produces pulses starting on tick FIRST, repeating every PERIOD ticks and lasting WIDTH ticks. All three are positive integers. The width must be less than the period.
+- BODY 0 watches all moving bodies. A positive BODY watches that body alone. A zone width and height must each be between 0.02 and 200 m. A beam must be at least 0.02 m long. Zone overlap is sampled and can miss a very fast passage. Use a beam if the crossing itself matters.
+
+To change an instrument in place prefix the instruction with `edit` and insert its ID. For example `edittimer 4 60 120 30` changes the fourth sensor. `discard 3` removes the third and closes the gap. Deleting a watched link or body also removes the affected sensor.
+
+Try `mise run run -- scope @examples/reader.fcm trips 1 150 3` to trace objects crossing the first beam of a [two-gate counter](../examples/reader.fcm). The three lane speeds give crossing ticks 48, 90 and 120. Use `reading` for the live input, `active` for a zero or one, `held` for total seconds high, or `peak` for the largest input. The JSON snapshot includes the last trip, last falling edge and uninterrupted high duration in ticks.
+
 ## Examples
 
 - [Geared feed](../examples/feed.fcm) couples two discs to a connecting rod, a guided slide and a return spring.

@@ -1,0 +1,42 @@
+namespace fulcrum
+
+test "only instrumented plans require an extended frame" {
+    let a = [91.0; 5232]
+    let diag = [47u32; 3]
+    assert machine_words() == 5232u32 && automation_words() == 6208u32
+    assert blueprint(b"fulcrum 1 0\ntimer 1 5 2", mut a, mut diag) == SHORT
+    assert diag[0] == 47u32 && a[0] == 91.0 && a[5231] == 91.0
+    assert blueprint(b"fulcrum 1 0", mut a, mut diag) == OK
+    assert a[0] == 1.0 && a[1] == 0.0
+    a[0] = 2.0
+    assert run_ticks(mut a, 2u32) == SHORT
+}
+
+test "instrument history is stable through repeated restore and single tick updates" {
+    let a = [0.0; 6208]
+    let b = [0.0; 6208]
+    let diag = [0u32; 3]
+    let text = b"fulcrum 1 1\nbeam 1 -2 0 -2 10 0\nzone 1 -1 4 5 3\ntimer 10 15 3"
+    assert blueprint(text, mut a, mut diag) == OK && a[0] == 2.0
+    assert blueprint(text, mut b, mut diag) == OK && b[5232] == 3.0
+    assert run_ticks(mut a, 83u32) == OK
+    assert run_ticks(mut b, 61u32) == OK
+    assert run_ticks(mut b, 1u32) == OK
+    assert run_ticks(mut b, 21u32) == OK
+    for i in 0..6208 { assert a[i] == b[i] }
+    let out = [0.0; 2]
+    assert bench_sample(a, channel("trips"), 1u32, mut out) == OK && out[1] == 1.0
+    assert bench_sample(a, channel("held"), 3u32, mut out) == OK && close(out[1], 15.0 / 120.0)
+    assert bench_sample(a, channel("trips"), 4u32, mut out) == BAD_INPUT
+    assert machine(7u32, mut a) == OK && a[0] == 1.0 && a[5232] == 0.0
+}
+
+test "corrupt sensor targets, state and timers cannot step or partially replace a frame" {
+    let a = [0.0; 6208]
+    let diag = [0u32; 3]
+    for k in [5232u64, 5248u64, 5249u64, 5251u64, 5255u64, 5257u64, 5259u64] {
+        assert blueprint(b"fulcrum 1 0\ntimer 1 5 2", mut a, mut diag) == OK
+        a[k] = -1.5
+        assert run_ticks(mut a, 1u32) == BAD_STATE && a[k] == -1.5 && a[1] == 0.0
+    }
+}

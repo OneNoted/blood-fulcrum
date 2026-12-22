@@ -13,6 +13,7 @@ pub struct Solver {
     shapes: [Shape; 80] = [Shape {}; 80],
     boxes: [Bounds; 80] = [Bounds {}; 80],
     start: [Body; 49] = [Body {}; 49],
+    before: [V; 49] = [V {}; 49],
     contacts: [Pair; 144] = [Pair {}; 144],
     joints: [JointStep; 48] = [JointStep {}; 48],
     count: u64 = 0,
@@ -131,6 +132,9 @@ fn separate(mut w: World, c: Solver) {
 }
 
 pub fn tick(mut w: World, mut c: Solver) {
+    if w.sensor_count > 0 {
+        for i in 1..w.count + 1 { c.before[i] = w.bodies[i].at }
+    }
     integrate(mut w)
     detect(w, mut c)
     if c.count + w.link_count > 0 {
@@ -156,6 +160,7 @@ pub fn tick(mut w: World, mut c: Solver) {
         }
     }
     w.tick += 1
+    if w.sensor_count > 0 { sample_sensors(mut w, c) }
 }
 
 pub fn advance(mut w: World, mut c: Solver, ticks: u64) {

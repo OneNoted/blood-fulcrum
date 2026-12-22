@@ -1,0 +1,125 @@
+namespace fulcrum
+
+const MAX_SENSORS: u64 = 24
+const ZONE: u64 = 1
+const BEAM: u64 = 2
+const LIMIT: u64 = 3
+const TIMER: u64 = 4
+
+pub copy struct Sensor {
+    kind: u64 = 0,
+    target: u64 = 0,
+    a: V = V {},
+    b: V = V {},
+    sense: f64 = 0.0,
+    on: bool = false,
+    value: f64 = 0.0,
+    trips: u64 = 0,
+    last: u64 = 0,
+    fell: u64 = 0,
+    held: u64 = 0,
+    streak: u64 = 0,
+    body: u64 = 0,
+    peak: f64 = 0.0,
+}
+
+fn sensor_target(w: World, s: Sensor) -> bool {
+    if s.kind == TIMER { return s.target == 0 }
+    if s.kind == LIMIT { return s.target > 0 && s.target <= w.link_count }
+    s.target <= w.count
+}
+
+fn valid_setting(s: Sensor) -> bool {
+    if s.kind == ZONE {
+        return world_point(s.a) && s.b.x >= 0.02 && s.b.y >= 0.02 && s.b.x <= 200.0 && s.b.y <= 200.0
+    }
+    if s.kind == BEAM {
+        return world_point(s.a) && world_point(s.b) && norm(minus(s.b, s.a)) >= 0.02 &&
+            (s.sense == 0.0 || s.sense == 1.0 || s.sense == -1.0)
+    }
+    if s.kind == LIMIT { return s.a.x <= 100000.0 && s.a.x > s.a.y && s.a.y >= 0.0 }
+    if s.kind == TIMER {
+        return natural(s.a.x, 100000) && s.a.x > 0.0 && natural(s.a.y, 100000) &&
+            natural(s.b.x, 100000) && s.b.x > 0.0 && s.b.x < s.a.y
+    }
+    false
+}
+
+fn watched(w: World, id: u64, target: u64) -> bool {
+    if target != 0 { return id == target }
+    w.bodies[id].inv_mass > 0.0
+}
+
+pub fn crosses_beam(a: V, b: V, p: V, q: V, sense: f64) -> bool {
+    let edge = minus(b, a)
+    let before = wedge(edge, minus(p, a))
+    let after = wedge(edge, minus(q, a))
+    let tolerance = EPS * norm(edge)
+    let right = before > tolerance && after <= tolerance
+    let left = before < -tolerance && after >= -tolerance
+    if !(right && sense <= 0.0) && !(left && sense >= 0.0) { return false }
+    let fraction = (before / (before - after)).min(1.0)
+    let projected = plus(p, scaled(minus(q, p), fraction))
+    let along = dot(minus(projected, a), edge)
+    along >= -tolerance && along <= dot(edge, edge) + tolerance
+}
+
+fn count_beam(w: World, c: Solver, mut s: Sensor) {
+    for id in 1..w.count + 1 {
+        if !watched(w, id, s.target) { continue }
+        if crosses_beam(s.a, s.b, c.before[id], w.bodies[id].at, s.sense) {
+            s.body = id
+            s.value += 1.0
+        }
+    }
+    s.on = s.value > 0.0
+}
+
+fn count_zone(w: World, mut s: Sensor) {
+    let seen = [false; 49]
+    let area = box_shape(s.a, s.b.x, s.b.y, 0.0)
+    let range = bounds(area)
+    for i in 0..w.size {
+        let id = w.parts[i].owner
+        if seen[id] || !watched(w, id, s.target) { continue }
+        let shape = world_shape(w, i)
+        if overlaps(range, bounds(shape)) && collide(shape, area).count > 0 {
+            s.body = id
+            s.value += 1.0
+            seen[id] = true
+        }
+    }
+    s.on = s.value > 0.0
+}
+
+fn sample_sensors(mut w: World, c: Solver) {
+    for i in 0..w.sensor_count {
+        let s = w.sensors[i]
+        let was = s.on
+        s.value = 0.0
+        if s.kind == ZONE { count_zone(w, mut s) }
+        if s.kind == BEAM { count_beam(w, c, mut s) }
+        if s.kind == LIMIT {
+            s.value = norm(load_at(w, c, s.target - 1).force)
+            s.on = if was { s.value > s.a.y } else { s.value >= s.a.x }
+        }
+        if s.kind == TIMER {
+            let first = s.a.x.to_u64()
+            s.on = w.tick >= first && (w.tick - first) % s.a.y.to_u64() < s.b.x.to_u64()
+            s.value = bit(s.on)
+        }
+        s.peak = s.peak.max(s.value)
+        if s.on {
+            s.held += 1
+            s.streak += 1
+            if !was || s.kind == BEAM {
+                s.last = w.tick
+                s.trips += if s.kind == BEAM { s.value.to_u64() } else { 1u64 }
+            }
+        } else {
+            if was { s.fell = w.tick }
+            s.streak = 0
+        }
+        w.sensors[i] = s
+    }
+}

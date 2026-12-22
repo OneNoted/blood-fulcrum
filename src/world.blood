@@ -22,6 +22,8 @@ pub struct World {
     parts: [Part; 80] = [Part {}; 80],
     link_count: u64 = 0,
     links: [Link; 48] = [Link {}; 48],
+    sensor_count: u64 = 0,
+    sensors: [Sensor; 24] = [Sensor {}; 24],
 }
 
 pub fn place(mut w: World, s: Shape, density: f64, surface: Surface) -> u64 {
