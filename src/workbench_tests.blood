@@ -1,0 +1,83 @@
+namespace fulcrum
+
+test "bench probe chooses the top shape and next distinct body in a stack" {
+    let w = read_recipe(b"fulcrum 1 0\nbox 0 1 6 1 0 0 0 0\ndisc 0 1 .5 1 0 0\nadddisc 2 .3 1 .4 1 0 0")?
+    let s = probe(w, xy(0.01, 1.01), 0.1)
+    assert s.front == 3 && s.back == 1 && s.snap == 2
+    assert near(s.anchor, xy(0.0, 1.0))
+    assert near(s.low, xy(-3.0, 0.5)) && near(s.high, xy(3.0, 1.5))
+}
+
+test "snap points on a rotated plate include the corners but not the outside of a disc" {
+    let w = read_recipe(b"fulcrum 1 0\nbox 0 0 4 2 -90 1 0 0\ndisc 3 2 1 1 0 0")?
+    let a = probe(w, xy(1.02, -2.04), 0.06)
+    assert near(a.anchor, xy(1.0, -2.0)) && a.snap == 1 && a.front == 0
+    let b = probe(w, xy(4.0, 3.0), 0.1)
+    assert b.snap == 0 && b.front == 0
+    assert near(b.anchor, xy(4.0, 3.0))
+}
+
+test "joint queries use finite segments and include distant world anchors in the fit" {
+    let w = read_recipe(b"fulcrum 1 0\ndisc 1 1 .25 1 0 .4\ncable 0 1 1 7 1 1 6\npin 0 1 1 1")?
+    let a = probe(w, xy(0.96, 5.0), 0.05)
+    assert a.link == 1 && close(a.gap, 0.04) && close(a.high.y, 7.0)
+    assert probe(w, xy(1.0, 7.8), 0.05).link == 0
+    assert probe(w, xy(1.0, 1.0), 0.05).link == 2
+    assert probe(w, xy(1.0, 7.01), 0.05).snap != 0
+}
+
+test "frame probe reports the local hit and the velocity at the picked point" {
+    let data = [0.0; 5232]
+    let why = [0u32; 3]
+    assert blueprint(b"fulcrum 1 0\nbox 3 2 4 2 90 2 .1 .7\nvelocity 1 2 -1 3", mut data, mut why) == OK
+    let out = [0.0; 18]
+    assert bench_probe(data, 3.0, 3.0, 0.05, mut out) == OK
+    assert out[0] == 1.0 && out[1] == 1.0 && out[2] == 0.0 && out[3] == 0.0
+    assert close(out[9], 1.0) && close(out[10], 0.0)
+    assert close(out[11], -1.0) && close(out[12], -1.0)
+    assert close(out[13], 2.0) && close(out[14], 0.0)
+    assert close(out[15], 4.0) && close(out[16], 4.0)
+    let short = [6.0; 17]
+    assert bench_probe(data, 0.0, 0.0, 0.1, mut short) == SHORT
+    assert short[0] == 6.0
+}
+
+test "a calibrated impulse applied at a rim produces the predicted spin" {
+    let data = [0.0; 5232]
+    let why = [0u32; 3]
+    assert blueprint(b"fulcrum 1 0\nbox 0 0 2 1 0 3 0 0", mut data, mut why) == OK
+    assert bench_kick(mut data, 1u32, 1.0, 0.0, 0.0, 6.0) == OK
+    assert data[1] == 0.0 && close(data[20], 1.0) && close(data[21], 2.4)
+    assert close(data[9], 10.2)
+}
+
+test "a centred grip holds a falling mass slightly below the target" {
+    let data = [0.0; 5232]
+    let why = [0u32; 3]
+    assert blueprint(b"fulcrum 1 0\ndisc 1 1 .75 4 0 .6", mut data, mut why) == OK
+    assert drag_ticks(mut data, 360u32, 1u32, 0.0, 0.0, 3.0, 4.0) == OK
+    assert close(data[16], 3.0) && data[17] > 3.97 && data[17] < 4.0
+    assert close(data[21], 0.0) && data[1] == 360.0
+    assert run_ticks(mut data, 60u32) == OK
+    assert data[17] < 2.9
+}
+
+test "off-centre pulls turn in the expected direction and cap the delivered impulse" {
+    let b = solid(disc(V {}, 0.5), 1.0)
+    let j = grip_impulse(b, xy(0.0, 0.5), xy(40.0, 2.0))
+    assert close(norm(j) * b.inv_mass / DT, 90.0)
+    impulse(mut b, xy(0.0, 0.5), j)
+    assert b.spin < 0.0 && b.v.x > 0.0
+}
+
+test "invalid grips cannot move a support or step past a bad input" {
+    let data = [0.0; 5232]
+    assert machine(3u32, mut data) == OK
+    let y = data[17]
+    assert drag_ticks(mut data, 15u32, 1u32, 0.0, 0.0, 5.0, 4.0) == BAD_INPUT
+    assert drag_ticks(mut data, 15u32, 0u32, 0.0, 0.0, 5.0, 4.0) == BAD_INPUT
+    assert drag_ticks(mut data, 14401u32, 2u32, 0.0, 0.0, 5.0, 4.0) == BAD_INPUT
+    assert bench_kick(mut data, 1u32, 0.0, 0.0, 0.0, 10.0) == BAD_INPUT
+    assert bench_kick(mut data, 3u32, 0.0, 0.0, 0.0, 10.0) == BAD_INPUT
+    assert data[1] == 0.0 && data[17] == y
+}

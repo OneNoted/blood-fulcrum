@@ -51,3 +51,7 @@ run = "node tools/plans.mjs"
 [tasks.test-revisions]
 depends = ["wasm"]
 run = "node tools/revisions.mjs"
+
+[tasks.test-hand]
+depends = ["wasm"]
+run = "node tools/hand.mjs"

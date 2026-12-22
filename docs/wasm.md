@@ -22,6 +22,23 @@ Always pass the address and the number of elements, not the byte count, for a sl
 
 Status calls return 0 for success, 1 for a short buffer, 2 for an invalid argument and 3 for inconsistent state. A failed operation leaves the buffer intact. Treat a frame as local simulation memory. Counts, owners, endpoints, flags, axis lengths, signs and numeric ranges are checked. Calculated fields such as energy are outputs. Use the complete machine when copying state.
 
+## Using a pointer
+
+`bench_probe(p, count, x, y, radius, out, 18)` takes world coordinates. Size the radius in metres to cover a few pixels. The output is 18 doubles.
+
+| Indices | Meaning |
+| --- | --- |
+| 0–3 | Front fixture and body, then the fixture and body behind it. IDs start at 1. Zero means no hit. |
+| 4–5 | Closest link ID in range and gap in metres, or zero and the supplied radius |
+| 6–8 | Snapped x and y, then a point source. Zero means the raw pointer. Values 1–80 are fixture IDs and 81–128 are link IDs plus 80. |
+| 9–12 | Position of the pointer in the front body’s local frame, then world velocity at that point |
+| 13–16 | Left, bottom, right and top extents of the assembly including the joint anchors |
+| 17 | Snap distance in metres or the supplied radius |
+
+For a grip, capture the front body ID and local point once on pointer down. While dragging, call `drag_ticks(p, count, ticks, body, localX, localY, targetX, targetY)` in place of `run_ticks`. Supply the moving target in world coordinates. The grip is a damped two-axis spring with natural angular frequency 22 rad/s and stiffness proportional to the body’s mass. Its implicit solution accounts for rotation at the grabbed point. The force limit equals mass times 90 m/s². Moving back to `run_ticks` releases the grip.
+
+`bench_kick(p, count, body, x, y, jx, jy)` delivers an instantaneous impulse in N·s at a world point. This changes momentum without advancing the clock. The contact and joint load outputs reset until the next tick. Both grip and kick reject fixed supports. Use `mise run test-hand` to compare against an independent inertia, point response and suspension calculation.
+
 ## Machine plans
 
 Pass a [plan](plans.md) to `blueprint(bytes, byteCount, p, count, diagnostics, 3)`. Supply three writable unsigned 32-bit integers for the diagnostic. Success returns 0, zeros the diagnostic and installs the entire machine. A short frame or diagnostic returns 1 without writing. An invalid plan returns 2, leaves the original machine intact and fills the diagnostic with the one-based line, one-based byte column and reason.

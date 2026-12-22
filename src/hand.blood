@@ -1,0 +1,71 @@
+namespace fulcrum
+
+const GRIP_FREQUENCY: f64 = 22.0
+const GRIP_LIMIT: f64 = 90.0
+
+pub fn grip_impulse(b: Body, point: V, target: V) -> V {
+    if b.inv_mass == 0.0 { return V {} }
+    let stiffness = sq(GRIP_FREQUENCY) / b.inv_mass
+    let damping = 2.0 * GRIP_FREQUENCY / b.inv_mass
+    let feedback = DT * (damping + DT * stiffness)
+    let drive = scaled(minus(target, point), DT * stiffness)
+    let demand = minus(drive, scaled(speed_at(b, point), feedback))
+    let u = perp(minus(point, b.at))
+    let translation = 1.0 + feedback * b.inv_mass
+    let rotation = feedback * b.inv_inertia
+    let angular = rotation * dot(u, demand) / (translation + rotation * dot(u, u))
+    let result = scaled(minus(demand, scaled(u, angular)), 1.0 / translation)
+    let maximum = DT * GRIP_LIMIT / b.inv_mass
+    let length = norm(result)
+    if length > maximum { return scaled(result, maximum / length) }
+    result
+}
+
+fn movable(w: World, id: u64) -> bool {
+    id > 0 && id <= w.count && w.bodies[id].inv_mass > 0.0
+}
+
+pub fn pull(mut w: World, mut c: Solver, id: u64, local: V, target: V, ticks: u64) -> bool {
+    if !movable(w, id) { return false }
+    for i in 0..ticks {
+        let b = w.bodies[id]
+        let p = to_world(b, local)
+        let j = grip_impulse(b, p, target)
+        impulse(mut b, p, j)
+        w.bodies[id] = b
+        tick(mut w, mut c)
+    }
+    true
+}
+
+@export
+pub fn drag_ticks(mut data: [f64], ticks: u32, body: u32, lx: f64, ly: f64, x: f64, y: f64) -> u32 {
+    if ticks > 14400u32 || !within(lx, 500.0) || !within(ly, 500.0) ||
+       !within(x, 10000.0) || !within(y, 10000.0) { return BAD_INPUT }
+    let w = World {}
+    let status = unpack(data, mut w)
+    if status != OK { return status }
+    let c = Solver {}
+    if !pull(mut w, mut c, body.to_u64(), xy(lx, ly), xy(x, y), ticks.to_u64()) { return BAD_INPUT }
+    if !valid_run(w) { return BAD_STATE }
+    if ticks != 0u32 { pack(w, c, mut data) }
+    OK
+}
+
+@export
+pub fn bench_kick(mut data: [f64], body: u32, x: f64, y: f64, jx: f64, jy: f64) -> u32 {
+    if !within(x, 10000.0) || !within(y, 10000.0) ||
+       !within(jx, 100000.0) || !within(jy, 100000.0) { return BAD_INPUT }
+    let w = World {}
+    let status = unpack(data, mut w)
+    if status != OK { return status }
+    let id = body.to_u64()
+    if !movable(w, id) { return BAD_INPUT }
+    let b = w.bodies[id]
+    impulse(mut b, xy(x, y), xy(jx, jy))
+    w.bodies[id] = b
+    if !valid_run(w) { return BAD_STATE }
+    let c = Solver {}
+    pack(w, c, mut data)
+    OK
+}
