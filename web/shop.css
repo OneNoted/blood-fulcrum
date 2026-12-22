@@ -104,7 +104,8 @@ canvas { display:block }
 #meter>div { display:flex; align-items:center; gap:11px }
 #meter #export { color:#b7d4ca; font:11px var(--mono) }
 #meter #export svg { width:14px; height:14px }
-#subject { color:#a0bfb4; font:11px var(--mono); white-space:nowrap }
+#subject { color:#a0bfb4; font:11px var(--mono); white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis }
+#export { flex-shrink:0 }
 #value { color:#77e1c0; font:600 27px/1.12 var(--mono); letter-spacing:-1px; display:flex; flex-wrap:wrap; align-items:baseline; gap:7px }
 #value small { color:#bdd7c7; font:12px var(--mono); letter-spacing:0 }
 #graph { cursor:crosshair }
@@ -274,7 +275,7 @@ kbd { font:12px var(--mono); border:1px solid var(--rule); border-bottom-width:2
     #meter button { font-size:11px }
     #meter>div { gap:8px }
     #meter #export { font-size:0; gap:0 }
-    #subject { font-size:10px }
+    #subject { font-size:10px; white-space:normal }
     #value { font-size:18px; gap:5px }
     #value small { font-size:10px }
     #hideScope { right:0; width:21px }
@@ -315,4 +316,38 @@ kbd { font:12px var(--mono); border:1px solid var(--rule); border-bottom-width:2
     #tools button { width:100%; height:43px; gap:1px }
     #tools button:is([data-tool=disc],[data-tool=pin],[data-tool=push]) { margin:0 }
     #tools button:is([data-tool=disc],[data-tool=pin],[data-tool=push]):before { display:none }
+}
+
+#tabs { gap:8px; padding:0 12px; justify-content:space-between }
+#tabs button { font-size:12px; padding-inline:2px }
+#circuit { margin-right:4px }
+#wireEditor { width:min(440px,94vw) }
+#wireEditor .heading { padding-block:8px }
+#wiring { gap:10px; padding-top:12px }
+#wiring fieldset { margin:0 }
+#wiring legend { border:0; padding:0 }
+#wiring .fields { margin-top:6px; gap:9px }
+#wiring .note { margin-top:2px }
+#wiring button { min-height:38px }
+.choice { display:grid; grid-column:1/-1; gap:4px; font-size:12px }
+.choice select { height:36px; font-weight:500; font-size:13px }
+#argument:empty,#wireError:empty { display:none }
+.wirepath { margin:16px 0; display:grid; justify-items:center; gap:3px; padding:12px; background:#e9ede4; border:1px solid var(--rule); border-radius:6px }
+.wirepath strong { padding:5px 12px; background:#1b6e63; color:white; border-radius:6px }
+.wirepath span { font-size:13px }
+.lamp { width:10px; height:10px; border:1px solid #72807c; border-radius:100%; background:#d0d5c8 }
+.lamp.on { background:#34b382; border-color:#11655e; box-shadow:0 0 0 3px #23b28228 }
+.addSensors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.addSensors button { background:#e9ede4; border-color:var(--rule); font-size:12px }
+.addSensors button svg { width:17px }
+.event { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; font:12px var(--mono); border-bottom:1px solid #dee1d5; padding:5px 0 }
+.event span:last-child { text-align:right }
+.event span,.event b { color:#536b62 }
+.event .up { color:#117061 }
+#galleryTabs { flex-wrap:wrap }
+@media (min-height:836px) {
+    #tools button { height:clamp(42px,5.55vh,58px) }
+}
+@media (min-width:641px) and (max-height:835px) {
+    #tools button { height:clamp(36px,5.3vh,44px) }
 }

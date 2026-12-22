@@ -1,5 +1,10 @@
 const $ = id => document.getElementById(id)
 const glyphs = {
+    wire:"M7 6h6a4 4 0 0 1 4 4v5M5 8a2 2 0 1 1 0-4 2 2 0 1 1 0 4M19 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 12v6h6",
+    beam:"M3 6h4v12H3zM17 6h4v12h-4zM8 12h2m4 0h2",
+    zone:"M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 10h6v4H9z",
+    timer:"M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 6V3M9 2h6m-3 8v4l3 2",
+    limit:"M3 18h18M6 15a7 7 0 1 1 12 0M12 12l4-4",
     select:"M4 3l16 9-7 1.5L9 21z",
     pan:"M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6c0 4-2.5 6-7 6-3 0-5-1-7-4l-3-5c-1-2 1-3 3-1l2 2",
     disc:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zm-9 0h.01M12 12l6-6",

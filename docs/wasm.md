@@ -92,6 +92,24 @@ Scope metrics 20–24 take the sensor ID and read `reading`, `active`, `trips`, 
 
 Offset 5233 holds the relay count. Up to 24 records of 16 doubles start at 5824. Each contains the output type (1 motor, 2 jet, 3 kicker), sensor ID, actuator ID, mode, argument, four settings, high flag, last transition tick, rising edge count, application count and reserved space. See [the circuit table](plans.md#relay-circuits) for each setting. Metrics 25, 26 and 27 are `output`, `rises` and `applied` with a relay ID. A high flag describes what happens at the start of the next tick. The link reaction and applied count describe the tick just completed.
 
+### Event stream and picking
+
+Call `bench_events(p, count, out, capacity)` **after each tick** to record trips and falling edges. Allocate 337 doubles. The first is a count up to 48. Each subsequent row holds seven values in this order.
+
+| Field | Meaning |
+| --- | --- |
+| tick | The tick that just finished |
+| source | 1 for sensor or 2 for relay |
+| id | The one-based input or output slot |
+| high | 1 for high, 0 for low |
+| reading | Sensor reading or relay output |
+| total | Accumulated trips or relay rises |
+| body | Last detected body, jet or kicker target, or zero |
+
+Rows are in sensor order, then relay order. A beam groups simultaneous crossings into one row with a reading equal to the crossing count. Repeated calls on the same frame return the same entries. Tick zero has none. Batching advances past intermediate frames. The native `events` command streams the entire run, inserts time in seconds after tick and spells out the source.
+
+Use `bench_sensor(p, count, x, y, radius)` to pick the nearest beam or zone boundary in metres. The most recently added sensor wins a tie. Invalid frames, out-of-range arguments and misses return zero. The machine bounds reported by `bench_probe` include the full sensor geometry.
+
 ## Layout
 
 A basic machine uses 5232 doubles. Use `automation_words()` for instrumented machines. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.

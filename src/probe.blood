@@ -57,10 +57,11 @@ pub fn probe(w: World, cursor: V, radius: f64) -> Probe {
     if w.size == 0 {
         found.low = xy(-4.0, -3.0)
         found.high = xy(4.0, 3.0)
-        return found
+    } else {
+        found.low = w.bodies[1].at
+        found.high = found.low
     }
-    found.low = w.bodies[1].at
-    found.high = found.low
+    include_sensors(w, mut found)
     for i in 0..w.size {
         let k = w.size - 1 - i
         let s = world_shape(w, k)

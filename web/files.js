@@ -27,11 +27,17 @@ const library=[
         ["Tower",5,"The weight of a stack"],
         ["Break",6,"A loose triangular rack"],
     ]],
+    ["Automation",[
+        ["Shuttle","shuttle","Two beams and a reversing carriage",0,{metric:6,id:1}],
+        ["Indexer","indexer","A timed step and a powered brake",1,{metric:12,id:1}],
+        ["Cutout","cutout","A latched spring load switch",1,{metric:20,id:1}],
+        ["Lane reader","reader","Count three lanes through two gates",0,{metric:22,id:1}],
+    ]],
 ]
 function designOf(item) {
     const [name,index,,link,signal]=item
     return {name,source:typeof index==="number"?`fulcrum 1 ${index}\n`:examples[index],
-        selection:link?selected("link",link):machineSelection(),signal}
+        selection:["shuttle","cutout","indexer","reader"].includes(index)?selected("sensor",1):link?selected("link",link):machineSelection(),signal}
 }
 function newMachine() {
     openDesign({name:"Untitled",source:"fulcrum 1 0\n"},{remember:true,focus:true})

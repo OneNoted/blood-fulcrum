@@ -31,7 +31,8 @@ function assemble(text) {
 function probeAt(p,radius,frame=runningFrame) {
     if(e.bench_probe(frame,count,p.x,p.y,radius,result,18)) throw Error("Point outside the drawing range")
     const [part,id,otherPart,other,link,gap,x,y,snap,lx,ly,vx,vy,left,bottom,right,top,distance]=work
-    return {part,id,otherPart,other,link,gap,x,y,snap,lx,ly,vx,vy,left,bottom,right,top,distance}
+    const sensor=frame===runningFrame&&state[5232]?e.bench_sensor(frame,count,p.x,p.y,radius):0
+    return {part,id,otherPart,other,link,gap,x,y,snap,lx,ly,vx,vy,left,bottom,right,top,distance,sensor}
 }
 function capture(frame,sig) {
     if(frame!==state) scratch.set(frame)
@@ -48,4 +49,13 @@ function tickWorld(ticks,pull) {
 }
 function sendImpulse(id,start,vector) {
     return e.bench_kick(runningFrame,count,id,start.x,start.y,vector.x,vector.y)
+}
+
+function captureEvents() {
+    if(e.bench_events(runningFrame,count,result,work.length)) return
+    const n=work[0]
+    for(let i=0;i<n;i++) ui.events.push(work.slice(1+i*7,8+i*7))
+    let discarded=0
+    while(discarded<ui.events.length&&ui.events[discarded][0]<state[1]-960) discarded++
+    if(discarded) ui.events.splice(0,discarded)
 }

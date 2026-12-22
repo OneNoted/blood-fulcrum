@@ -7,6 +7,7 @@ fn usage() -> str {
     s.push("\n  Free parts     throw, exchange, bounce, ramp, tower, rack")
     s.push("\n  Suspension     pendulum, cable, spring, chain, bridge")
     s.push("\n  Drives         drive, gears, press, eccentric, turnstile")
+    s.push("\n  fulcrum events @FILE TICKS    list every sensor and relay edge as CSV")
     s.push("\n  fulcrum scope NAME METRIC ID TICKS [STRIDE]    record a CSV trace")
     s.push("\n  Machine 0      kinetic, potential, elastic, energy, contacts")
     s.push("\n  Body ID        x, y, vx, vy, speed, angle, spin, motion")
@@ -65,6 +66,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { In
     if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
     if cmd == "dyno" { return dyno_command()? }
     if cmd == "scope" { return scope_command()? }
+    if cmd == "events" { return event_command()? }
     if (cmd == "demo" || cmd == "run") && std.sys.Env.arg(4) is std.Option.None {
         let name = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
         let w = if cmd == "demo" { experiment(name)? } else { plan_file(name)? }

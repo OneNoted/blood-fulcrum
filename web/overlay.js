@@ -107,11 +107,11 @@ function callouts(c,f,v) {
     for(let i=1;i<=f[4];i++) {
         const k=linkAt(i), [a,b]=linkEnds(f,v,k)
         if(f[k+11]>0) {
-            labels.push({anchor:{x:b.x-.13*v.scale,y:b.y-.32*v.scale},x:b.x-.38*v.scale,y:top,text:"M"+i+"  "+f[k+25].toFixed(2)+" rad/s",color:"#ec6331"})
+            labels.push({anchor:{x:b.x-.13*v.scale,y:b.y-.32*v.scale},x:b.x-.38*v.scale,y:top,text:"M"+i+"  "+numberLabel(f[k+25])+" rad/s",color:"#ec6331"})
         } else if(f[k]===6) {
             labels.push({anchor:{x:b.x,y:b.y+.42*v.scale},x:b.x+.3*v.scale,y:bottom,text:"GEAR  "+number(f[k+12])+"∶1",color:"#128976"})
         } else if(f[k]===5) {
-            labels.push({anchor:{x:b.x,y:b.y-.33*v.scale},x:a.x-.5*v.scale,y:top,text:"X  "+f[k+18].toFixed(2)+" m",color:"#437695"})
+            labels.push({anchor:{x:b.x,y:b.y-.33*v.scale},x:a.x-.5*v.scale,y:top,text:"X  "+numberLabel(f[k+18])+" m",color:"#437695"})
         } else if(f[k]===4&&v.width>620) {
             labels.push({anchor:{x:(a.x+b.x)*.5,y:(a.y+b.y)*.5+.15*v.scale},x:(a.x+b.x)*.5+.45*v.scale,y:bottom,text:"F  "+Math.hypot(f[k+20],f[k+21]).toFixed(1)+" N",color:"#bb7718"})
         }
@@ -155,6 +155,8 @@ function drawGesture(c) {
         c.rotate(-Math.atan2(state[k+14],state[k+13]))
         stylePath(c,state[k+1]?circle(0,0,w):rect(-w,-h,2*w,2*h,4),wash,edge,2)
         line(c,0,0,0,-h-24,edge,1.5)
+    } else if(d.type==="zone") {
+        stylePath(c,rect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y)),wash,edge,2)
     } else if(d.type==="disc") ring(c,a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),wash,edge,2)
     else if(d.type==="box"||d.type==="ground") {
         stylePath(c,rect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y),3),wash,edge,2)

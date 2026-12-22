@@ -2,10 +2,10 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
 import { strict as assert } from "node:assert"
 
 const read = path => readFileSync(path, "utf8")
-const plans = Object.fromEntries(["feed","drawbridge","return","bell-crank","line-shaft","steelyard"].map(name => [name,read("examples/"+name+".fcm")]))
+const plans = Object.fromEntries(["feed","drawbridge","return","bell-crank","line-shaft","steelyard","shuttle","cutout","reader","indexer"].map(name => [name,read("examples/"+name+".fcm")]))
 const wasm = readFileSync("build/fulcrum.wasm")
 assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(wasm)), [])
-const scripts = ["icons", "driver", "model", "drawing", "overlay", "charts", "inspector", "controls", "files", "shop"].map(file => read("web/"+file+".js"))
+const scripts = ["icons", "driver", "model", "drawing", "overlay", "charts", "inspector", "wiring", "sensors", "controls", "files", "shop"].map(file => read("web/"+file+".js"))
 const bundle = [
     "(()=>{", '"use strict";',
     "const encoded="+JSON.stringify(wasm.toString("base64"))+";",

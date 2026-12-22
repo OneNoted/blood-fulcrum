@@ -309,6 +309,7 @@ function pinHead(c,p,size,driven,angle) {
 }
 function drawAssembly(c,f,v,rims,detail=true) {
     const s=v.scale,stroke=clamp(s*.025,detail?1.1:.7,2.4)
+    if(f[5232]) drawSensors(c,f,v,detail,false)
     for(let i=1;i<=f[4];i++) {
         const j=linkAt(i)
         if(f[j]!==5) continue
@@ -346,6 +347,7 @@ function drawAssembly(c,f,v,rims,detail=true) {
         const a=f[k+2]?f[bodyAt(f[k+2])+2]:0
         pinHead(c,p,clamp((motor?.23:.145)*s,3,motor?22:14),motor,a)
     }
+    if(f[5232]) drawSensors(c,f,v,detail,true)
 }
 function partFor(f,id) {
     for(let i=1;i<=f[3];i++) if(f[partAt(i)]===id) return i

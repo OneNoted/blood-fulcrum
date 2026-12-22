@@ -31,6 +31,23 @@ After the clock starts, Select grips the point under the pointer with a damped s
 
 The **View** menu toggles the grid, instrument labels, contact markers, motion trails, velocity arrows and joint reactions. Contact markers show the last tick. Purple arrows show the force on the second body. The arrows are capped for readability. Read calibrated values from the inspector or trace. Thin objects at high speed can pass through each other between ticks.
 
+## Wire a machine
+
+![The cutout brakes the crank and records the load at the spring](circuit.png)
+
+From the machine library choose **Automation**, then **Shuttle**. The box travels right at 3 m/s. Press **D** for the Circuit panel, then Run. After one second the centre crosses the right beam. Sensor S1 trips and relay R1 goes high. At the start of the next tick its kicker delivers −6 N·s. The box weighs 1 kg, so its horizontal speed changes by −6 m/s. Two seconds later it crosses S2 and the other kicker sends it back.
+
+Try reducing the impulse. Select **Kicker 01**, click **Edit wiring** and change World X to −3. Press **Connect** and run it again. The carriage stops at the beam. A kicker fires once on a rising edge. Undo to restore the earlier design.
+
+- **Beam** counts centre crossings. Drag from the round emitter toward the square receiver. Choose a direction or count both. **Zone** detects contact with a rectangle. Drag between opposite corners. Both watch all moving bodies by default. Change Watch to follow a particular body.
+- **Timer** starts a pulse at a specified tick. Set its period and pulse width in ticks. **Load** monitors a joint. Set an upper threshold to trip and a lower one to reset.
+- **Wire output** connects a sensor to a moving body or pin. Motors switch between two speed and torque settings. Jets push as long as a signal is high. Kickers strike once per rising edge. See [the logic table](plans.md#relay-circuits) to combine sensors or count, delay and extend pulses.
+- Pick a beam or zone by its boundary. The **Circuit** list also selects hidden inputs and outputs. A selected relay draws a dotted wire from its physical sensor to the actuator. Removing a sensor or actuator removes the attached relays.
+
+For a load-dependent circuit open **Cutout**. Watch the spring reading reach 38 N. The relay switches from drive to brake. Every two seconds a timer opens the latch for six ticks. If the switch stays high, the brake engages again.
+
+**Event CSV** exports all transitions up to the cursor in the last eight seconds of recorded history. Returning to an old pose and running replaces the events after that pose. The inspector shows the ten latest entries, newest first. The graph and graph CSV include exact transitions for active, trips, output, rises and beam or timer readings. Other signals use the normal four-tick samples. For longer recordings, start a native run with `mise run run -- events @examples/shuttle.fcm 1800`.
+
 ## Save, share and restore
 
 Open **Plan** to rename a design, edit its [instructions](plans.md), import a file, copy the text or download a `.fcm` file. Apply replaces the current design only after a successful parse. Undo and redo retain up to 100 design changes in this window. A local draft survives a reload if the browser provides storage for local files. Save a separate file before closing the page or changing devices. Neither a plan nor the draft contains the motion recording.
@@ -43,16 +60,18 @@ You can also run the exported design with `mise run run -- run my-machine.fcm 12
 | --- | --- |
 | Space, Home, End | Run or pause, rewind to design, go to latest recorded pose |
 | Left, Right | Previous or next recorded pose, single step at end |
-| V, H, J | Select, pan, push |
+| V, H, J, D | Select, pan, push, circuit |
 | B, C, G | Box, disc, ground |
 | P, M, R, S, L, I, K | Pin, motor, rod, spring, cable, slide, gear |
 | F, −, + | Fit the current machine, zoom out, zoom in |
 | N, Ctrl+S or ⌘S | New machine, open plan editor |
 | Ctrl+Z, Ctrl+Shift+Z | Undo and redo, also available with ⌘ |
-| Delete, Escape, ? | Remove the selected body or link, return to Select, open help |
+| Delete, Escape, ? | Remove the selected component, return to Select, open help |
 
 Tab moves between controls. Arrow keys nudge numeric fields. Shift multiplies a nudge by ten. You can build a design with the keyboard alone using the plan editor and inspect it through the parts list. For precise drawing, use a mouse or touch. Pinch or use the wheel to zoom. Alt-drag or the middle mouse button pans.
 
 ## Checks
 
 `mise run test-workshop` uses a fresh, isolated headless Chromium profile. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file with network requests blocked, constructs mechanisms, compares a downloaded motor trace with the native engine, exercises the full library and checks multiple viewports. Add `-- --shots` to save local screenshots in `build/screens`.
+
+`mise run test-circuit` builds an automatic reversal from a blank drawing, compares downloaded events to a native run, exercises mobile relay editing and checks the event window before and after a rewind.

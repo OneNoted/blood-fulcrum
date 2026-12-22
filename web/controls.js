@@ -11,13 +11,14 @@ const tools=[
     ["cable","Cable","L","Drag between anchors for a flexible limit"],
     ["guide","Slide","I","Drag from a body along its travel axis"],
     ["gear","Gear","K","Drag from a moving wheel to a second wheel"],
+    ["wire","Circuit","D","Add a sensor or wire an output"],
     ["push","Push","J","Drag from a moving body to apply an impulse, 2 N·s per metre"],
 ]
 const layers=[
     ["grid","Grid"],["labels","Instruments"],["trails","Motion trails"],
     ["contacts","Contact points"],["velocity","Velocity arrows"],["forces","Joint forces"],
 ]
-const toolFor=id=>tools.find(t=>t[0]===id)
+const toolFor=id=>tools.find(t=>t[0]===id)||[id,id,"",id==="beam"?"Draw a beam from emitter to receiver":"Drag a box to watch for overlapping parts"]
 const designing=tool=>!["select","pan","push"].includes(tool)
 function updateHint() {
     const [tool,,,tip]=toolFor(ui.tool)
@@ -38,9 +39,11 @@ function updateHint() {
             $("hint").append(button)
         }
     }
-    for(const node of $("tools").children) node.setAttribute("aria-pressed",String(node.dataset.tool===tool))
+    const active=["zone","beam"].includes(tool)?"wire":tool
+    for(const node of $("tools").children) node.setAttribute("aria-pressed",String(node.dataset.tool===active))
 }
 function chooseTool(tool) {
+    if(tool==="wire") return showCircuit()
     ui.drag=null
     ui.hover=null
     ui.tool=tool
@@ -77,7 +80,7 @@ function pointer(event) {
     const grid=v=>Math.round(v/unit)*unit
     const point=snap?(hit.snap?{x:hit.x,y:hit.y}:{x:grid(raw.x),y:grid(raw.y)}):raw
     const near=needsAnchorHit()?probeAt(point,radius):hit
-    const selection=hit.link&&(!hit.id||state[linkAt(hit.link)]===1)?selected("link",hit.link):hit.part?selected("part",hit.part):machineSelection()
+    const selection=hit.sensor?selected("sensor",hit.sensor):hit.link&&(!hit.id||state[linkAt(hit.link)]===1)?selected("link",hit.link):hit.part?selected("part",hit.part):machineSelection()
     return {x,y,raw,hit,near,point,selection,snap,unit}
 }
 function needsAnchorHit() { return designing(ui.tool)&&ui.tool!=="box"&&ui.tool!=="ground" }
@@ -141,7 +144,7 @@ function startGesture(event) {
             return
         }
         selectItem(selection)
-        if(!hit.id||selection.kind==="link") return
+        if(!hit.id||selection.kind!=="part") return
         const fixed=state[bodyAt(hit.id)+6]===0
         if(!ui.run&&state[1]===0) {
             ui.drag={type:"move",id:hit.id,start:raw,x,y}
@@ -168,7 +171,7 @@ function moveGesture(event) {
     $("pos").textContent=`x ${raw.x.toFixed(2)}   y ${raw.y.toFixed(2)} m`
     if(!d) {
         ui.hover={...point,selection}
-        if(ui.tool==="select") $("bench").style.cursor=handleAt({raw},false)?"grab":hit.id||hit.link?"pointer":"default"
+        if(ui.tool==="select") $("bench").style.cursor=handleAt({raw},false)?"grab":hit.id||hit.link||hit.sensor?"pointer":"default"
         ui.dirty=true
         return
     }
@@ -229,6 +232,18 @@ function installGesture(d) {
         if(sendImpulse(hit.id,a,{x:2*delta.x,y:2*delta.y})) return notice("The impulse was out of range.")
         record()
         running(true)
+        return
+    }
+    if(d.type==="beam"||d.type==="zone") {
+        if(!d.moved||distance<.02) return notice("Drag a longer sensor across the drawing.")
+        const sel=selected("sensor",state[5232]+1)
+        const command=d.type==="beam"?join("beam",0,a.x,a.y,b.x,b.y,0):
+            join("zone",0,(a.x+b.x)/2,(a.y+b.y)/2,Math.max(.02,Math.abs(delta.x)),Math.max(.02,Math.abs(delta.y)))
+        if(revisePlan(command,sel)) {
+            chooseTool("select")
+            selectItem(sel)
+            revealInspector()
+        }
         return
     }
     if(["disc","box","ground"].includes(d.type)) {

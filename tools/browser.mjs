@@ -97,7 +97,8 @@ export async function inGame(check, { manualClock = false } = {}) {
                 if (!node || node.disabled) return null
                 node.scrollIntoView({ block: "nearest" })
                 const r = node.getBoundingClientRect()
-                return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+                const x=r.x+r.width/2,y=r.y+r.height/2
+                return r.width>0&&r.height>0&&node.contains(document.elementFromPoint(x,y))?{x,y}:null
             })()`)
             assert(where, "Cannot click " + selector)
             for (const type of ["mousePressed", "mouseReleased"]) {

@@ -34,8 +34,12 @@ function linkPanel(id) {
     if(motor) html+='<canvas id="dial" aria-label="Relative spin in radians per second"></canvas>'
     if(type===1) {
         html+=motor?pairReadings(["Torque","torque","N·m"],["Power","power","W"]):pairReadings(["Bearing load","load","N"],["Speed","rate","rad/s"])
-        html+=group("Drive",field("speed","Target speed",f[k+10],"rad/s",.5),field("torque","Torque limit",f[k+11],"N·m",5,0,100000))
-        html+='<div class="commands">'+(motor?action("reverse","Reverse","reverse")+action("coast","Coast","disc"):action("engage","Add motor","motor"))+'</div>'
+        const driver=controller(f,id)
+        if(driver) html+='<div class="commands">'+action("rewire","Edit relay "+pair(driver),"wire")+'</div><p class="note">The circuit controls this drive. Disconnect the relay for manual settings.</p>'
+        else {
+            html+=group("Drive",field("speed","Target speed",f[k+10],"rad/s",.5),field("torque","Torque limit",f[k+11],"N·m",5,0,100000))
+            html+='<div class="commands">'+(motor?action("reverse","Reverse","reverse")+action("coast","Coast","disc"):action("engage","Add motor","motor"))+'</div>'
+        }
         html+=group("Pivot",field("px","Pivot X",f[k+16],"m"),field("py","Pivot Y",f[k+17],"m"))
     } else if(type===6) {
         html+=pairReadings(["Torque","torque","N·m"],["Relative spin","rate","rad/s"])
@@ -77,16 +81,18 @@ function partsPanel() {
     return html
 }
 function renderPanel() {
-    const list=ui.tab==="parts"
+    const list=ui.tab==="parts",circuit=ui.tab==="circuit"
     const {id,kind}=ui.selection
     const box=$("panelContent")
-    $("properties").setAttribute("aria-pressed",String(!list))
+    $("properties").setAttribute("aria-pressed",String(!list&&!circuit))
+    $("circuit").setAttribute("aria-pressed",String(circuit))
     $("parts").setAttribute("aria-pressed",String(list))
     $("total").textContent=state[3]+state[4]
-    const html=list?partsPanel():kind==="part"?bodyPanel(id):kind==="link"?linkPanel(id):worldPanel()
-    box.innerHTML=list?html:'<form id="fields">'+html+'<button id="submit" class="green" type="submit" hidden>Apply changes</button></form>'
+    const panels={part:bodyPanel,link:linkPanel,sensor:sensorPanel,relay:relayPanel,world:worldPanel}
+    const html=list?partsPanel():circuit?circuitPanel():panels[kind](id)
+    box.innerHTML=list||circuit?html:'<form id="fields">'+html+'<button id="submit" class="green" type="submit" hidden>Apply changes</button></form>'
     box.scrollTop=0
-    if(!list) {
+    if(!list&&!circuit) {
         $("fields").oninput=()=>{ $("submit").hidden=false }
         $("fields").onsubmit=applyFields
     }
@@ -99,6 +105,7 @@ function applyFields(event) {
     const data=new FormData(event.currentTarget)
     const value=key=>Number(data.get(key))
     const changed=(name,old)=>data.has(name)&&Math.abs(value(name)-old)>1e-7
+    if(kind==="sensor") commands.push(sensorEdit(id,value))
     if(kind==="world") commands.push(join("gravity",value("gx"),value("gy")))
     if(kind==="part") {
         const k=partAt(id), owner=f[k],b=bodyAt(owner)
@@ -121,6 +128,7 @@ function applyFields(event) {
     else $("submit").hidden=true
 }
 function editAction(op) {
+    if(circuitAction(op)) return
     const {id,kind}=ui.selection
     const body=selectedBody(), f=ui.start, b=bodyAt(body), k=linkAt(id)
     if(op==="chart") {
@@ -153,6 +161,7 @@ function bindInspector() {
     }
     $("properties").onclick=()=>{ui.tab="properties";renderPanel()}
     $("parts").onclick=()=>{ui.tab="parts";renderPanel()}
+    $("circuit").onclick=showCircuit
     $("closePanel").onclick=()=>$("panel").classList.remove("open")
     $("inspect").onclick=()=>{$("panel").classList.toggle("open");ui.dirty=true}
     $("world").onclick=()=>selectItem(machineSelection())
@@ -193,7 +202,7 @@ function gauge(canvas,speed,target) {
     c.fillStyle=ink
     c.textAlign="center"
     c.font="bold "+clamp(radius*.37,17,34)+"px ui-monospace,monospace"
-    c.fillText(speed.toFixed(2),cx,cy-7,radius*1.35)
+    c.fillText(numberLabel(speed),cx,cy-7,radius*1.35)
     c.font="11px ui-monospace,monospace"
     c.fillStyle="#47615a"
     c.fillText("rad/s",cx,cy+9)
@@ -202,6 +211,7 @@ function gauge(canvas,speed,target) {
 }
 function updateInspector() {
     if(ui.tab==="parts") return
+    if(ui.tab==="circuit") return updateCircuit()
     const {kind,id}=ui.selection
     const values={}
     if(kind==="part") {
@@ -212,9 +222,10 @@ function updateInspector() {
         Object.assign(values,{load:Math.hypot(state[k+20],state[k+21]),torque:state[k+22],power:state[k+22]*state[k+25],rate:state[k+25],
             length:Math.hypot(state[k+18]-state[k+16],state[k+19]-state[k+17]),error:state[k+23],bx:state[k+18],by:state[k+19]})
         if($("dial")) gauge($("dial"),values.rate,state[k+10])
-    } else Object.assign(values,{kinetic:state[9],potential:state[10],elastic:state[11],contacts:state[7]})
+    } else if(kind==="sensor"||kind==="relay") Object.assign(values,sensorReadings(kind,id))
+    else Object.assign(values,{kinetic:state[9],potential:state[10],elastic:state[11],contacts:state[7]})
     for(const node of $("panelContent").querySelectorAll("[data-reading]")) {
         const key=node.dataset.reading
-        node.textContent=key==="contacts"?values[key]:numberLabel(values[key])
+        node.textContent=typeof values[key]==="string"||["contacts","applied","trips"].includes(key)?values[key]:numberLabel(values[key])
     }
 }

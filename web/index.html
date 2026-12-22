@@ -76,6 +76,7 @@
         <div id="tabs">
             <button id="properties" aria-pressed="true">Inspector</button>
             <button id="parts" aria-pressed="false">Parts <span id="total"></span></button>
+            <button id="circuit" aria-pressed="false">Circuit</button>
             <button id="closePanel" data-icon="close" title="Close inspector"></button>
         </div>
         <div id="panelContent"></div>
@@ -98,6 +99,10 @@
         <input type="file" id="file" accept=".fcm,.txt,text/plain" hidden>
     </div>
 </dialog>
+<dialog id="wireEditor" aria-labelledby="wireTitle">
+    <div class="heading"><h2 id="wireTitle">Wire an output</h2><button data-close data-icon="close" title="Close wiring editor"></button></div>
+    <form class="content" id="wiring"></form>
+</dialog>
 <dialog id="manual" aria-labelledby="manualTitle">
     <div class="heading"><h2 id="manualTitle">At the bench</h2><button data-close data-icon="close" title="Close guide"></button></div>
     <div class="content">
@@ -108,6 +113,9 @@
         <p>Choose <strong>+</strong> for an empty bench. Draw a box or a disc. Add a fixed support with Ground. A pin on a single body joins it to the frame. Where two bodies overlap it joins them together. A motor adds a drive to that pin.</p>
         <p>Drag between bodies to add a rod, cable or spring. An empty endpoint attaches to the frame. Drag from a moving body along a line for a slide. Use Gear between two moving bodies, then adjust the ratio in the inspector.</p>
         <p>Use <kbd>Home</kbd> to return to the design and move parts. White handles resize a selected shape. The orange handle rotates its body. A design change begins a fresh recording. To attach a second shape, select a body, choose Box or Disc and enable <strong>Join</strong>. Undo and redo retain the previous designs.</p>
+        <h3>Wire a circuit</h3>
+        <p>Open Circuit. Draw a beam to count centre crossings or a zone to detect occupied space. Timers pulse at a regular interval. Load switches watch joint reactions. Select a sensor and choose Wire output to switch a drive, hold a jet on or fire a kicker. The output takes effect on the next tick.</p>
+        <p>Try the Shuttle in Automation. Two one-tick beam pulses reverse a carriage. Open Circuit to inspect the event log. Its CSV includes even transitions that fall between graph samples.</p>
         <h3>Keep your work</h3>
         <p>Open Plan to rename, edit or save a design. The file records the initial mechanism. Pulls and pushes belong to the test. A local draft is kept when storage is available. Save a file before switching devices.</p>
         <h3>Shortcuts</h3>

@@ -3,13 +3,13 @@ const ui={
     selection:{kind:"world",id:0}, tab:"properties", tool:"select", join:0, snap:true,
     run:false, speed:1, carry:0, last:0, drag:null, hover:null, dirty:true,
     layers:{grid:true,labels:true,trails:false,contacts:false,velocity:false,forces:false},
-    samples:[], cursor:0, signal:{metric:4,id:0},
+    events:[], samples:[], cursor:0, signal:{metric:4,id:0},
     undo:[], redo:[], scope:true, noticeTimer:0,
 }
 const view={width:0,height:0,x:0,y:0,scale:1,fit:1}
 const selected=(kind,id)=>({kind,id})
 const machineSelection=()=>selected("world",0)
-const selectionSize=kind=>kind==="part"?state[3]:kind==="link"?state[4]:0
+const selectionSize=kind=>({part:state[3],link:state[4],sensor:state[5232],relay:state[5233]})[kind]||0
 function selectedBody() {
     return ui.selection.kind==="part"?state[partAt(ui.selection.id)]:0
 }
@@ -46,7 +46,10 @@ function localDraft() {
 }
 function record() {
     const list=ui.samples
-    if(ui.cursor<list.length-1) list.length=ui.cursor+1
+    if(ui.cursor<list.length-1) {
+        list.length=ui.cursor+1
+        if(ui.events.length) ui.events=ui.events.filter(ev=>ev[0]<=state[1])
+    }
     const latest=list.at(-1)?.frame[1]
     if(latest===state[1]||(latest%4&&latest<state[1]&&state[1]-latest<=4)) list.pop()
     list.push({frame:state.slice(),reading:capture(state,ui.signal)})
@@ -63,14 +66,21 @@ function review(cursor) {
 function runFor(ticks) {
     let todo=ticks
     while(todo>0) {
-        const n=Math.min(todo,4-state[1]%4)
-        const grip=ui.drag?.type==="pull"?ui.drag:null
+        const n=state[5232]?1:Math.min(todo,4-state[1]%4)
+        const grip=ui.drag?.type==="pull"&&ui.drag.end?ui.drag:null
+        if(ui.cursor<ui.samples.length-1) {
+            ui.samples.length=ui.cursor+1
+            ui.events=ui.events.filter(ev=>ev[0]<=state[1])
+        }
         if(tickWorld(n,grip)) {
             running(false)
             notice("Simulation stopped. Rewind and lower the speed or load.")
             break
         }
-        record()
+        if(state[5232]) {
+            captureEvents()
+            if(!state[1]||state[1]%4===0||n===todo) record()
+        } else record()
         todo-=n
     }
     ui.dirty=true
@@ -86,6 +96,7 @@ function rewind() {
     ui.drag=null
     state.set(ui.start)
     ui.samples=[]
+    ui.events=[]
     ui.cursor=0
     record()
     ui.dirty=true
@@ -113,12 +124,13 @@ function openDesign(doc,{remember=false,fit=true,focus=false,preload=0,run=false
     ui.rims=built.rims
     state.set(ui.start)
     const sel=doc.selection
-    ui.selection=sel&&["part","link"].includes(sel.kind)&&Number.isInteger(sel.id)&&sel.id>0&&sel.id<=selectionSize(sel.kind)?sel:machineSelection()
+    ui.selection=sel&&["part","link","sensor","relay"].includes(sel.kind)&&Number.isInteger(sel.id)&&sel.id>0&&sel.id<=selectionSize(sel.kind)?sel:machineSelection()
     ui.signal=validSignal(doc.signal)?doc.signal:signalFor(ui.selection)
     ui.drag=null
     ui.hover=null
     ui.join=0
     if(focus) {
+        $("panel").classList.remove("open")
         ui.tool="select"
         ui.tab="properties"
     }

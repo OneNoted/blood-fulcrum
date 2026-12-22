@@ -10,6 +10,8 @@ After the [initial setup](#build), use `mise run workshop` with Node.js 22 or ne
 
 Click the machine name for the library or **+** to draw a new assembly. Drag a running part to pull it, change a drive in the inspector or scrub back through the live trace. **Plan** opens portable text designs. See [the bench guide](docs/workshop.md) for construction, controls, measurements and file exchange.
 
+Press **D** to draw a sensor and wire it to a motor, jet or kicker. Open **Automation** in the library for working examples. The [wiring guide](docs/workshop.md#wire-a-machine) walks through a reversible carriage and a spring-loaded cutout.
+
 ## Build
 
 Install [mise](https://mise.jdx.dev/) and review [mise.toml](mise.toml). The first install builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter.
@@ -82,6 +84,7 @@ The [reader](examples/reader.fcm) counts three lanes with finite optical beams a
 
 ```sh
 mise run run -- run examples/shuttle.fcm 361
+mise run run -- events @examples/shuttle.fcm 361
 mise run run -- scope @examples/indexer.fcm spin 2 360 4
 mise run run -- scope @examples/cutout.fcm output 1 480 6
 ```
