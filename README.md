@@ -48,6 +48,18 @@ Try `mise run run -- demo press 130` to inspect a slider near the end of its ret
 
 See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 
+## Put a drive on the dynamometer
+
+```sh
+mise run run -- dyno drive 1 240 4 5 120 0 10
+mise run run -- dyno gears 1 65 5 20 52 0 25 --json
+mise run run -- dyno press 1 360 3 90 --csv > press.csv
+```
+
+Pick a machine and its pin number. Enter one or more phases as triples of tick count, target speed in rad/s and maximum torque in N·m. The schedule can span two minutes. A zero speed applies the brake. A zero torque lets the shaft coast.
+
+The first run sends 20 J to a flywheel and brakes it to rest. The second stops a geared pair exactly at the end of the second phase. The press trace gives the power at each tick as the connecting rod moves through both dead centres. Run `mise run test-dyno` to compare with a separate torque and inertia calculation.
+
 ## Measure a contact
 
 ```sh

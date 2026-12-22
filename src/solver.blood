@@ -135,10 +135,19 @@ pub fn tick(mut w: World, mut c: Solver) {
     detect(w, mut c)
     if c.count + w.link_count > 0 {
         prepare_links(w, mut c)
-        for _ in 0..PASSES {
+        let limit = PASSES
+        let tolerance = 0.0000005
+        for i in 0..w.link_count {
+            if w.links[i].kind == GEAR {
+                limit = 60
+                tolerance = 0.000000000001
+                break
+            }
+        }
+        for _ in 0..limit {
             let links = solve_links(mut w, mut c)
             let touches = contacts(mut w, mut c)
-            if links.max(touches) < 0.0000005 { break }
+            if links.max(touches) < tolerance { break }
         }
         let passes = if c.count + w.link_count > 1 { 5u64 } else { 2u64 }
         for _ in 0..passes {

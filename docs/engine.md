@@ -26,7 +26,7 @@ Each tick advances free motion under constant gravity, then computes axis-aligne
 
 The two normal forces on a contact patch are coupled. The solver tries the solution with both impulses active, then the cases where a corner lifts. Each normal impulse is nonnegative. At each site, the absolute tangential impulse is at most the normal impulse times the geometric mean of the grips. The higher restitution wins. To avoid a permanent low bounce, the world suppresses rebounds at closing speeds up to 0.35 m/s. The isolated `strike` command keeps restitution at any positive closing speed.
 
-Repeated velocity passes transmit forces through groups of touching bodies. The pass limit is 26. The solver stops early when changes fall below 5 × 10⁻⁷ m/s. Position correction acts separately on penetrations beyond 0.4 mm and leaves velocities alone. These approximations can leave a small amount of sag under heavy loads.
+Repeated velocity passes transmit forces through groups of touching bodies. The usual limit is 26 passes, with early exit when changes in the velocity solve fall below 5 × 10⁻⁷. Gear trains use up to 60 passes and a 10⁻¹² tolerance to resolve torque near the end of a braking phase. Position correction acts separately on penetrations beyond 0.4 mm and leaves velocities alone. These approximations can leave a small amount of sag under heavy loads.
 
 ## Diagnostics
 
@@ -61,6 +61,12 @@ Turn a pin into a motor with `drive(mut w, link_id, speed, torque)`. Speed is th
 `guide(mut w, a, b, point, axis)` lets the point on B translate along the specified world direction. The rail turns with A, the initial relative angle is fixed and there are no end stops. Use zero for A to make a stationary guide.
 
 `load_at` reports the axial torque on B in N·m in addition to the linear force. A slide’s error is the signed lateral deviation. A gear has zero translational error. The `angle_error` field measures the remaining phase or angle error in radians.
+
+## Shaft work
+
+Create a `Meter {}` and take `rate_at(w, index)` before each tick. After advancing one tick, pass the saved speed to `shaft(w, c, index, previous)`. Supply the returned sample to `observe(mut meter, sample)`. Use the zero-based index of a pin. Read the result with `readings(meter)`.
+
+Shaft speed is relative. Power multiplies the reaction torque by the average of the two endpoint speeds. Its positive and negative contributions integrate separately as supplied and absorbed mechanical work. Turns integrate that same mean speed. Discrete pose updates can differ from this estimate on short runs. Peak power is the largest absolute rate of work. Tracking error is the root mean square of the difference between end-of-tick and target speeds. A disabled motor never counts as torque limited.
 
 ## Limits
 

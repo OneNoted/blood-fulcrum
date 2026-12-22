@@ -30,3 +30,6 @@ run = "python3 tools/linkage.py"
 
 [tasks.test-drives]
 run = "python3 tools/drives.py"
+
+[tasks.test-dyno]
+run = "python3 tools/dynamometer.py"
