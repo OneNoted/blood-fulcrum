@@ -1,5 +1,12 @@
 namespace fulcrum
 
+fn listen_step(mut w: World, mut c: Solver, tape: Recording, step: u64) -> Pickup {
+    if step < tape.ticks { apply_keys(mut w, tape.inputs[step].to_u64()) }
+    else if step == tape.ticks && tape.ticks > 0 { apply_keys(mut w, 0) }
+    tick(mut w, mut c)
+    listen(w, c)
+}
+
 fn listen_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { Invalid, std.sys.IoError } {
     if std.sys.Env.arg(4) is std.Option.Some { fail Invalid { why: usage() } }
     let w = machine_input(std.sys.Env.arg(1) ?? "")?
@@ -11,10 +18,7 @@ fn listen_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fail
     let c = Solver {}
     std.sys.Stdio.println("tick,time,kind,id,other,offset,hz,level,x,measure")
     for step in 0..steps {
-        if step < tape.ticks { apply_keys(mut w, tape.inputs[step].to_u64()) }
-        else if step == tape.ticks && tape.ticks > 0 { apply_keys(mut w, 0) }
-        tick(mut w, mut c)
-        let sounds = listen(w, c)
+        let sounds = listen_step(mut w, mut c, tape, step)
         for i in 0..sounds.count {
             let s = sounds.items[i]
             let time = (step.to_f64() + s.offset) * DT

@@ -25,10 +25,32 @@ A driven pin sounds at 48 Hz plus 24 Hz for each radian per second of measured a
 
 The pickup is a mapping from simulated measurements to sound controls. The frequencies and levels are chosen for listening. They do not predict the sound pressure of a real machine.
 
+## Export a stereo track
+
+```sh
+mise run run -- wav drive 360 spindle.wav
+mise run run -- wav @examples/cart.fcm 252 tram.wav examples/cart.keys
+mise run run -- wav bounce 400 rebound.wav
+```
+
+Choose a fresh .wav path and a length between 1 and 3600 ticks. Each tick produces 200 stereo frames at 24000 Hz. The result is a standard 16-bit PCM file. Export a little more time than you need to let the final note ring out.
+
+The mixer keeps 24 voices. Motors, rolling contacts and jets retain their phase and respond to changing levels. A released source fades. Other cues start a new voice at the nearest sample, including events on the boundary between two ticks. A full mixer gives priority to the loudest requests and reports how many it dropped or displaced.
+
+A strike rings at a pitch that falls with the square root of the reduced mass. Its initial level follows the impulse scaled by inverse root mass. Two decaying modes and a short noise component produce the attack. Each motor has a fundamental and upper partials. Filtered noise gives the jets and wheels a rougher texture. Left and right gain depend on the source’s horizontal position, with equal power on the centre line before output limiting.
+
 ## Use from Blood or WebAssembly
 
 In Blood, call `listen(world, solver)` after `tick`. The resulting `Pickup` contains `count` valid `Cue` entries. Consume them before the next tick if every change matters.
 
 `listen_tick(frame, count, body, localX, localY, targetX, targetY, impacts, 290, sounds, acoustic_words())` advances the machine once and writes both the [flight log](wasm.md#flight-records) and sound events. Pass body zero for hands-off playback. The other arguments specify a world-space grip target and a body-local grip point. The output buffers hold doubles. The first sound word is the count, followed by eight values per event in CSV order, omitting tick and absolute time.
 
+In Blood, keep one `Mixer` and call `render_audio(mut mixer, pickup, mut samples)` per tick. The output is 400 interleaved floating-point samples starting with left. Pass an empty `Pickup` to let a sound decay without advancing a machine.
+
+In WebAssembly, start with a zeroed array of `mixer_words()` doubles. Pass it to `mix_audio(mixer, 340, sounds, 2369, samples, 400)`. Save the mixer state alongside the world to resume a recording without a seam. The first four words hold the format version, block count, dropped voices and active voices. The remaining fields hold oscillator, envelope and noise states. Failed calls leave the mixer and samples untouched.
+
+For WAV output, write the 44 bytes from `audio_header(ticks, output, 44)` followed by each 800-byte block from `audio_pcm(samples, 400, output, 800)`. The sample rate is available from `audio_rate()`.
+
 Use `mise run test-pickup` to check rolling speed, motor acceleration, jet timing and the 400 impacts per second in the Echo channel. The check compares recorded and silent machine states at every tick.
+
+Run `mise run test-mixer` to compare five native WAV files with WebAssembly PCM. It measures the two strongest frequencies of a steady drive, checks the first swept impact to the sample and verifies stereo motion, silence, decay and restart.

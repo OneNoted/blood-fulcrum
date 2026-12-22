@@ -31,6 +31,10 @@ mise run run -- --help
 
 For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](docs/wasm.md). The module has no imports. `mise run differential` compares native and WebAssembly trajectories with Node.js 22 or newer.
 
+## Listen to the mechanism
+
+Render three seconds of a motor winding up with `mise run run -- wav drive 360 spindle.wav`. The [acoustic pickup](docs/acoustics.md) measures shaft speed, contact impulses, sliding and rolling, powered jets and circuit changes. Use `mise run run -- listen @examples/echo.fcm 2` to examine the timing of individual strikes.
+
 ## Run a machine plan
 
 ```sh

@@ -1,0 +1,154 @@
+namespace fulcrum
+
+const AUDIO_RATE: u64 = 24000
+const AUDIO_BLOCK: u64 = AUDIO_RATE / 120
+const VOICES: u64 = 24
+const NOISE_MODULUS: u64 = 2147483647
+const SCORE_NOTE: u64 = 7
+
+copy struct Voice {
+    kind: u64 = 0,
+    id: u64 = 0,
+    other: u64 = 0,
+    hz: f64 = 0.0,
+    level: f64 = 0.0,
+    target: f64 = 0.0,
+    pan: f64 = 0.0,
+    phase: V = V { x: 1.0 },
+    overtone: V = V { x: 1.0 },
+    delay: u64 = 0,
+    noise: u64 = 1,
+    filter: f64 = 0.0,
+    age: u64 = 0,
+}
+
+pub struct Mixer {
+    ticks: u64 = 0,
+    dropped: u64 = 0,
+    active: u64 = 0,
+    voices: [Voice; 24] = [Voice {}; 24],
+}
+
+fn sustained(kind: u64) -> bool { kind == ROLL || kind == WHIR || kind == HISS }
+
+fn valid_cue(s: Cue) -> bool {
+    s.kind > 0 && s.kind <= SCORE_NOTE && s.id > 0 && s.id <= MAX_PARTS && s.other <= MAX_PARTS &&
+        s.offset >= 0.0 && s.offset <= 1.0 && s.level >= 0.0 && s.level <= 1.0 &&
+        s.hz >= 20.0 && s.hz <= 3000.0 && within(s.x, 1000000000.0)
+}
+
+fn route_voice(mut mix: Mixer, s: Cue) {
+    if s.level == 0.0 { return }
+    let choice = 0u64
+    let quietest = 2.0
+    let pan = s.x / (2.0 + s.x.abs())
+    let held = sustained(s.kind)
+    for i in 0..VOICES {
+        let v = mix.voices[i]
+        if held && v.kind == s.kind && v.id == s.id && v.other == s.other {
+            mix.voices[i].target = s.level
+            mix.voices[i].hz = s.hz
+            mix.voices[i].pan = pan
+            return
+        }
+        let energy = v.level.max(v.target)
+        if energy < quietest {
+            choice = i
+            quietest = energy
+        }
+    }
+    if mix.voices[choice].kind != 0 {
+        mix.dropped += 1
+        if quietest >= s.level { return }
+    }
+    mix.voices[choice] = Voice {
+        kind: s.kind, id: s.id, other: s.other, hz: s.hz, pan: pan,
+        target: if held { s.level } else { 0.0 },
+        level: if held { 0.0 } else { s.level },
+        delay: (s.offset * AUDIO_BLOCK.to_f64()).round().to_u64(),
+        noise: 1 + (mix.ticks * 97 + s.id * 3571 + choice * 12433) % (NOISE_MODULUS - 1),
+    }
+}
+
+fn partial_ratio(kind: u64) -> f64 {
+    match kind {
+        CLACK => 2.731,
+        CHIME => 2.003,
+        CLICK => 1.591,
+        SCORE_NOTE => 1.5,
+        _ => 2.0,
+    }
+}
+
+fn ring_loss(kind: u64) -> f64 {
+    match kind {
+        CLACK => 0.9981,
+        CHIME => 0.9991,
+        CLICK => 0.9904,
+        SCORE_NOTE => 0.99945,
+        _ => 1.0,
+    }
+}
+
+fn wave_sample(v: Voice, noise: f64) -> f64 {
+    let a = v.phase.y
+    let b = v.overtone.y
+    match v.kind {
+        CLACK => 0.47 * a + 0.21 * b + 0.16 * noise,
+        ROLL => 0.12 * a + 0.04 * b + 0.34 * v.filter,
+        WHIR => 0.31 * a + 0.10 * b + 0.05 * a * b + 0.06 * v.filter,
+        HISS => 0.08 * a + 0.05 * b + 0.52 * v.filter + 0.09 * noise,
+        CHIME => 0.23 * a + 0.057 * b,
+        CLICK => 0.24 * a + 0.17 * b + 0.32 * noise,
+        _ => 0.32 * a + 0.16 * b,
+    }
+}
+
+fn render_voice(mut v: Voice, mut out: [f64]) {
+    let inc = 2.0 * PI * v.hz / AUDIO_RATE.to_f64()
+    let fundamental = direction(inc)
+    let partial = direction(inc * partial_ratio(v.kind))
+    let left = (0.5 * (1.0 - v.pan)).sqrt()
+    let right = (0.5 * (1.0 + v.pan)).sqrt()
+    let loss = ring_loss(v.kind)
+    let held = sustained(v.kind)
+    let smooth = if v.target > v.level { 0.009 } else { 0.0045 }
+    let cutoff = (inc * 1.7).clamp(0.06, 0.64)
+    for i in v.delay..AUDIO_BLOCK {
+        v.phase = turn(fundamental, v.phase)
+        v.overtone = turn(partial, v.overtone)
+        v.noise = v.noise * 48271 % NOISE_MODULUS
+        let random = 2.0 * v.noise.to_f64() / NOISE_MODULUS.to_f64() - 1.0
+        v.filter += cutoff * (random - v.filter)
+        v.age += 1
+        if held { v.level += smooth * (v.target - v.level) }
+        let amplitude = v.level * (v.age.to_f64() / 12.0).min(1.0)
+        let sample = amplitude * wave_sample(v, random)
+        out[2 * i] += sample * left
+        out[2 * i + 1] += sample * right
+        v.level *= loss
+    }
+    v.delay = 0
+    v.phase = scaled(v.phase, 1.0 / norm(v.phase))
+    v.overtone = scaled(v.overtone, 1.0 / norm(v.overtone))
+    if v.target == 0.0 && v.level < 0.00002 { v = Voice {} }
+}
+
+pub fn render_audio(mut mix: Mixer, sounds: Pickup, mut out: [f64]) -> bool {
+    if out.len() < AUDIO_BLOCK * 2 || sounds.count > MAX_CUES { return false }
+    for i in 0..sounds.count { if !valid_cue(sounds.items[i]) { return false } }
+    for i in 0..AUDIO_BLOCK * 2 { out[i] = 0.0 }
+    for i in 0..VOICES { mix.voices[i].target = 0.0 }
+    for i in 0..sounds.count { route_voice(mut mix, sounds.items[i]) }
+    mix.active = 0
+    for i in 0..VOICES {
+        let v = mix.voices[i]
+        if v.kind == 0 { continue }
+        render_voice(mut v, mut out)
+        mix.voices[i] = v
+        if v.kind != 0 { mix.active += 1 }
+    }
+    for i in 0..AUDIO_BLOCK * 2 { out[i] = out[i] / (1.0 + out[i].abs()) }
+    mix.ticks += 1
+    true
+}

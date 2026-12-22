@@ -119,3 +119,7 @@ run = "node tools/cabinet-test.mjs"
 [tasks.test-pickup]
 depends = ["wasm"]
 run = "node tools/pickup-test.mjs"
+
+[tasks.test-mixer]
+depends = ["wasm"]
+run = "node tools/mixer-test.mjs"

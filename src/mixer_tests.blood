@@ -1,0 +1,103 @@
+namespace fulcrum
+
+fn tone_test(kind: u64, x: f64, fraction: f64) -> Pickup {
+    let events = Pickup {}
+    emit_cue(mut events, Cue {
+        kind: kind, id: 1, other: 2, hz: 240.0, level: 0.8, x: x, offset: fraction,
+    })
+    events
+}
+
+fn peak_sample(out: [f64]) -> f64 {
+    let peak = 0.0
+    for i in 0..out.len() { peak = peak.max(out[i].abs()) }
+    peak
+}
+
+test "a quarter tick impact is silent until sample 50 and rings in both channels" {
+    let mix = Mixer {}
+    let out = [5.0; 400]
+    assert render_audio(mut mix, tone_test(CLACK, 0.0, 0.25), mut out)
+    assert peak_sample(out[0..100]) == 0.0 && peak_sample(out[100..400]) > 0.04
+    for i in 0..200 { assert out[2 * i] == out[2 * i + 1] }
+    assert render_audio(mut mix, Pickup {}, mut out) && peak_sample(out) > 0.01
+    for _ in 0..50 { assert render_audio(mut mix, Pickup {}, mut out) }
+    assert peak_sample(out) == 0.0
+}
+
+test "an edge at the end of one tick starts on the next sample block" {
+    let mix = Mixer {}
+    let out = [0.0; 400]
+    assert render_audio(mut mix, tone_test(CHIME, -3.0, 1.0), mut out)
+    assert peak_sample(out) == 0.0
+    assert render_audio(mut mix, Pickup {}, mut out)
+    let left = 0.0
+    let right = 0.0
+    for i in 0..200 {
+        left += sq(out[2 * i])
+        right += sq(out[2 * i + 1])
+    }
+    assert left > 2.0 * right && right > 0.0
+}
+
+test "a held shaft keeps one voice and decays when removed" {
+    let mix = Mixer {}
+    let out = [0.0; 400]
+    let events = tone_test(WHIR, 0.0, 0.0)
+    for i in 0..24 {
+        assert render_audio(mut mix, events, mut out)
+        assert mix.active == 1 && mix.dropped == 0
+    }
+    let level = peak_sample(out)
+    assert level > 0.02
+    assert render_audio(mut mix, Pickup {}, mut out)
+    assert peak_sample(out) > 0.0 && peak_sample(out) < level
+    for _ in 0..50 { assert render_audio(mut mix, Pickup {}, mut out) }
+    assert mix.active == 0 && peak_sample(out) == 0.0
+}
+
+test "oversubscribed impacts remain bounded and report discarded voices" {
+    let events = Pickup {}
+    for i in 0..80 {
+        emit_cue(mut events, Cue { kind: CLACK, id: i + 1, hz: 640.0, level: 1.0 })
+    }
+    let mix = Mixer {}
+    let out = [0.0; 400]
+    assert render_audio(mut mix, events, mut out)
+    assert mix.active == 24 && mix.dropped == 56 && peak_sample(out) < 1.0
+}
+
+test "serialized voice state resumes without restarting noise or oscillators" {
+    let events = tone_test(HISS, 0.8, 0.0)
+    let pickup = [0.0; 2369]
+    write_pickup(events, mut pickup)
+    let memo = [0.0; 340]
+    let native = Mixer {}
+    let first = [0.0; 400]
+    let second = [0.0; 400]
+    for i in 0..10 {
+        assert mix_audio(mut memo, pickup, mut first) == OK
+        assert render_audio(mut native, events, mut second)
+        for k in 0..400 { assert first[k] == second[k] }
+    }
+    let previous = first[0]
+    pickup[5] = 18000.0
+    assert mix_audio(mut memo, pickup, mut first) == BAD_INPUT
+    assert first[0] == previous && memo[1] == 10.0
+    pickup[5] = 240.0
+    memo[10] = 53.0
+    assert mix_audio(mut memo, pickup, mut first) == BAD_STATE && first[0] == previous
+}
+
+test "PCM conversion is signed little endian and WAV counts stereo frames" {
+    let out = [0u8; 8]
+    let input = [-1.0, 0.0, 1.0, 0.5]
+    assert audio_pcm(input, mut out) == OK
+    assert out[0] == 1u8 && out[1] == 128u8 && out[2] == 0u8 && out[3] == 0u8
+    assert out[4] == 255u8 && out[5] == 127u8 && out[6] == 0u8 && out[7] == 64u8
+    let header = [0u8; 44]
+    assert audio_header(120u32, mut header) == OK
+    assert same_word(header[0..4], b"RIFF") && same_word(header[8..16], b"WAVEfmt ")
+    assert header[22] == 2u8 && header[24] == 192u8 && header[25] == 93u8
+    assert header[40] == 0u8 && header[41] == 119u8 && header[42] == 1u8
+}
