@@ -1,0 +1,12 @@
+fulcrum 1 0
+gravity 0 0
+box -2 0 1 .5 0 2 0 0
+guide 0 1 -2 0 1 0
+box 0 -.49 8 .18 0 0 0 0
+box 0 .49 8 .18 0 0 0 0
+button 1
+button 2
+jet 1 1 1 0 0 0 -8 0
+jet 2 1 1 0 0 0 8 0
+beam 1 0 -.9 0 .9 -1
+zone 1 2 0 .28 .28

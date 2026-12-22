@@ -16,6 +16,8 @@ fn problem_text(code: u64) -> str {
         12 => "construction cost exceeds the budget",
         13 => "part or actuator exceeds the stock limits",
         14 => "the supplied machine or work order has changed",
+        15 => "expected play 1 STEPS with at most 14400 ticks and connected buttons",
+        16 => "expected an increasing tick and a changed mask using only connected buttons",
         _ => "invalid plan",
     }
 }

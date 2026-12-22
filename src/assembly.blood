@@ -75,6 +75,7 @@ fn install(mut w: World, ins: Instruction) -> u64 {
         w.gravity = g
         return 0
     }
+    if ins.op == PUT_BUTTON || ins.op == EDIT_BUTTON { return configure_sensor(mut w, ins) }
     if ins.op >= PUT_SWITCH { return configure_relay(mut w, ins) }
     if ins.op >= PUT_ZONE { return configure_sensor(mut w, ins) }
     if ins.op >= POSE { return revise(mut w, ins) }

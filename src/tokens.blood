@@ -42,6 +42,8 @@ const EDIT_THRUST: u64 = 38
 const EDIT_KICKER: u64 = 39
 const UNWIRE: u64 = 40
 const FLIGHT: u64 = 42
+const PUT_BUTTON: u64 = 43
+const EDIT_BUTTON: u64 = 44
 
 copy struct Instruction {
     op: u64 = 0,
@@ -101,6 +103,8 @@ fn opcode(s: [u8]) -> u64 {
     if same_word(s, b"editrelay") { return EDIT_SWITCH }
     if same_word(s, b"editjet") { return EDIT_THRUST }
     if same_word(s, b"editkick") { return EDIT_KICKER }
+    if same_word(s, b"button") { return PUT_BUTTON }
+    if same_word(s, b"editbutton") { return EDIT_BUTTON }
     if same_word(s, b"unwire") { return UNWIRE }
     0
 }
@@ -148,6 +152,8 @@ fn arity(op: u64) -> u64 {
         EDIT_THRUST => 9,
         EDIT_KICKER => 9,
         UNWIRE => 1,
+        PUT_BUTTON => 1,
+        EDIT_BUTTON => 2,
         _ => 0,
     }
 }

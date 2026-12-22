@@ -5,6 +5,7 @@ const ZONE: u64 = 1
 const BEAM: u64 = 2
 const LIMIT: u64 = 3
 const TIMER: u64 = 4
+const BUTTON: u64 = 5
 
 pub copy struct Sensor {
     kind: u64 = 0,
@@ -24,7 +25,7 @@ pub copy struct Sensor {
 }
 
 fn sensor_target(w: World, s: Sensor) -> bool {
-    if s.kind == TIMER { return s.target == 0 }
+    if s.kind == TIMER || s.kind == BUTTON { return s.target == 0 }
     if s.kind == LIMIT { return s.target > 0 && s.target <= w.link_count }
     s.target <= w.count
 }
@@ -37,6 +38,7 @@ fn valid_setting(s: Sensor) -> bool {
         return world_point(s.a) && world_point(s.b) && norm(minus(s.b, s.a)) >= 0.02 &&
             (s.sense == 0.0 || s.sense == 1.0 || s.sense == -1.0)
     }
+    if s.kind == BUTTON { return natural(s.a.x, 4) && s.a.x > 0.0 && natural(s.sense, 1) }
     if s.kind == LIMIT { return s.a.x <= 100000.0 && s.a.x > s.a.y && s.a.y >= 0.0 }
     if s.kind == TIMER {
         return natural(s.a.x, 100000) && s.a.x > 0.0 && natural(s.a.y, 100000) &&
@@ -113,6 +115,10 @@ fn sample_sensors(mut w: World, c: Solver) {
             let first = s.a.x.to_u64()
             s.on = w.tick >= first && (w.tick - first) % s.a.y.to_u64() < s.b.x.to_u64()
             s.value = bit(s.on)
+        }
+        if s.kind == BUTTON {
+            s.on = s.sense > 0.0
+            s.value = s.sense
         }
         s.peak = s.peak.max(s.value)
         if s.on {

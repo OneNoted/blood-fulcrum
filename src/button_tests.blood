@@ -1,0 +1,97 @@
+namespace fulcrum
+
+test "four buttons are independently addressable and retain levels across ticks" {
+    let w = read_recipe(b"fulcrum 1 0\nbutton 4\nbutton 1\nbutton 2\nbutton 3")?
+    assert connected_keys(w) == 15
+    let c = Solver {}
+    for value in 0..16 {
+        assert set_keys(mut w, value)
+        assert requested_keys(w) == value
+        advance(mut w, mut c, 2)
+        assert w.sensors[0].on == (value >= 8)
+        assert w.sensors[1].on == (value % 2 == 1)
+        assert w.sensors[2].on == (value / 2 % 2 == 1)
+        assert w.sensors[3].on == (value / 4 % 2 == 1)
+    }
+    assert w.sensors[1].trips == 8 && w.sensors[1].held == 16
+    assert w.sensors[0].trips == 1 && w.sensors[0].streak == 16
+    assert !set_keys(mut w, 16) && requested_keys(w) == 15
+}
+
+test "pressing and releasing a button affects an actuator exactly one tick later" {
+    let w = read_recipe(b"fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\nbutton 3\njet 1 1 1 0 0 0 0 12")?
+    let c = Solver {}
+    assert set_keys(mut w, 4)
+    tick(mut w, mut c)
+    assert w.sensors[0].on && w.relays[0].on && w.relays[0].applied == 0
+    assert w.bodies[1].v.y == 0.0
+    assert !set_keys(mut w, 5) && requested_keys(w) == 4
+    assert set_keys(mut w, 0)
+    tick(mut w, mut c)
+    assert w.sensors[0].fell == 2 && !w.relays[0].on && close(w.bodies[1].v.y, 0.1)
+    tick(mut w, mut c)
+    assert w.relays[0].applied == 1 && close(w.bodies[1].v.y, 0.1)
+}
+
+test "a button can be reassigned without rewiring and cannot claim an occupied key" {
+    let w = read_recipe(b"fulcrum 1 0\nbutton 2\nbutton 4\neditbutton 2 3")?
+    assert connected_keys(w) == 6 && w.sensors[1].a.x == 3.0
+    assert assemble(b"fulcrum 1 0\nbutton 1\nbutton 1", mut w).code == 6
+    assert assemble(b"fulcrum 1 0\nbutton 1\nbutton 2\neditbutton 1 2", mut w).code == 6
+    assert assemble(b"fulcrum 1 0\nbutton 0", mut w).code == 5
+    assert assemble(b"fulcrum 1 0\nbutton 5", mut w).code == 5
+    assert assemble(b"fulcrum 1 0\nbutton 1.5", mut w).code == 5
+    assert assemble(b"fulcrum 1 0\ntimer 1 10 2\neditbutton 1 1", mut w).code == 6
+    assert connected_keys(w) == 6
+}
+
+test "restoring a held key preserves its pending transition and simultaneous press" {
+    let data = [0.0; 6208]
+    let why = [0u32; 3]
+    assert blueprint(b"fulcrum 1 0\nbutton 4\nbutton 1", mut data, mut why) == OK
+    assert press_buttons(mut data, 9u32) == OK
+    assert data[5254] == 1.0 && data[5255] == 0.0 && data[1] == 0.0
+    assert press_buttons(mut data, 7u32) == BAD_INPUT && data[5254] == 1.0
+    assert run_ticks(mut data, 4u32) == OK
+    assert data[5255] == 1.0 && data[5257] == 1.0 && data[5260] == 4.0
+    assert press_buttons(mut data, 0u32) == OK && data[5255] == 1.0
+    assert run_ticks(mut data, 1u32) == OK && data[5259] == 5.0
+    data[5254] = 0.1
+    assert run_ticks(mut data, 1u32) == BAD_STATE
+    data[5254] = 0.0
+    data[5250] = 1.0
+    assert run_ticks(mut data, 1u32) == BAD_STATE
+}
+
+test "a compact recording expands holds, skipped ticks and button chords" {
+    let w = read_recipe(b"fulcrum 1 0\nbutton 4\nbutton 1")?
+    let tape = Recording {}
+    let bytes = b"\n play 1 10\r\nkeys 2 9\nkeys 5 1\nkeys 7 0\nkeys 10 8"
+    assert read_recording(w, bytes, mut tape).code == 0
+    assert tape.ticks == 10 && tape.changes == 4 && tape.presses == 3
+    assert tape.inputs[0] == 0u8 && tape.inputs[1] == 9u8 && tape.inputs[3] == 9u8
+    assert tape.inputs[4] == 1u8 && tape.inputs[6] == 0u8 && tape.inputs[9] == 8u8
+    let c = Solver {}
+    assert play_recording(mut w, mut c, tape)
+    assert w.sensors[0].trips == 2 && w.sensors[0].held == 4 && w.sensors[0].last == 10
+    assert w.sensors[1].trips == 1 && w.sensors[1].held == 5 && w.sensors[1].fell == 7
+    assert !play_recording(mut w, mut c, tape) && w.tick == 10
+}
+
+test "bad recordings leave the previous run intact" {
+    let w = read_recipe(b"fulcrum 1 0\nbutton 2")?
+    let tape = Recording {}
+    assert read_recording(w, b"play 1 14400\nkeys 1 2", mut tape).code == 0
+    assert tape.inputs[14399] == 2u8
+    assert read_recording(w, b"play 1 0\nkeys 1 2", mut tape).code == 16
+    assert read_recording(w, b"play 1 15\nkeys 1 1", mut tape).code == 16
+    assert read_recording(w, b"play 1 15\nkeys 4 2\nkeys 3 0", mut tape).code == 16
+    assert read_recording(w, b"play 1 15\nkeys 4 2\nkeys 4 0", mut tape).code == 16
+    assert read_recording(w, b"play 1 15\nkeys 4 2\nkeys 6 2", mut tape).code == 16
+    assert read_recording(w, b"play 1 15\nkeys 0 2", mut tape).code == 16
+    assert read_recording(w, b"play 2 15", mut tape).code == 15
+    assert read_recording(w, b"play 1 14401", mut tape).code == 15
+    assert read_recording(w, b"play 1 15\nplay 1 3", mut tape).code == 15
+    assert read_recording(w, b"keys 1 1", mut tape).code == 15
+    assert tape.ticks == 14400 && tape.inputs[14399] == 2u8
+}

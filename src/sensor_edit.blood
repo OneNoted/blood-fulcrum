@@ -2,6 +2,7 @@ namespace fulcrum
 
 pub fn add_sensor(mut w: World, s: Sensor) -> u64 {
     if w.sensor_count == MAX_SENSORS || !sensor_target(w, s) || !valid_setting(s) { return 0 }
+    if s.kind == BUTTON && assigned_button(w, s.a.x, 0) { return 0 }
     w.sensors[w.sensor_count] = Sensor { kind: s.kind, target: s.target, a: s.a, b: s.b, sense: s.sense }
     w.sensor_count += 1
     w.sensor_count
@@ -20,7 +21,7 @@ fn prune_targets(mut w: World, id: u64, link: bool) {
     for i in 0..n {
         let k = n - 1 - i
         let s = w.sensors[k]
-        if s.kind == TIMER || (s.kind == LIMIT) != link { continue }
+        if s.kind == TIMER || s.kind == BUTTON || (s.kind == LIMIT) != link { continue }
         if s.target == id { remove_sensor(mut w, k) }
         else if s.target > id { w.sensors[k].target -= 1 }
     }
@@ -28,12 +29,16 @@ fn prune_targets(mut w: World, id: u64, link: bool) {
 
 fn configure_sensor(mut w: World, ins: Instruction) -> u64 {
     let a = ins.args
-    let edit = ins.op >= EDIT_ZONE
+    let button = ins.op == PUT_BUTTON || ins.op == EDIT_BUTTON
+    let edit = ins.op == EDIT_BUTTON || (ins.op >= EDIT_ZONE && ins.op <= DISCARD)
     if edit && (a[0] == 0.0 || !natural(a[0], w.sensor_count)) { return 6 }
     if ins.op == DISCARD { remove_sensor(mut w, a[0].to_u64() - 1); return 0 }
     let offset = if edit { 1u64 } else { 0u64 }
-    let s = Sensor { kind: ins.op - PUT_ZONE + 1 - 4 * offset }
-    if s.kind == TIMER {
+    let s = Sensor { kind: if button { BUTTON } else { ins.op - PUT_ZONE + 1 - 4 * offset } }
+    if button {
+        s.a.x = a[offset]
+        if assigned_button(w, s.a.x, if edit { a[0].to_u64() } else { 0u64 }) { return 6 }
+    } else if s.kind == TIMER {
         s.a = xy(a[offset], a[offset + 1])
         s.b.x = a[offset + 2]
     } else {

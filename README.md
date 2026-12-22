@@ -42,6 +42,8 @@ Machine plans are small text files. Try moving either end weight on the [balance
 
 Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc against a fixed part or another free disc. Try `mise run run -- impacts @examples/echo.fcm 1` to see all three rebounds in one tick.
 
+Try `mise run run -- play @examples/cart.fcm examples/cart.keys`. The two [button controls](docs/controls.md) accelerate the carriage to 4 m/s, let it coast and bring it to rest in the receiving zone. Use `--csv` to see the motion at every tick.
+
 ## Take a work order
 
 ![A player-built reduction gear passes the second of three gates in the offline job board](docs/reducer.png)

@@ -84,7 +84,7 @@ Run `mise run test-plans` to compare assembled machines and diagnostics with the
 
 Allocate `automation_words()` doubles (6208) when importing plans that may include [instruments](plans.md#instruments). Plans with no sensors and flight off still accept the original `machine_words()` capacity and use format 1. Instrumented plans and those with continuous flight enabled use format 2 and return 1 for a short buffer without changing the machine or diagnostic. Frame layout through offset 5231 is identical for both formats apart from the format number.
 
-Offset 5232 holds sensor count. Up to 24 records of 24 doubles start at 5248. In order they contain kind (1 zone, 2 beam, 3 load limit, 4 timer), target, two x/y pairs, beam direction, high flag, reading, trip count, last trip tick, last falling tick, cumulative ticks high, consecutive ticks high, last detected body, peak reading and reserved space. For a zone the pairs are centre and full size. For a beam they are the two endpoints. A limit stores its upper and lower threshold in the first pair. A timer stores first tick, period and width in the first three slots after target.
+Offset 5232 holds sensor count. Up to 24 records of 24 doubles start at 5248. In order they contain kind (1 zone, 2 beam, 3 load limit, 4 timer, 5 button), target, two x/y pairs, beam direction, high flag, reading, trip count, last trip tick, last falling tick, cumulative ticks high, consecutive ticks high, last detected body, peak reading and reserved space. For a zone the pairs are centre and full size. For a beam they are the two endpoints. A limit stores its upper and lower threshold in the first pair. A timer stores first tick, period and width in the first three slots after target.
 
 Scope metrics 20–24 take the sensor ID and read `reading`, `active`, `trips`, `held` (seconds) or `peak`. A single beam pulse lasts one tick. Use the cumulative trip count with a slower sample rate.
 
@@ -151,6 +151,14 @@ A basic machine uses 5232 doubles. Use `automation_words()` for machines with se
 A link kind is 1 for pin, 2 for rod, 3 for cable, 4 for spring, 5 for guide and 6 for gears. The part axis is the direction of local positive x. Rotating it by a quarter turn gives local y. The disc radius fills both half extents. Read [the mechanics guide](engine.md) for signs, units, constraint behaviour and limits.
 
 Use `mise run differential` with Node.js 22 or newer to compare body states, constraint diagnostics and split runs against the native CLI.
+
+## Player inputs
+
+Button sensors use offset 2 of their sensor row for the key number. Offset 6 is the requested level. Offset 7 holds the value observed on the previous tick.
+
+`press_buttons(frame, count, mask)` sets the [button levels](controls.md) for subsequent simulation calls. It does not advance time. Use 0 to release all buttons. Invalid flags and disconnected keys return 2 and preserve the previous setting. Changes take effect at the end of the next simulation tick.
+
+`decode_recording(frame, count, bytes, length, output, 14403, diagnostic, 3)` validates a complete text recording against the connected buttons. The output and diagnostic are arrays of 32-bit unsigned integers. Outputs 0–2 are the duration, change count and individual press count. One complete mask per tick follows. On invalid input only the diagnostic changes. It contains line, column and error code. Codes 15 and 16 describe a bad recording header and a bad transition respectively.
 
 ## Flight records
 

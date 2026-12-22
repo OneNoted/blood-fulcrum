@@ -46,7 +46,7 @@ fn write_automation(w: World, c: Solver, mut data: [f64]) {
 
 fn read_sensor(data: [f64], k: u64, mut w: World, i: u64) -> bool {
     let bound = if w.flight { MAX_BODIES + 2 * MAX_IMPACTS } else { MAX_BODIES }
-    if !finite_row(data, k, 8) || !natural(data[k], TIMER) ||
+    if !finite_row(data, k, 8) || !natural(data[k], BUTTON) ||
        !natural(data[k + 1], MAX_BODIES.max(MAX_LINKS)) || !natural(data[k + 7], 1) ||
        !within(data[k + 8], 1.0e60) || data[k + 8] < 0.0 || !natural(data[k + 9], bound * w.tick) ||
        !natural(data[k + 14], w.count) || !within(data[k + 15], 1.0e60) || data[k + 15] < data[k + 8] {
@@ -63,6 +63,12 @@ fn read_sensor(data: [f64], k: u64, mut w: World, i: u64) -> bool {
     }
     if !valid_setting(s) || !sensor_target(w, s) || s.streak > s.held || s.on != (s.streak > 0) { return false }
     if (s.last == 0) != (s.trips == 0) || (s.held == 0) != (s.trips == 0) { return false }
+    if s.kind == BUTTON {
+        if bit(s.on) != s.value || s.trips > s.held || s.peak > 1.0 { return false }
+        for j in 0..i {
+            if w.sensors[j].kind == BUTTON && w.sensors[j].a.x == s.a.x { return false }
+        }
+    }
     w.sensors[i] = s
     true
 }
