@@ -1,0 +1,178 @@
+namespace fulcrum
+
+const CARD_WORDS: u64 = 128
+
+@export
+pub fn order_words() -> u32 { CARD_WORDS.to_u32() }
+
+fn write_progress(t: Trial, mut card: [f64]) {
+    card[112] = t.outcome.to_f64()
+    card[113] = t.tick.to_f64()
+    card[114] = t.stage.to_f64()
+    card[115] = t.progress.to_f64()
+    card[116] = t.blocked.to_f64()
+    card[117] = t.stars.to_f64()
+    card[118] = t.score.to_f64()
+    for i in 0..MAX_STAGES { card[120 + i] = t.splits[i].to_f64() }
+}
+
+fn write_card(j: WorkOrder, t: Trial, mut card: [f64]) {
+    for k in 0..CARD_WORDS { card[k] = 0.0 }
+    card[0] = 1.0
+    card[1] = j.deadline.to_f64()
+    card[2] = j.budget.to_f64()
+    card[3] = j.par_cost.to_f64()
+    card[4] = j.par_ticks.to_f64()
+    card[5] = j.spent.to_f64()
+    card[6] = j.stages.to_f64()
+    card[7] = j.order_at.to_f64()
+    card[8] = j.build_at.to_f64()
+    card[9] = j.base.bodies.to_f64()
+    card[10] = j.base.parts.to_f64()
+    card[11] = j.base.links.to_f64()
+    card[12] = j.base.sensors.to_f64()
+    card[13] = j.base.relays.to_f64()
+    for i in 0..j.stages {
+        let k = 16 + 3 * i
+        card[k] = j.goals[i].sensor.to_f64()
+        card[k + 1] = bit(j.goals[i].hold)
+        card[k + 2] = j.goals[i].amount.to_f64()
+    }
+    for k in 0..j.base.sensors { card[40 + k] = bit(j.guards[k]) }
+    let tools = j.tools
+    for k in 0..tools.len() {
+        if tools[k] { card[64 + k] = stock_price(k).to_f64() }
+    }
+    write_progress(t, mut card)
+}
+
+fn restore_terms(w: World, card: [f64], mut j: WorkOrder) -> bool {
+    if card[0] != 1.0 { return false }
+    for i in 1..14 { if !natural(card[i], PLAN_LIMIT) { return false } }
+    j.deadline = card[1].to_u64()
+    j.budget = card[2].to_u64()
+    j.par_cost = card[3].to_u64()
+    j.par_ticks = card[4].to_u64()
+    j.spent = card[5].to_u64()
+    j.stages = card[6].to_u64()
+    j.base = Stock {
+        bodies: card[9].to_u64(), parts: card[10].to_u64(), links: card[11].to_u64(),
+        sensors: card[12].to_u64(), relays: card[13].to_u64(),
+    }
+    if !assigned(w, j) || w.tick > j.deadline || card[7] >= card[8] { return false }
+    for i in 0..j.base.sensors {
+        if !natural(card[40 + i], 1) { return false }
+        j.guards[i] = card[40 + i] != 0.0
+    }
+    for i in 0..j.stages {
+        let k = 16 + i * 3
+        if !natural(card[k], j.base.sensors) || card[k] == 0.0 || !natural(card[k + 1], 1) ||
+           !natural(card[k + 2], 14400) || card[k + 2] == 0.0 { return false }
+        let goal = Requirement {
+            sensor: card[k].to_u64(), hold: card[k + 1] == 1.0, amount: card[k + 2].to_u64(),
+        }
+        if j.guards[goal.sensor - 1] || (goal.hold && goal.amount > j.deadline) { return false }
+        j.goals[i] = goal
+    }
+    true
+}
+
+fn restore_splits(j: WorkOrder, card: [f64], mut t: Trial) -> bool {
+    let previous = 0u64
+    for i in 0..MAX_STAGES {
+        let tick = card[120 + i]
+        if i >= t.stage {
+            if tick != 0.0 { return false }
+            continue
+        }
+        if !natural(tick, t.tick) || tick <= previous.to_f64() { return false }
+        let elapsed = tick.to_u64() - previous
+        if j.goals[i].hold && elapsed < j.goals[i].amount { return false }
+        t.splits[i] = tick.to_u64()
+        previous = tick.to_u64()
+    }
+    if t.stage == j.stages { return t.tick == previous && t.progress == 0 && t.outcome == DELIVERED }
+    let goal = j.goals[t.stage]
+    if t.progress >= goal.amount || (goal.hold && t.progress > t.tick - previous) { return false }
+    t.outcome != DELIVERED
+}
+
+fn restore_progress(w: World, j: WorkOrder, card: [f64], mut t: Trial) -> bool {
+    if !natural(card[112], STRAINED) || card[113] != w.tick.to_f64() ||
+        !natural(card[114], j.stages) || !natural(card[115], 14400) || !natural(card[116], MAX_PARTS) {
+        return false
+    }
+    t.outcome = card[112].to_u64()
+    t.tick = w.tick
+    t.stage = card[114].to_u64()
+    t.progress = card[115].to_u64()
+    t.blocked = card[116].to_u64()
+    if !restore_splits(j, card, mut t) { return false }
+    if t.outcome == DELIVERED { award(j, mut t) }
+    if card[117] != t.stars.to_f64() || card[118] != t.score.to_f64() { return false }
+    if t.outcome == OBSTRUCTED || t.outcome == STRAINED {
+        if w.tick != 0 { return false }
+        let opening = start_trial(w, j)
+        return t.outcome == opening.outcome && t.blocked == opening.blocked
+    }
+    if t.outcome == TRIPPED {
+        return t.blocked > 0 && t.blocked <= j.base.sensors && j.guards[t.blocked - 1] && w.sensors[t.blocked - 1].on
+    }
+    if t.blocked != 0 || (t.outcome == EXPIRED && t.tick != j.deadline) { return false }
+    t.outcome != 0 || t.tick < j.deadline
+}
+
+fn order_diagnostic(f: Fault, mut why: [u32]) {
+    why[0] = f.line.to_u32()
+    why[1] = f.column.to_u32()
+    why[2] = f.code.to_u32()
+}
+
+@export
+pub fn load_order(source: [u8], mut data: [f64], mut card: [f64], mut why: [u32]) -> u32 {
+    if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS || why.len() < 3 { return SHORT }
+    let w = World {}
+    let j = WorkOrder {}
+    let f = parse_contract(source, mut w, mut j)
+    order_diagnostic(f, mut why)
+    if f.code != 0 { return BAD_INPUT }
+    let c = Solver {}
+    pack(w, c, mut data)
+    write_card(j, start_trial(w, j), mut card)
+    OK
+}
+
+@export
+pub fn advance_order(mut data: [f64], mut card: [f64], ticks: u32) -> u32 {
+    if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS { return SHORT }
+    if ticks > 14400u32 { return BAD_INPUT }
+    let w = World {}
+    let code = unpack(data, mut w)
+    if code != OK { return code }
+    let j = WorkOrder {}
+    let t = Trial {}
+    if !restore_terms(w, card, mut j) || !restore_progress(w, j, card, mut t) { return BAD_STATE }
+    if ticks == 0u32 || t.outcome != 0 { return OK }
+    let c = Solver {}
+    for i in 0..ticks.to_u64() {
+        trial_step(mut w, mut c, j, mut t)
+        if t.outcome != 0 { break }
+    }
+    if !valid_run(w) { return BAD_STATE }
+    pack(w, c, mut data)
+    write_progress(t, mut card)
+    OK
+}
+
+@export
+pub fn replay_order(source: [u8], mut card: [f64], mut why: [u32]) -> u32 {
+    if card.len() < CARD_WORDS || why.len() < 3 { return SHORT }
+    let w = World {}
+    let j = WorkOrder {}
+    let f = parse_contract(source, mut w, mut j)
+    order_diagnostic(f, mut why)
+    if f.code != 0 { return BAD_INPUT }
+    let t = judge(mut w, j)
+    write_card(j, t, mut card)
+    OK
+}

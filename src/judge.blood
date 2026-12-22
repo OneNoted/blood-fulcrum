@@ -92,13 +92,20 @@ pub fn score_tick(w: World, j: WorkOrder, mut t: Trial) {
     if w.tick == j.deadline { t.outcome = EXPIRED }
 }
 
+pub fn trial_step(mut w: World, mut c: Solver, j: WorkOrder, mut t: Trial) {
+    if t.outcome != 0 { return }
+    tick(mut w, mut c)
+    if c.omitted != 0 {
+        t.tick = w.tick
+        t.outcome = OVERLOADED
+        return
+    }
+    score_tick(w, j, mut t)
+}
+
 pub fn judge(mut w: World, j: WorkOrder) -> Trial {
     let c = Solver {}
     let t = start_trial(w, j)
-    while t.outcome == 0 {
-        tick(mut w, mut c)
-        score_tick(w, j, mut t)
-        if c.omitted != 0 { t.outcome = OVERLOADED; t.stars = 0; t.score = 0 }
-    }
+    while t.outcome == 0 { trial_step(mut w, mut c, j, mut t) }
     t
 }

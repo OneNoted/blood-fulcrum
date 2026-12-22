@@ -7,7 +7,7 @@ fn usage() -> str {
     s.push("\n  Free parts     throw, exchange, bounce, ramp, tower, rack")
     s.push("\n  Suspension     pendulum, cable, spring, chain, bridge")
     s.push("\n  Drives         drive, gears, press, eccentric, turnstile")
-    s.push("\n  fulcrum judge ORDER [BUILD] [--json]    run a work order to its first result")
+    s.push("\n  fulcrum judge ORDER [BUILD] [--json|--csv]    run a work order to its first result")
     s.push("\n  fulcrum events @FILE TICKS    list every sensor and relay edge as CSV")
     s.push("\n  fulcrum scope NAME METRIC ID TICKS [STRIDE]    record a CSV trace")
     s.push("\n  Machine 0      kinetic, potential, elastic, energy, contacts")

@@ -83,3 +83,7 @@ run = "node tools/circuit-test.mjs"
 [tasks.test-orders]
 depends = ["wasm"]
 run = "node tools/order-test.mjs"
+
+[tasks.test-order-frame]
+depends = ["wasm"]
+run = "node tools/order-frame.mjs"

@@ -93,7 +93,8 @@ fn read_stock(line: [u8], row: u64, offset: u64, mut j: WorkOrder) -> Fault {
 }
 
 fn any_stock(j: WorkOrder) -> bool {
-    for k in 0..j.tools.len() { if j.tools[k] { return true } }
+    let tools = j.tools
+    for k in 0..tools.len() { if tools[k] { return true } }
     false
 }
 

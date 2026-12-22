@@ -110,6 +110,28 @@ Rows are in sensor order, then relay order. A beam groups simultaneous crossings
 
 Use `bench_sensor(p, count, x, y, radius)` to pick the nearest beam or zone boundary in metres. The most recently added sensor wins a tie. Invalid frames, out-of-range arguments and misses return zero. The machine bounds reported by `bench_probe` include the full sensor geometry.
 
+## Work orders
+
+Use an `automation_words()` frame and a separate `order_words()` card of 128 doubles for a scored [work order](orders.md). The card travels with the frame. Copy both at the same tick when saving a pose. Restore both before continuing.
+
+- `load_order(bytes, length, frame, count, card, 128, diagnostic, 3)` reads a whole document, including the construction after the build marker. It starts at tick zero. Errors leave the frame and card unchanged. Diagnostics match `blueprint`, with additional codes 9 for incomplete terms, 10 for invalid goals or guards, 11 for locked or unavailable stock, 12 for cost over budget and 13 for a part outside workshop limits.
+- `advance_order(frame, count, card, 128, ticks)` runs at most 14400 ticks per call, stopping on the first result. Advancing a finished trial is a no-op. A mismatched clock or a malformed goal returns 3. Use this call in place of `run_ticks`.
+- `replay_order(bytes, length, card, 128, diagnostic, 3)` judges a fresh copy from the document and writes the final card. To compare scores, replay the document and check that the supplied portion matches the original puzzle. A frame belongs to the host and may have been modified.
+
+| Offset | Fields |
+| --- | --- |
+| 0–8 | Format 1, deadline, budget, cost target, tick target, spent, stage count, contract byte offset, first construction byte offset |
+| 9–13 | Supplied body, shape, link, sensor and relay counts |
+| 16–39 | Eight triples of sensor ID, hold flag, required amount |
+| 40–63 | Guard flags for sensors 1–24 |
+| 64–105 | Prices by instruction number, zero for unavailable stock |
+| 112–118 | Outcome, tick, completed goals, progress, blocking ID, stars, points |
+| 120–127 | Tick of completion for each goal, zero if pending |
+
+Stock numbers are disc 3, box 4, pin through drive 8–14 in the order pin, rod, cable, spring, guide, gear, drive, inputs 25–28 in order zone, beam, limit, timer, controllers 34–36 in order relay, jet, kick, and ground 41. The outcome codes are 0 running, 1 delivered, 2 guard tripped, 3 deadline, 4 simulation limit, 5 initial overlap and 6 strained link. The blocking ID identifies the guard, shape or link respectively.
+
+Run `mise run test-order-frame` to compare each tick with the native judge and replay every job across multiple batch sizes and saved poses.
+
 ## Layout
 
 A basic machine uses 5232 doubles. Use `automation_words()` for instrumented machines. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.

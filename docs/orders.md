@@ -16,6 +16,8 @@ Run `mise run run -- judge my-stop.fjo`. This bumper costs two credits. The carr
 
 A second file can provide additional instructions. For instance `mise run run -- judge orders/switchback.fjo orders/answers/switchback.txt --json` returns the result of a powered reversal. Invalid input exits with status 2. An unsuccessful test is a valid result with zero stars.
 
+The `--csv` option records the judge’s progress at every tick from the initial state through the first result. Each row gives the number of completed goals, the current sensor, progress and requirement, a blocking ID, [outcome code](wasm.md#work-orders), stars and points. A new stage starts with zero progress on the row where its predecessor finished.
+
 ## The job board
 
 | Order | Task | Stock to try |
@@ -78,6 +80,6 @@ Limit spring stiffness to 250 N/m, damping to 50 N·s/m and initial stretch or c
 
 ## Library
 
-`read_order(bytes, mut world, mut order)` commits the machine and terms together on success. `add_solution(bytes, mut world, mut order)` applies further construction atomically at tick zero. `judge(mut world, order)` leaves the machine on the tick of the first outcome. For interactive stepping call `start_trial(world, order)` once and `score_tick(world, order, mut trial)` immediately after each tick. The JSON result includes completed stages, partial progress, eight split times with unused entries zero, a blocking sensor or part where applicable, stars and points.
+`read_order(bytes, mut world, mut order)` commits the machine and terms together on success. `add_solution(bytes, mut world, mut order)` applies further construction atomically at tick zero. `judge(mut world, order)` leaves the machine on the tick of the first outcome. For interactive stepping call `start_trial(world, order)` once, then `trial_step(mut world, mut solver, order, mut trial)` once per tick. The step advances the mechanism and scores the result. The JSON result includes completed stages, partial progress, eight split times with unused entries zero, a blocking sensor or part where applicable, stars and points.
 
 `mise run test-orders` compares the judge with a separate observer that computes crossings, overlap, load thresholds and scores directly from poses and reactions. It also checks return times for a range of impulses against the constant-speed solution.
