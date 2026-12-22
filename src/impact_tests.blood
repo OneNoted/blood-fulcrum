@@ -1,0 +1,112 @@
+namespace fulcrum
+
+fn speed_body(s: Shape, density: f64, velocity: V, spin: f64) -> Body {
+    let a = solid(s, density)
+    a.v = velocity
+    a.spin = spin
+    a
+}
+
+test "an impulse at a point changes linear momentum and angular momentum about the origin" {
+    let b = solid(box_shape(xy(5.0, -3.0), 2.0, 3.0, 0.6), 2.0)
+    let p = xy(6.0, 0.0)
+    let j = xy(12.0, -4.0)
+    impulse(mut b, p, j)
+    assert near(momentum(b), j)
+    assert close(angular_momentum(b), wedge(p, j))
+    assert near(speed_at(b, p), plus(b.v, scaled(xy(-3.0, 1.0), -40.0 / 13.0)))
+}
+
+test "an elastic head-on collision exchanges equal mass velocities" {
+    let l = disc(xy(-1.0, 0.0), 1.0)
+    let r = disc(xy(1.0, 0.0), 1.0)
+    let a = speed_body(l, 2.0, xy(4.0, 1.0), 1.3)
+    let b = speed_body(r, 2.0, xy(-2.0, -2.0), 0.7)
+    let before = energy(a) + energy(b)
+    let hit = strike(mut a, mut b, collide(l, r), material(1.0, 0.0))
+    assert hit.count == 1
+    assert near(a.v, xy(-2.0, 1.0)) && near(b.v, xy(4.0, -2.0))
+    assert close(energy(a) + energy(b), before)
+    assert close(a.spin, 1.3) && close(b.spin, 0.7)
+    assert close(hit.rows[0].push, 12.0 * PI)
+}
+
+test "with zero bounce unequal masses share the normal velocity" {
+    let s = disc(V {}, 0.5)
+    let t = disc(xy(1.0, 0.0), 0.5)
+    let a = speed_body(s, 1.0, xy(8.0, 0.0), 0.0)
+    let b = solid(t, 3.0)
+    let before = energy(a)
+    strike(mut a, mut b, collide(s, t), material(0.0, 0.0))
+    assert close(a.v.x, 2.0) && close(b.v.x, 2.0)
+    assert close(energy(a) + energy(b), 0.25 * before)
+}
+
+test "a flat landing on a support resolves both corners in a single pass" {
+    let floor = box_shape(xy(0.0, -0.5), 14.0, 1.0, 0.0)
+    let beam = box_shape(xy(1.2, 0.5), 5.0, 1.0, 0.0)
+    let a = solid(floor, 0.0)
+    let b = speed_body(beam, 2.0, xy(0.0, -8.0), 0.0)
+    let h = prepare(a, b, collide(floor, beam), material(0.6, 0.0), 0.1)
+    solve_contact(mut a, mut b, mut h)
+    assert h.count == 2 && close(h.rows[0].push, 64.0) && close(h.rows[1].push, 64.0)
+    assert close(b.v.y, 4.8) && close(b.spin, 0.0)
+    assert near(a.v, V {}) && a.spin == 0.0
+}
+
+test "one lifting corner of a rotating bar releases without adhesive force" {
+    let a = solid(disc(V {}, 1.0), 0.0)
+    let b = speed_body(box_shape(V {}, 4.0, 1.0, 0.0), 1.0, V {}, 4.0)
+    let patch = Contact { count: 2, normal: xy(0.0, 1.0),
+        sites: [Site { at: xy(-2.0, -0.5) }, Site { at: xy(2.0, -0.5) }] }
+    let h = strike(mut a, mut b, patch, material(0.0, 0.0))
+    assert h.rows[1].push == 0.0 && h.rows[0].push > 0.0
+    assert close(speed_at(b, patch.sites[0].at).y, 0.0)
+    assert speed_at(b, patch.sites[1].at).y > 0.0
+}
+
+test "Coulomb friction opposes slip and cannot exceed its load" {
+    let slab = box_shape(xy(0.0, -1.0), 10.0, 2.0, 0.0)
+    let wheel = disc(xy(0.0, 1.0), 1.0)
+    let a = solid(slab, 0.0)
+    let b = speed_body(wheel, 1.0, xy(10.0, -4.0), 0.0)
+    let h = strike(mut a, mut b, collide(slab, wheel), material(0.0, 0.25))
+    assert close(h.rows[0].slide, 0.25 * h.rows[0].push)
+    assert close(b.v.x, 9.0) && close(b.spin, -2.0)
+    assert close(b.v.y, 0.0) && close(speed_at(b, V {}).x, 7.0)
+}
+
+test "a high grip landing on a wheel removes contact slip" {
+    let slab = box_shape(xy(0.0, -1.0), 10.0, 2.0, 0.0)
+    let wheel = disc(xy(0.0, 1.0), 1.0)
+    let a = solid(slab, 0.0)
+    let b = speed_body(wheel, 1.0, xy(3.0, -6.0), 0.0)
+    strike(mut a, mut b, collide(wheel, slab), material(0.0, 1.0))
+    assert close(b.v.y, -6.0)
+    strike(mut a, mut b, collide(slab, wheel), material(0.0, 1.0))
+    assert near(speed_at(b, V {}), V {})
+    assert close(b.v.x, 2.0) && close(b.spin, -2.0)
+}
+
+test "stationary supports, empty contacts and separating pairs produce no impulse" {
+    let s = disc(V {}, 1.0)
+    let t = disc(xy(1.9, 0.0), 1.0)
+    let a = solid(s, 0.0)
+    let b = solid(t, 0.0)
+    let m = material(0.8, 0.4)
+    assert strike(mut a, mut b, collide(s, t), m).count == 0
+    b = speed_body(t, 2.0, xy(3.0, 5.0), 2.0)
+    assert strike(mut a, mut b, collide(s, t), m).rows[0].push == 0.0
+    assert strike(mut a, mut b, Contact {}, m).count == 0
+    assert near(b.v, xy(3.0, 5.0)) && close(b.spin, 2.0)
+}
+
+test "barely closing contacts can turn off restitution for resting stacks" {
+    let s = disc(V {}, 1.0)
+    let t = disc(xy(2.0, 0.0), 1.0)
+    let a = solid(s, 0.0)
+    let b = speed_body(t, 1.0, xy(-0.02, 0.0), 0.0)
+    let h = prepare(a, b, collide(s, t), material(1.0, 0.0), 0.15)
+    solve_contact(mut a, mut b, mut h)
+    assert near(b.v, V {})
+}

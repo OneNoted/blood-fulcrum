@@ -1,0 +1,63 @@
+namespace fulcrum
+
+struct Operand {
+    shape: Shape,
+    body: Body,
+    next: u64,
+}
+
+struct CollisionReport {
+    a: Body,
+    b: Body,
+    before: f64,
+    after: f64,
+    contact: Contact,
+    impulse: Patch,
+}
+
+fn moving_arg(index: u64) -> Operand needs { std.sys.Env } fails { Invalid } {
+    let shape = shape_arg(index)?
+    let i = shape.next
+    let density = scalar(i)?
+    if density < 0.0 { fail Invalid { why: "density must be nonnegative" } }
+    let b = solid(shape.geometry, density)
+    b.v = xy(scalar(i + 1)?, scalar(i + 2)?)
+    b.spin = scalar(i + 3)?
+    if density == 0.0 && (b.v.x != 0.0 || b.v.y != 0.0 || b.spin != 0.0) {
+        fail Invalid { why: "a fixed support cannot move" }
+    }
+    Operand { shape: shape.geometry, body: b, next: i + 4 }
+}
+
+fn motion(b: Body) -> str {
+    "(${b.v.x}, ${b.v.y}) m/s    spin ${b.spin} rad/s"
+}
+
+fn strike_command() -> str needs { std.sys.Env } fails { Invalid } {
+    let first = moving_arg(1)?
+    let second = moving_arg(first.next)?
+    let bounce = scalar(second.next)?
+    let grip = scalar(second.next + 1)?
+    if bounce < 0.0 || bounce > 1.0 || grip < 0.0 {
+        fail Invalid { why: "use bounce 0..1 and nonnegative grip" }
+    }
+    let json = as_json(second.next + 2)?
+    let a = first.body
+    let b = second.body
+    let before = energy(a) + energy(b)
+    let hit = collide(first.shape, second.shape)
+    let h = strike(mut a, mut b, hit, material(bounce, grip))
+    let after = energy(a) + energy(b)
+    if json {
+        return std.json.encode(CollisionReport {
+            a: a, b: b, before: before, after: after, contact: hit, impulse: h,
+        })
+    }
+    let text = contact_text(hit)
+    for i in 0..h.count {
+        let r = h.rows[i]
+        text.push("\nImpulse ${i + 1}   normal ${r.push}   tangent ${r.slide} N·s")
+    }
+    text.push("\nA   ${motion(a)}\nB   ${motion(b)}\nKinetic energy   $before J in   $after J out")
+    text
+}

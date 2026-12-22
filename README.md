@@ -32,3 +32,18 @@ Construct a `disc(centre, radius)` or `box_shape(centre, width, height, angle)`.
 The normal points in the direction that moves the second shape away from the first. Ties use a deterministic choice. Only the first `count` entries in `sites` are meaningful. For each point, add half the depth along the normal to reach the surface of A. Subtract the same amount to reach B. The query operates at a single instant.
 
 Run `mise run test-geometry` with Python 3 to compare contacts against independent edge crossings, distances and surface witnesses.
+
+## Resolve a strike
+
+A body is a shape followed by density, horizontal speed, vertical speed and spin in radians per second. Density zero means a fixed support. After both bodies, supply the coefficient of restitution (0–1) and friction (zero or more).
+
+```sh
+mise run run -- strike box 0 -1 10 2 0 0 0 0 0 disc 0 1 1 1 10 -4 0 0 .25
+mise run run -- strike disc -1 0 1 2 4 0 0 disc 1 0 1 2 -2 0 0 1 0 --json
+```
+
+The first wheel lands on a level slab. Friction costs it 1 m/s and starts it spinning at −2 rad/s. The second strike swaps the velocities of two equal discs. The normal impulse pushes B along the normal. A positive tangential impulse pushes B 90° counterclockwise from it.
+
+Use `solid(shape, density)` to create a body. Set `v` and `spin` or call `impulse(mut body, world_point, impulse_vector)`. Call `strike(mut a, mut b, collide(left, right), material(bounce, grip))` at contact. This updates velocities only. The two normal impulses on a face are solved together. Each friction impulse stays inside its own Coulomb bound.
+
+Run `mise run test-impacts` for closed-form momentum, energy, off-centre beam and sliding wheel checks.

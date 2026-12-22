@@ -1,0 +1,99 @@
+namespace fulcrum
+
+pub copy struct Pressure {
+    point: V = V {},
+    normal_mass: f64 = 0.0,
+    tangent_mass: f64 = 0.0,
+    rebound: f64 = 0.0,
+    push: f64 = 0.0,
+    slide: f64 = 0.0,
+}
+
+pub copy struct Patch {
+    count: u64 = 0,
+    normal: V = V {},
+    grip: f64 = 0.0,
+    coupling: f64 = 0.0,
+    rows: [Pressure; 2] = [Pressure {}; 2],
+}
+
+fn point_speed(a: Body, b: Body, p: V, n: V) -> f64 {
+    dot(minus(speed_at(b, p), speed_at(a, p)), n)
+}
+
+fn coupling(a: Body, b: Body, p: V, q: V, n: V) -> f64 {
+    let ha = wedge(minus(p, a.at), n) * wedge(minus(q, a.at), n)
+    let hb = wedge(minus(p, b.at), n) * wedge(minus(q, b.at), n)
+    a.inv_mass + b.inv_mass + a.inv_inertia * ha + b.inv_inertia * hb
+}
+
+pub fn prepare(a: Body, b: Body, hit: Contact, surface: Surface, threshold: f64) -> Patch {
+    if a.inv_mass + b.inv_mass == 0.0 || hit.count == 0 { return Patch {} }
+    let n = hit.normal
+    let h = Patch { count: hit.count, normal: n, grip: surface.grip }
+    for i in 0..hit.count {
+        let point = hit.sites[i].at
+        let ra = minus(point, a.at)
+        let rb = minus(point, b.at)
+        let approach = -point_speed(a, b, point, n)
+        h.rows[i] = Pressure {
+            point: point,
+            normal_mass: 1.0 / mobility(a, b, ra, rb, n),
+            tangent_mass: 1.0 / mobility(a, b, ra, rb, perp(n)),
+            rebound: if approach > threshold { surface.bounce * approach } else { 0.0 },
+        }
+    }
+    if hit.count == 2 { h.coupling = coupling(a, b, hit.sites[0].at, hit.sites[1].at, n) }
+    h
+}
+
+fn unilateral(k11: f64, k12: f64, k22: f64, p: f64, q: f64) -> V {
+    if p <= 0.0 && q <= 0.0 { return V {} }
+    let determinant = k11 * k22 - k12 * k12
+    if determinant > EPS * k11 * k22 {
+        let x = (k22 * p - k12 * q) / determinant
+        let y = (k11 * q - k12 * p) / determinant
+        if x >= 0.0 && y >= 0.0 { return xy(x, y) }
+    }
+    if p >= 0.0 && k12 * p >= q * k11 { return xy(p / k11, 0.0) }
+    xy(0.0, q.max(0.0) / k22)
+}
+
+fn normal_load(a: Body, b: Body, h: Patch) -> V {
+    let left = h.rows[0]
+    let p = left.rebound - point_speed(a, b, left.point, h.normal)
+    if h.count == 1 { return xy((left.push + p * left.normal_mass).max(0.0), 0.0) }
+    let right = h.rows[1]
+    let q = right.rebound - point_speed(a, b, right.point, h.normal)
+    let x = p + left.push / left.normal_mass + right.push * h.coupling
+    let y = q + right.push / right.normal_mass + left.push * h.coupling
+    unilateral(1.0 / left.normal_mass, h.coupling, 1.0 / right.normal_mass, x, y)
+}
+
+pub fn solve_contact(mut a: Body, mut b: Body, mut h: Patch) {
+    if h.count == 0 { return }
+    let loads = normal_load(a, b, h)
+    for i in 0..h.count {
+        let row = h.rows[i]
+        let load = if i == 0 { loads.x } else { loads.y }
+        let j = scaled(h.normal, load - row.push)
+        reaction(mut a, mut b, row.point, row.point, j)
+        h.rows[i].push = load
+    }
+    if h.grip == 0.0 { return }
+    let t = perp(h.normal)
+    for i in 0..h.count {
+        let row = h.rows[i]
+        let slip = point_speed(a, b, row.point, t)
+        let limit = h.grip * row.push
+        let slide = (row.slide - slip * row.tangent_mass).clamp(-limit, limit)
+        reaction(mut a, mut b, row.point, row.point, scaled(t, slide - row.slide))
+        h.rows[i].slide = slide
+    }
+}
+
+pub fn strike(mut a: Body, mut b: Body, hit: Contact, surface: Surface) -> Patch {
+    let h = prepare(a, b, hit, surface, 0.0)
+    for _ in 0..8 { solve_contact(mut a, mut b, mut h) }
+    h
+}
