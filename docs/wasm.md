@@ -82,7 +82,7 @@ Run `mise run test-plans` to compare assembled machines and diagnostics with the
 
 ## Sensor extension
 
-Allocate `automation_words()` doubles (6208) when importing plans that may include [instruments](plans.md#instruments). Sensor-free plans still accept the original `machine_words()` capacity and use format 1. Instrumented plans use format 2 and return 1 for a short buffer without changing the machine or diagnostic. Frame layout through offset 5231 is identical for both formats apart from the format number.
+Allocate `automation_words()` doubles (6208) when importing plans that may include [instruments](plans.md#instruments). Plans with no sensors and flight off still accept the original `machine_words()` capacity and use format 1. Instrumented plans and those with continuous flight enabled use format 2 and return 1 for a short buffer without changing the machine or diagnostic. Frame layout through offset 5231 is identical for both formats apart from the format number.
 
 Offset 5232 holds sensor count. Up to 24 records of 24 doubles start at 5248. In order they contain kind (1 zone, 2 beam, 3 load limit, 4 timer), target, two x/y pairs, beam direction, high flag, reading, trip count, last trip tick, last falling tick, cumulative ticks high, consecutive ticks high, last detected body, peak reading and reserved space. For a zone the pairs are centre and full size. For a beam they are the two endpoints. A limit stores its upper and lower threshold in the first pair. A timer stores first tick, period and width in the first three slots after target.
 
@@ -138,7 +138,7 @@ Run `mise run test-order-frame` to compare each tick with the native judge and r
 
 ## Layout
 
-A basic machine uses 5232 doubles. Use `automation_words()` for instrumented machines. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.
+A basic machine uses 5232 doubles. Use `automation_words()` for machines with sensors or flight enabled. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.
 
 | Base | Row size | Records | Fields in order |
 | --- | --- | --- | --- |
@@ -151,6 +151,12 @@ A basic machine uses 5232 doubles. Use `automation_words()` for instrumented mac
 A link kind is 1 for pin, 2 for rod, 3 for cable, 4 for spring, 5 for guide and 6 for gears. The part axis is the direction of local positive x. Rotating it by a quarter turn gives local y. The disc radius fills both half extents. Read [the mechanics guide](engine.md) for signs, units, constraint behaviour and limits.
 
 Use `mise run differential` with Node.js 22 or newer to compare body states, constraint diagnostics and split runs against the native CLI.
+
+## Flight records
+
+Use `flight_tick(frame, count, output, 290)` on a [flight-enabled machine](engine.md#continuous-flight) to advance one tick and save every swept impact. Output 0 gives the record count, output 1 indicates saturation. Starting at 2, each record takes nine doubles. They hold time as a fraction of the current tick, part numbers A and B starting at 1, point X and Y, normal X and Y, normal and tangential impulses. The normal points from A towards B.
+
+The extended frame itself stores the flight flag at 5234, cumulative impact and saturation counts at 5235 and 5236 and this tick’s record count at 5237. Its final impact, if any, is at 5238 through 5246. Offset 5247 is the saturation flag for this tick. Batching with `run_ticks` keeps the totals and the final tick’s measurements. No extra storage is required on frames without flight.
 
 ## Sweep queries
 

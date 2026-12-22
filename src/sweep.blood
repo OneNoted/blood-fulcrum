@@ -90,9 +90,7 @@ fn translated(s: Shape, motion: V, t: f64) -> Shape {
 pub fn sweep(a: Shape, da: V, b: Shape, db: V) -> Sweep {
     let start = collide(a, b)
     if start.count > 0 { return surface_hit(start, 0.0) }
-    let t = first_touch(a, b, minus(db, da))
-    if t > 1.0 + 1.0e-14 { return Sweep {} }
-    t = t.min(1.0)
+    let t = first_touch(a, b, minus(db, da)).min(1.0)
     surface_hit(collide(translated(a, da, t), translated(b, db, t)), t)
 }
 

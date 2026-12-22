@@ -41,6 +41,7 @@ const EDIT_SWITCH: u64 = 37
 const EDIT_THRUST: u64 = 38
 const EDIT_KICKER: u64 = 39
 const UNWIRE: u64 = 40
+const FLIGHT: u64 = 42
 
 copy struct Instruction {
     op: u64 = 0,
@@ -61,6 +62,7 @@ fn same_word(x: [u8], y: [u8]) -> bool {
 
 fn opcode(s: [u8]) -> u64 {
     if same_word(s, b"fulcrum") { return HEADER }
+    if same_word(s, b"flight") { return FLIGHT }
     if same_word(s, b"gravity") { return GRAVITY }
     if same_word(s, b"disc") { return DISC }
     if same_word(s, b"box") { return BOX }
@@ -107,6 +109,7 @@ fn arity(op: u64) -> u64 {
     match op {
         HEADER => 2,
         GRAVITY => 2,
+        FLIGHT => 1,
         DISC => 6,
         BOX => 8,
         ADD_DISC => 7,

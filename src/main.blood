@@ -9,6 +9,7 @@ fn usage() -> str {
     s.push("\n  Drives         drive, gears, press, eccentric, turnstile")
     s.push("\n  fulcrum judge ORDER [BUILD] [--json|--csv]    run a work order to its first result")
     s.push("\n  fulcrum verify ORDER SUBMISSION [--json]    compare terms and judge a shared file")
+    s.push("\n  fulcrum impacts @FILE TICKS    record every swept contact as CSV")
     s.push("\n  fulcrum events @FILE TICKS    list every sensor and relay edge as CSV")
     s.push("\n  fulcrum scope NAME METRIC ID TICKS [STRIDE]    record a CSV trace")
     s.push("\n  Machine 0      kinetic, potential, elastic, energy, contacts")
@@ -72,6 +73,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { In
     if cmd == "scope" { return scope_command()? }
     if cmd == "verify" { return verify_command()? }
     if cmd == "judge" { return judge_command()? }
+    if cmd == "impacts" { return impacts_command()? }
     if cmd == "events" { return event_command()? }
     if (cmd == "demo" || cmd == "run") && std.sys.Env.arg(4) is std.Option.None {
         let name = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }

@@ -98,7 +98,13 @@ fn sample_sensors(mut w: World, c: Solver) {
         let was = s.on
         s.value = 0.0
         if s.kind == ZONE { count_zone(w, mut s) }
-        if s.kind == BEAM { count_beam(w, c, mut s) }
+        if s.kind == BEAM {
+            if w.flight {
+                s.value = c.air.crossings[i].to_f64()
+                if s.value > 0.0 { s.body = c.air.source[i] }
+            }
+            count_beam(w, c, mut s)
+        }
         if s.kind == LIMIT {
             s.value = norm(load_at(w, c, s.target - 1).force)
             s.on = if was { s.value > s.a.y } else { s.value >= s.a.x }

@@ -44,6 +44,16 @@ mise run test-sweeps
 
 The two moving discs first touch at (0.5, 1) halfway through the interval. The second command moves the first body of the exchange experiment eight metres east, holding the other one still. Contact occurs at 37.5% of the path.
 
+## Continuous flight
+
+Set `w.flight = true` or add `flight 1` to a plan. The solver follows the swept path of any moving body consisting of one centred disc with no joints. It tests against every fixed part, including parts of a compound support, and other free discs. Mixed scenes are allowed. A disc hitting a moving paddle, a pinned wheel or a box on a slide still uses the normal discrete solver.
+
+Gravity changes speed by half a step before flight and half a step after. Within the step, swept bounds cull distant pairs. The earliest approaching contact wins, with ties broken by part order. All free discs travel to that instant. The existing surface solver applies normal and friction impulses. It can transfer spin. New queries use the outgoing velocities and the fraction of time remaining. Resting contact at the start of a step with an approach speed up to 0.35 m/s goes directly to the ordinary contact solver. Beams count bent paths one segment at a time. A zone still samples only the end of the tick.
+
+`c.air.records[0..c.air.count]` lists each impulse in order. `fraction` is measured from the beginning of the tick. Part numbers are one-based. These events are separate from `c.contacts`, which describes the end-of-tick solver. `w.impacts` accumulates all swept contacts. If a 33rd would be required in one tick, free discs stop at the last resolved position and retain their outgoing speed. This sets `c.air.stalled` and increments `w.saturations`. Widen the passage or use lower speeds when that occurs.
+
+`mise run test-flight` compares the solver to straight lines across reflected copies of a table, two-body momentum equations and a narrow channel with known impact times.
+
 ## Diagnostics
 
 After `tick(mut w, mut c)` the solver holds the contacts from the last velocity solve, prior to positional correction. `c.tested` counts narrow-phase calls. `c.contacts[0..c.count]` identifies the two bodies and fixtures, impulses and pre-correction depths. A normal pointing from A towards B means that a positive impulse moves B along that normal. Call `detect(w, mut c)` to query the current pose without stepping. This replaces the last contact list.
@@ -86,4 +96,4 @@ Shaft speed is relative. Power multiplies the reaction torque by the average of 
 
 ## Limits
 
-There is room for 48 bodies, 80 fixtures, 48 links and 144 simultaneous contact pairs. The first pairs in fixture order are solved. The remainder count appears in `c.omitted`. Detecting a contact is discrete. A fast object can tunnel through thin geometry between samples. Keep displacements small compared with the narrowest part. There is no implicit floor or world boundary.
+There is room for 48 bodies, 80 fixtures, 48 links and 144 simultaneous contact pairs. The first pairs in fixture order are solved. The remainder count appears in `c.omitted`. Contact detection is discrete outside [continuous flight](#continuous-flight). A fast object can tunnel through thin geometry between samples. Keep displacements small compared with the narrowest part. There is no implicit floor or world boundary.

@@ -70,6 +70,19 @@ unlink LINK
 
 When the centre of mass changes, the original world locations of the other fixtures and all joint anchors stay fixed. Velocities at points on the body stay continuous. For example, a body spinning at 2 rad/s whose centre moves 0.5 m to the right gains 1 m/s of upward centre velocity.
 
+## Fast discs
+
+`flight 1` turns on [continuous flight](engine.md#continuous-flight) for unlinked, single-disc bodies. Use `flight 0` for standard stepping. A plan starts in standard mode. A work order can specify flight in its supplied machine. A submitted build cannot change that setting.
+
+The [echo bench](../examples/echo.fcm) runs a 6 cm disc at 96 m/s in a narrow channel. There is 24 cm of travel between contacts. The first bounce takes 1.25 ms, followed by one every 2.5 ms. The two directional beams each count 200 trips per second.
+
+```sh
+mise run run -- impacts @examples/echo.fcm 1
+mise run run -- run examples/echo.fcm 120 --json
+```
+
+The impact log includes time in seconds, fraction of the tick, both one-based part numbers, contact point, normal, normal and tangential impulses in N·s, and a flag for ticks that reached the event limit.
+
 ## Instruments
 
 Sensors sample the completed tick without applying any forces. They begin off at tick zero. Up to 24 instruments share a list of IDs starting at 1. The first example counts moving bodies entering a rectangle two metres wide and one metre tall. The second catches their centres crossing a vertical beam from left to right.

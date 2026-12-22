@@ -38,6 +38,8 @@ mise run run -- dyno @examples/line-shaft.fcm 1 60 4 40
 
 Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors. Append [revisions](docs/plans.md#revisions) to change dimensions, duplicate assemblies or move bearings. Use `mise run test-plans` and `mise run test-revisions` to compare with the WebAssembly engine and independent mass and motion calculations.
 
+Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc against a fixed part or another free disc. Try `mise run run -- impacts @examples/echo.fcm 1` to see all three rebounds in one tick.
+
 ## Take a work order
 
 ![A player-built reduction gear passes the second of three gates in the offline job board](docs/reducer.png)

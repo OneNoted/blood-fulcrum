@@ -16,6 +16,9 @@ pub copy struct Part {
 pub struct World {
     gravity: V = V { y: -9.81 },
     tick: u64 = 0,
+    flight: bool = false,
+    impacts: u64 = 0,
+    saturations: u64 = 0,
     count: u64 = 0,
     size: u64 = 0,
     bodies: [Body; 49] = [Body {}; 49],

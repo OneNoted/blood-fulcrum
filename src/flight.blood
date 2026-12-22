@@ -1,0 +1,153 @@
+namespace fulcrum
+
+const MAX_IMPACTS: u64 = 32
+
+pub copy struct Impact {
+    fraction: f64 = 0.0,
+    left: u64 = 0,
+    right: u64 = 0,
+    point: V = V {},
+    normal: V = V {},
+    push: f64 = 0.0,
+    slide: f64 = 0.0,
+}
+
+pub struct Flight {
+    free: [bool; 49] = [false; 49],
+    records: [Impact; 32] = [Impact {}; 32],
+    count: u64 = 0,
+    stalled: bool = false,
+    crossings: [u64; 24] = [0u64; 24],
+    source: [u64; 24] = [0u64; 24],
+}
+
+fn find_free_discs(w: World, mut air: Flight) {
+    let used = [false; 49]
+    for i in 0..w.size {
+        let part = w.parts[i]
+        let id = part.owner
+        air.free[id] = !used[id] && part.shape.round && w.bodies[id].inv_mass > 0.0 &&
+            norm(part.shape.at) < EPS
+        used[id] = true
+    }
+    for i in 0..w.link_count {
+        air.free[w.links[i].a] = false
+        air.free[w.links[i].b] = false
+    }
+}
+
+fn extended_bounds(shape: Shape, delta: V) -> Bounds {
+    let span = bounds(shape)
+    span.low = plus(span.low, xy(delta.x.min(0.0), delta.y.min(0.0)))
+    span.high = plus(span.high, xy(delta.x.max(0.0), delta.y.max(0.0)))
+    span
+}
+
+fn next_impact(w: World, mut c: Solver, dt: f64) -> Sweep {
+    let best = Sweep {}
+    for i in 0..w.size {
+        let id = w.parts[i].owner
+        let b = w.bodies[id]
+        if b.inv_mass > 0.0 && !c.air.free[id] { continue }
+        c.shapes[i] = world_shape(w, i)
+        c.boxes[i] = extended_bounds(c.shapes[i], scaled(b.v, dt))
+    }
+    for i in 0..w.size {
+        let a = w.parts[i].owner
+        if w.bodies[a].inv_mass > 0.0 && !c.air.free[a] { continue }
+        for j in i + 1..w.size {
+            let b = w.parts[j].owner
+            if !c.air.free[a] && !c.air.free[b] { continue }
+            if w.bodies[b].inv_mass > 0.0 && !c.air.free[b] { continue }
+            if !overlaps(c.boxes[i], c.boxes[j]) { continue }
+            let va = w.bodies[a].v
+            let vb = w.bodies[b].v
+            let hit = sweep(c.shapes[i], scaled(va, dt), c.shapes[j], scaled(vb, dt))
+            if !hit.hit || (best.hit && hit.fraction >= best.fraction) { continue }
+            let closing = dot(minus(va, vb), hit.normal)
+            if closing <= 1.0e-8 || (hit.fraction == 0.0 && closing <= 0.35) { continue }
+            best = hit
+            best.moving = i + 1
+            best.target = j + 1
+        }
+    }
+    best
+}
+
+fn mark_segment(w: World, mut c: Solver, id: u64) {
+    if !c.air.free[id] || w.sensor_count == 0 { return }
+    let at = w.bodies[id].at
+    for i in 0..w.sensor_count {
+        let s = w.sensors[i]
+        if s.kind != BEAM || !watched(w, id, s.target) { continue }
+        if crosses_beam(s.a, s.b, c.before[id], at, s.sense) {
+            c.air.crossings[i] += 1
+            c.air.source[i] = id
+        }
+    }
+    c.before[id] = at
+}
+
+fn meet(mut w: World, mut c: Solver, hit: Sweep, fraction: f64) {
+    let left = w.parts[hit.moving - 1]
+    let right = w.parts[hit.target - 1]
+    let a = w.bodies[left.owner]
+    let b = w.bodies[right.owner]
+    let site = Contact { count: 1, normal: hit.normal, sites: [Site { at: hit.point }, Site {}] }
+    let patch = prepare(a, b, site, combine(left.surface, right.surface), 0.35)
+    solve_contact(mut a, mut b, mut patch)
+    w.bodies[left.owner] = a
+    w.bodies[right.owner] = b
+    mark_segment(w, mut c, left.owner)
+    mark_segment(w, mut c, right.owner)
+    c.air.records[c.air.count] = Impact {
+        fraction: fraction, left: hit.moving, right: hit.target, point: hit.point,
+        normal: hit.normal, push: patch.rows[0].push, slide: patch.rows[0].slide,
+    }
+    c.air.count += 1
+    w.impacts += 1
+}
+
+fn drift(mut w: World, air: Flight, seconds: f64) {
+    for id in 1..w.count + 1 {
+        if !air.free[id] { continue }
+        let b = w.bodies[id]
+        w.bodies[id].at = plus(b.at, scaled(b.v, seconds))
+        w.bodies[id].angle += b.spin * seconds
+    }
+}
+
+fn fly(mut w: World, mut c: Solver) {
+    c.air = Flight {}
+    find_free_discs(w, mut c.air)
+    let half = scaled(w.gravity, 0.5 * DT)
+    for id in 1..w.count + 1 {
+        let b = w.bodies[id]
+        if b.inv_mass == 0.0 { continue }
+        w.bodies[id].v = plus(b.v, half)
+        if !c.air.free[id] {
+            w.bodies[id].at = plus(b.at, scaled(w.bodies[id].v, DT))
+            w.bodies[id].angle += b.spin * DT
+        }
+    }
+    let left = 1.0
+    while left > 0.0 {
+        let hit = next_impact(w, mut c, left * DT)
+        if !hit.hit {
+            drift(mut w, c.air, left * DT)
+            break
+        }
+        if c.air.count == MAX_IMPACTS {
+            c.air.stalled = true
+            w.saturations += 1
+            break
+        }
+        let portion = left * hit.fraction
+        drift(mut w, c.air, portion * DT)
+        left -= portion
+        meet(mut w, mut c, hit, 1.0 - left)
+    }
+    for id in 1..w.count + 1 {
+        if w.bodies[id].inv_mass > 0.0 { w.bodies[id].v = plus(w.bodies[id].v, half) }
+    }
+}

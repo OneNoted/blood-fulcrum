@@ -14,6 +14,8 @@ test "a sweep includes the closed time interval and distinguishes initial overla
     let b = disc(xy(3.0, 0.0), 1.0)
     let last = sweep(a, xy(1.0, 0.0), b, V {})
     assert last.hit && close(last.fraction, 1.0)
+    assert sweep(a, xy(1.0 - EPS * 0.1, 0.0), b, V {}).hit
+    assert !sweep(a, xy(1.0 - EPS * 10.0, 0.0), b, V {}).hit
     let touch = sweep(a, xy(-1.0, 0.0), disc(xy(2.0, 0.0), 1.0), V {})
     assert touch.hit && !touch.overlap && touch.fraction == 0.0
     let inside = sweep(a, V {}, box_shape(V {}, 3.0, 3.0, 0.4), V {})

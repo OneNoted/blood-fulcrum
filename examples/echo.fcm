@@ -1,0 +1,10 @@
+fulcrum 1 0
+flight 1
+gravity 0 0
+disc 0 0 .03 2 1 0
+box .17 0 .04 1 0 0 1 0
+box -.17 0 .04 1 0 0 1 0
+velocity 1 96 0 0
+beam 1 .06 -.5 .06 .5 0
+beam 1 .06 -.5 .06 .5 -1
+beam 1 .06 -.5 .06 .5 1

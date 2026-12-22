@@ -95,3 +95,7 @@ run = "node tools/job-test.mjs"
 [tasks.test-sweeps]
 depends = ["wasm"]
 run = "node tools/sweep-test.mjs"
+
+[tasks.test-flight]
+depends = ["wasm"]
+run = "node tools/flight-test.mjs"

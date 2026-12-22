@@ -40,7 +40,7 @@ fn permitted(w: World, j: WorkOrder, ins: Instruction) -> bool {
     if op >= UNLINK && op <= TENSION { return natural(id, w.link_count) && id > j.base.links.to_f64() }
     if op >= EDIT_ZONE && op <= DISCARD { return natural(id, w.sensor_count) && id > j.base.sensors.to_f64() }
     if op >= EDIT_SWITCH && op <= UNWIRE { return natural(id, w.relay_count) && id > j.base.relays.to_f64() }
-    j.tools[op]
+    op <= GROUND && j.tools[op]
 }
 
 fn stock_drive(speed: f64, torque: f64) -> bool { speed.abs() <= 12.0 && torque <= 100.0 }

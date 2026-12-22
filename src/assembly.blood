@@ -64,6 +64,11 @@ fn install(mut w: World, ins: Instruction) -> u64 {
         w = preset(v[1].to_u64())
         return 0
     }
+    if ins.op == FLIGHT {
+        if !natural(v[0], 1) { return 5 }
+        w.flight = v[0] == 1.0
+        return 0
+    }
     if ins.op == GRAVITY {
         let g = xy(v[0], v[1])
         if !world_point(g) { return 5 }
@@ -126,7 +131,7 @@ pub fn blueprint(source: [u8], mut data: [f64], mut diagnostic: [u32]) -> u32 {
     if data.len() < FRAME_WORDS || diagnostic.len() < 3 { return SHORT }
     let w = World {}
     let fault = parse_plan(source, mut w)
-    if fault.code == 0 && w.sensor_count > 0 && data.len() < AUTOMATION_WORDS { return SHORT }
+    if fault.code == 0 && (w.sensor_count > 0 || w.flight) && data.len() < AUTOMATION_WORDS { return SHORT }
     diagnostic[0] = fault.line.to_u32()
     diagnostic[1] = fault.column.to_u32()
     diagnostic[2] = fault.code.to_u32()

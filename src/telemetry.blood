@@ -7,6 +7,9 @@ struct Snapshot {
     links: Vec<Load>,
     sensors: Vec<Sensor>,
     relays: Vec<Relay>,
+    flight: bool,
+    impacts: u64,
+    saturations: u64,
     contacts: u64,
     omitted: u64,
     totals: Totals,
@@ -29,12 +32,14 @@ fn snapshot(w: World, c: Solver) -> Snapshot {
     for i in 0..w.relay_count { relays.push(w.relays[i]) }
     Snapshot {
         relays: relays, sensors: sensors, tick: w.tick, time: w.tick.to_f64() * DT, bodies: bodies, links: links,
+        flight: w.flight, impacts: w.impacts, saturations: w.saturations,
         contacts: c.count, omitted: c.omitted, totals: totals(w),
     }
 }
 
 fn table_text(w: World, c: Solver) -> str {
     let out = "Tick ${w.tick}   ${reading(w.tick.to_f64() * DT)} s    ${c.count} contacting pairs"
+    if w.flight { out.push("   ${w.impacts} swept impacts   ${w.saturations} saturated ticks") }
     if c.omitted > 0 { out.push("   ${c.omitted} pairs beyond capacity") }
     for i in 1..w.count + 1 {
         let b = w.bodies[i]

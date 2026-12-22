@@ -26,20 +26,29 @@ fn write_sensor(s: Sensor, k: u64, mut data: [f64]) {
     data[k + 15] = s.peak
 }
 
-fn write_automation(w: World, mut data: [f64]) {
+fn write_automation(w: World, c: Solver, mut data: [f64]) {
     for k in FRAME_WORDS..AUTOMATION_WORDS { data[k] = 0.0 }
-    if w.sensor_count == 0 { return }
+    if w.sensor_count == 0 && !w.flight { return }
     data[0] = 2.0
     data[FRAME_WORDS] = w.sensor_count.to_f64()
     data[FRAME_WORDS + 1] = w.relay_count.to_f64()
+    if w.flight {
+        data[FRAME_WORDS + 2] = 1.0
+        data[FRAME_WORDS + 3] = w.impacts.to_f64()
+        data[FRAME_WORDS + 4] = w.saturations.to_f64()
+        data[FRAME_WORDS + 5] = c.air.count.to_f64()
+        if c.air.count > 0 { write_impact(c.air.records[c.air.count - 1], FRAME_WORDS + 6, mut data) }
+        data[FRAME_WORDS + 15] = bit(c.air.stalled)
+    }
     for i in 0..w.relay_count { write_relay(w.relays[i], RELAY_BASE + RELAY_STRIDE * i, mut data) }
     for i in 0..w.sensor_count { write_sensor(w.sensors[i], SENSOR_BASE + SENSOR_STRIDE * i, mut data) }
 }
 
 fn read_sensor(data: [f64], k: u64, mut w: World, i: u64) -> bool {
+    let bound = if w.flight { MAX_BODIES + 2 * MAX_IMPACTS } else { MAX_BODIES }
     if !finite_row(data, k, 8) || !natural(data[k], TIMER) ||
        !natural(data[k + 1], MAX_BODIES.max(MAX_LINKS)) || !natural(data[k + 7], 1) ||
-       !within(data[k + 8], 1.0e60) || data[k + 8] < 0.0 || !natural(data[k + 9], MAX_BODIES * w.tick) ||
+       !within(data[k + 8], 1.0e60) || data[k + 8] < 0.0 || !natural(data[k + 9], bound * w.tick) ||
        !natural(data[k + 14], w.count) || !within(data[k + 15], 1.0e60) || data[k + 15] < data[k + 8] {
         return false
     }
@@ -60,7 +69,16 @@ fn read_sensor(data: [f64], k: u64, mut w: World, i: u64) -> bool {
 
 fn read_automation(data: [f64], mut w: World) -> u32 {
     if data.len() < AUTOMATION_WORDS { return SHORT }
-    if !natural(data[FRAME_WORDS], MAX_SENSORS) || data[FRAME_WORDS] == 0.0 { return BAD_STATE }
+    if !natural(data[FRAME_WORDS], MAX_SENSORS) || !natural(data[FRAME_WORDS + 2], 1) { return BAD_STATE }
+    w.flight = data[FRAME_WORDS + 2] != 0.0
+    if !w.flight && data[FRAME_WORDS] == 0.0 { return BAD_STATE }
+    if w.flight {
+        if !natural(data[FRAME_WORDS + 3], MAX_IMPACTS * w.tick) ||
+           !natural(data[FRAME_WORDS + 4], w.tick) { return BAD_STATE }
+        w.impacts = data[FRAME_WORDS + 3].to_u64()
+        w.saturations = data[FRAME_WORDS + 4].to_u64()
+        if w.saturations * MAX_IMPACTS > w.impacts { return BAD_STATE }
+    }
     w.sensor_count = data[FRAME_WORDS].to_u64()
     for i in 0..w.sensor_count {
         if !read_sensor(data, SENSOR_BASE + i * SENSOR_STRIDE, mut w, i) { return BAD_STATE }
