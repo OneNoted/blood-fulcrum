@@ -1,0 +1,113 @@
+namespace fulcrum
+
+pub copy struct Site {
+    at: V = V {},
+    depth: f64 = 0.0,
+}
+
+pub copy struct Contact {
+    count: u64 = 0,
+    normal: V = V {},
+    sites: [Site; 2] = [Site {}; 2],
+}
+
+fn point_contact(edge: V, normal: V, depth: f64) -> Contact {
+    if depth < -EPS { return Contact {} }
+    let at = minus(edge, scaled(normal, depth * 0.5))
+    Contact { count: 1, normal: normal, sites: [Site { at: at, depth: depth.max(0.0) }, Site {}] }
+}
+
+fn two_discs(a: Shape, b: Shape) -> Contact {
+    let delta = minus(b.at, a.at)
+    let r = a.half.x + b.half.x
+    if dot(delta, delta) > sq(r + EPS) { return Contact {} }
+    let d = norm(delta)
+    let n = if d < EPS { xy(1.0, 0.0) } else { scaled(delta, 1.0 / d) }
+    point_contact(plus(a.at, scaled(n, a.half.x)), n, r - d)
+}
+
+fn box_disc(a: Shape, b: Shape) -> Contact {
+    let h = a.half
+    let c = unturn(a.axis, minus(b.at, a.at))
+    let nearest = xy(c.x.clamp(-h.x, h.x), c.y.clamp(-h.y, h.y))
+    let delta = minus(c, nearest)
+    let d = norm(delta)
+    let r = b.half.x
+    if d > r + EPS { return Contact {} }
+    if d > EPS {
+        let edge = plus(a.at, turn(a.axis, nearest))
+        return point_contact(edge, turn(a.axis, scaled(delta, 1.0 / d)), r - d)
+    }
+    let dx = h.x - c.x.abs()
+    let dy = h.y - c.y.abs()
+    let normal = if dx <= dy { scaled(a.axis, sign(c.x)) } else { scaled(perp(a.axis), sign(c.y)) }
+    let depth = dx.min(dy)
+    point_contact(plus(b.at, scaled(normal, depth)), normal, r + depth)
+}
+
+fn clip_edge(base: Shape, other: Shape, outward: V) -> Contact {
+    let tangent = perp(outward)
+    let centre = plus(base.at, scaled(outward, span(base, outward)))
+    let limit = span(base, tangent)
+    let u = other.axis
+    let normal = if dot(u, outward).abs() >= wedge(u, outward).abs() { u } else { perp(u) }
+    let incident = scaled(normal, -sign(dot(normal, outward)))
+    let side = perp(incident)
+    let edge = plus(other.at, scaled(incident, span(other, incident)))
+    let half = span(other, side)
+    let shift = dot(minus(edge, centre), tangent)
+    let slope = dot(side, tangent)
+    let lo = -half
+    let hi = half
+    if slope.abs() <= EPS {
+        if shift.abs() > limit + EPS { return Contact {} }
+    } else {
+        let a = (-limit - shift) / slope
+        let b = (limit - shift) / slope
+        lo = lo.max(a.min(b))
+        hi = hi.min(a.max(b))
+        if lo > hi + EPS { return Contact {} }
+    }
+    let hit = Contact {}
+    for i in 0..2 {
+        if i == 1 && hi - lo <= EPS { break }
+        let offset = if i == 0 { lo } else { hi }
+        let p = plus(edge, scaled(side, offset))
+        let depth = dot(minus(centre, p), outward)
+        if depth >= -EPS {
+            let at = plus(p, scaled(outward, depth * 0.5))
+            hit.sites[hit.count] = Site { at: at, depth: depth.max(0.0) }
+            hit.count += 1
+        }
+    }
+    hit
+}
+
+fn two_boxes(a: Shape, b: Shape) -> Contact {
+    let delta = minus(b.at, a.at)
+    let axes = [a.axis, perp(a.axis), b.axis, perp(b.axis)]
+    let best = 0u64
+    let depth = 0.0
+    for i in 0..4 {
+        let n = axes[i]
+        let overlap = span(a, n) + span(b, n) - dot(delta, n).abs()
+        if overlap < -EPS { return Contact {} }
+        if i == 0 || overlap < depth - EPS {
+            best = i
+            depth = overlap
+        }
+    }
+    let n = scaled(axes[best], sign(dot(delta, axes[best])))
+    let c = if best < 2 { clip_edge(a, b, n) } else { clip_edge(b, a, scaled(n, -1.0)) }
+    if c.count > 0 { c.normal = n }
+    c
+}
+
+pub fn collide(a: Shape, b: Shape) -> Contact {
+    if !a.round && !b.round { return two_boxes(a, b) }
+    if !a.round { return box_disc(a, b) }
+    if b.round { return two_discs(a, b) }
+    let hit = box_disc(b, a)
+    hit.normal = scaled(hit.normal, -1.0)
+    hit
+}

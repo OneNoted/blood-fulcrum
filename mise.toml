@@ -15,3 +15,6 @@ run = "transfusion test"
 
 [tasks.run]
 run = "transfusion run --"
+
+[tasks.test-geometry]
+run = "python3 tools/geometry.py"

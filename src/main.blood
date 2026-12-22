@@ -1,0 +1,75 @@
+namespace fulcrum
+
+fn usage() -> str {
+    let s = "FULCRUM    2D mechanics workshop"
+    s.push("\n  fulcrum contact SHAPE SHAPE [--json]     measure contact points and penetration")
+    s.push("\n  fulcrum mass SHAPE DENSITY [--json]      find area, mass and moment of inertia")
+    s.push("\n\nSHAPE is disc X Y RADIUS or box X Y WIDTH HEIGHT DEGREES.")
+    s.push("\nUse metres, kilograms per square metre and counterclockwise angles.")
+    s.push("\nTry fulcrum contact box 0 0 5 1 0 disc 1 1 0.75")
+    s
+}
+
+struct ParsedShape {
+    geometry: Shape,
+    next: u64,
+}
+
+fn shape_arg(index: u64) -> ParsedShape needs { std.sys.Env } fails { Invalid } {
+    let kind = std.sys.Env.arg(index) ?? ""
+    if kind != "disc" && kind != "box" { fail Invalid { why: usage() } }
+    let at = xy(scalar(index + 1)?, scalar(index + 2)?)
+    let size = positive_arg(index + 3)?
+    if kind == "disc" { return ParsedShape { geometry: disc(at, size), next: index + 4 } }
+    let height = positive_arg(index + 4)?
+    let angle = scalar(index + 5)? * PI / 180.0
+    ParsedShape { geometry: box_shape(at, size, height, angle), next: index + 6 }
+}
+
+fn as_json(index: u64) -> bool needs { std.sys.Env } fails { Invalid } {
+    if std.sys.Env.arg(index) is std.Option.None { return false }
+    if (std.sys.Env.arg(index) ?? "") != "--json" || std.sys.Env.arg(index + 1) is std.Option.Some {
+        fail Invalid { why: usage() }
+    }
+    true
+}
+
+fn contact_text(hit: Contact) -> str {
+    if hit.count == 0 { return "Separated" }
+    let result = "Normal   ${hit.normal.x}   ${hit.normal.y}"
+    for i in 0..hit.count {
+        let s = hit.sites[i]
+        result.push("\nPoint ${i + 1}   (${s.at.x}, ${s.at.y}) m   depth ${s.depth} m")
+    }
+    result
+}
+
+fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
+    let cmd = std.sys.Env.arg(0) ?? "--help"
+    if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
+    if cmd == "mass" {
+        let a = shape_arg(1)?
+        let p = properties(a.geometry, positive_arg(a.next)?)
+        if as_json(a.next + 1)? { return std.json.encode(p) }
+        return "Area ${p.area} m²   mass ${p.mass} kg   inertia ${p.inertia} kg·m²"
+    }
+    if cmd == "contact" {
+        let a = shape_arg(1)?
+        let b = shape_arg(a.next)?
+        let hit = collide(a.geometry, b.geometry)
+        if as_json(b.next)? { return std.json.encode(hit) }
+        return contact_text(hit)
+    }
+    fail Invalid { why: usage() }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemStdio, std.sys.SystemEnv } {
+        try {
+            std.sys.Stdio.println(dispatch()?)
+            0u8
+        } catch {
+            Invalid { why } => { std.sys.Stdio.eprintln("fulcrum: $why"); 2u8 },
+        }
+    }
+}

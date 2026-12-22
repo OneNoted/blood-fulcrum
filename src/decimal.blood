@@ -1,0 +1,37 @@
+namespace fulcrum
+
+struct Invalid { why: str }
+
+fn decimal(text: str) -> f64 fails { Invalid } {
+    let n = 0u64
+    let scale = 1u64
+    let negative = text.starts_with("-")
+    let dot_seen = false
+    let digits = 0u64
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if i == 0 && negative { continue }
+        if c == '.' && !dot_seen { dot_seen = true; continue }
+        if c < '0' || c > '9' { fail Invalid { why: "expected a decimal number, got '$text'" } }
+        if dot_seen {
+            if scale == 1000000000 { fail Invalid { why: "limit numbers to nine decimals" } }
+            scale *= 10
+        }
+        n = n * 10 + c.to_u64() - 48
+        if n > 100000 * scale { fail Invalid { why: "magnitude exceeds 100000" } }
+        digits += 1
+    }
+    if digits == 0 { fail Invalid { why: "expected a decimal number" } }
+    let value = n.to_f64() / scale.to_f64()
+    if negative { -value } else { value }
+}
+
+fn scalar(index: u64) -> f64 needs { std.sys.Env } fails { Invalid } {
+    decimal(std.sys.Env.arg(index) ?? fail Invalid { why: "missing number at position $index" })?
+}
+
+fn positive_arg(index: u64) -> f64 needs { std.sys.Env } fails { Invalid } {
+    let value = scalar(index)?
+    if value < 0.0001 { fail Invalid { why: "expected at least 0.0001 at position $index" } }
+    value
+}

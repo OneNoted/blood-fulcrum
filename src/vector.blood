@@ -1,0 +1,24 @@
+namespace fulcrum
+
+const PI: f64 = 3.141592653589793
+const EPS: f64 = 0.0000000001
+
+pub copy struct V {
+    x: f64 = 0.0,
+    y: f64 = 0.0,
+}
+
+pub fn xy(x: f64, y: f64) -> V { V { x: x, y: y } }
+pub fn plus(a: V, b: V) -> V { xy(a.x + b.x, a.y + b.y) }
+pub fn minus(a: V, b: V) -> V { xy(a.x - b.x, a.y - b.y) }
+pub fn scaled(v: V, scale: f64) -> V { xy(v.x * scale, v.y * scale) }
+pub fn dot(a: V, b: V) -> f64 { a.x * b.x + a.y * b.y }
+pub fn wedge(a: V, b: V) -> f64 { a.x * b.y - a.y * b.x }
+pub fn perp(a: V) -> V { xy(-a.y, a.x) }
+pub fn norm(v: V) -> f64 { dot(v, v).sqrt() }
+pub fn direction(angle: f64) -> V { xy(angle.cos(), angle.sin()) }
+pub fn turn(axis: V, v: V) -> V { xy(axis.x * v.x - axis.y * v.y, axis.y * v.x + axis.x * v.y) }
+pub fn unturn(axis: V, v: V) -> V { xy(dot(axis, v), wedge(axis, v)) }
+
+fn sign(x: f64) -> f64 { if x < 0.0 { -1.0 } else { 1.0 } }
+fn sq(x: f64) -> f64 { x * x }
