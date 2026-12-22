@@ -115,3 +115,7 @@ run = "node tools/arcade-test.mjs"
 [tasks.test-cabinet]
 depends = ["workshop"]
 run = "node tools/cabinet-test.mjs"
+
+[tasks.test-pickup]
+depends = ["wasm"]
+run = "node tools/pickup-test.mjs"

@@ -19,17 +19,29 @@ pub fn flight_tick(mut data: [f64], mut out: [f64]) -> u32 {
 
 @export
 pub fn flight_pull(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut out: [f64]) -> u32 {
+    let muted = [0.0; 1]
+    measured_step(mut data, body, lx, ly, x, y, mut out, false, mut muted)
+}
+
+@export
+pub fn listen_tick(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut impacts: [f64], mut sounds: [f64]) -> u32 {
+    if sounds.len() < SOUND_WORDS { return SHORT }
+    measured_step(mut data, body, lx, ly, x, y, mut impacts, true, mut sounds)
+}
+
+fn measured_step(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut out: [f64], audible: bool, mut sounds: [f64]) -> u32 {
     if out.len() < 2 + 9 * MAX_IMPACTS { return SHORT }
     if !within(lx, 500.0) || !within(ly, 500.0) || !within(x, 10000.0) || !within(y, 10000.0) { return BAD_INPUT }
     let w = World {}
     let status = unpack(data, mut w)
     if status != OK { return status }
-    if !w.flight { return BAD_INPUT }
+    if !audible && !w.flight { return BAD_INPUT }
     let c = Solver {}
     if body == 0u32 {
         tick(mut w, mut c)
     } else if !pull(mut w, mut c, body.to_u64(), xy(lx, ly), xy(x, y), 1) { return BAD_INPUT }
     if !valid_run(w) { return BAD_STATE }
+    if audible { write_pickup(listen(w, c), mut sounds) }
     out[0] = c.air.count.to_f64()
     out[1] = bit(c.air.stalled)
     for i in 0..c.air.count { write_impact(c.air.records[i], 2 + 9 * i, mut out) }

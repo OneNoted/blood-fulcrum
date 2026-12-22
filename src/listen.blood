@@ -1,0 +1,25 @@
+namespace fulcrum
+
+fn listen_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    if std.sys.Env.arg(4) is std.Option.Some { fail Invalid { why: usage() } }
+    let w = machine_input(std.sys.Env.arg(1) ?? "")?
+    let steps = step_count(std.sys.Env.arg(2) ?? "")?
+    let tape = Recording {}
+    if std.sys.Env.arg(3) is std.Option.Some {
+        tape = load_keys(w, std.sys.Env.arg(3) ?? "")?
+    }
+    let c = Solver {}
+    std.sys.Stdio.println("tick,time,kind,id,other,offset,hz,level,x,measure")
+    for step in 0..steps {
+        if step < tape.ticks { apply_keys(mut w, tape.inputs[step].to_u64()) }
+        else if step == tape.ticks && tape.ticks > 0 { apply_keys(mut w, 0) }
+        tick(mut w, mut c)
+        let sounds = listen(w, c)
+        for i in 0..sounds.count {
+            let s = sounds.items[i]
+            let time = (step.to_f64() + s.offset) * DT
+            std.sys.Stdio.println("${w.tick},$time,${s.kind},${s.id},${s.other},${s.offset},${s.hz},${s.level},${s.x},${s.measure}")
+        }
+    }
+    ""
+}

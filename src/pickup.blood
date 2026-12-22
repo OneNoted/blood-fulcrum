@@ -1,0 +1,170 @@
+namespace fulcrum
+
+const CLACK: u64 = 1
+const ROLL: u64 = 2
+const WHIR: u64 = 3
+const HISS: u64 = 4
+const CHIME: u64 = 5
+const CLICK: u64 = 6
+const MAX_CUES: u64 = MAX_IMPACTS + MAX_CONTACTS + MAX_LINKS + MAX_SENSORS + 2 * MAX_RELAYS
+const SOUND_WORDS: u64 = 1 + 8 * MAX_CUES
+
+pub copy struct Cue {
+    kind: u64 = 0,
+    id: u64 = 0,
+    other: u64 = 0,
+    offset: f64 = 0.0,
+    hz: f64 = 0.0,
+    level: f64 = 0.0,
+    x: f64 = 0.0,
+    measure: f64 = 0.0,
+}
+
+pub struct Pickup {
+    count: u64 = 0,
+    items: [Cue; 296] = [Cue {}; 296],
+}
+
+fn emit_cue(mut sounds: Pickup, cue: Cue) {
+    if cue.level <= 0.0 || sounds.count >= MAX_CUES { return }
+    sounds.items[sounds.count] = cue
+    sounds.count += 1
+}
+
+fn strength(value: f64, knee: f64) -> f64 { value / (value + knee) }
+
+fn strike_noise(w: World, hit: Impact, mut sounds: Pickup) {
+    let a = w.parts[hit.left - 1]
+    let b = w.parts[hit.right - 1]
+    let mobility = w.bodies[a.owner].inv_mass + w.bodies[b.owner].inv_mass
+    if mobility <= 0.0 || hit.push <= EPS { return }
+    let mass = 1.0 / mobility
+    let bounce = a.surface.bounce.max(b.surface.bounce)
+    let pitch = 110.0 + (360.0 + 140.0 * bounce) / (0.25 + mass.sqrt())
+    let drive = hit.push * mobility.sqrt()
+    emit_cue(mut sounds, Cue {
+        kind: CLACK, id: hit.left, other: hit.right, offset: hit.fraction, x: hit.point.x,
+        hz: pitch, level: strength(drive, 3.0), measure: hit.push,
+    })
+}
+
+fn surface_noise(w: World, c: Solver, pair: Pair, mut sounds: Pickup) {
+    let patch = pair.patch
+    let point = V {}
+    let force = 0.0
+    let closing = 0.0
+    for i in 0..patch.count {
+        let row = patch.rows[i]
+        force += row.push
+        point = plus(point, scaled(row.point, row.push))
+        let speed = point_speed(c.start[pair.a], c.start[pair.b], row.point, patch.normal)
+        if row.push > EPS { closing = closing.max(-speed) }
+    }
+    if force <= EPS { return }
+    point = scaled(point, 1.0 / force)
+    if closing > 0.35 {
+        strike_noise(w, Impact {
+            fraction: 1.0, left: pair.left + 1, right: pair.right + 1, point: point, push: force,
+        }, mut sounds)
+        return
+    }
+    let a = w.bodies[pair.a]
+    let b = w.bodies[pair.b]
+    let tangent = perp(patch.normal)
+    let speed = dot(minus(a.v, b.v), tangent).abs()
+    let slip = point_speed(a, b, point, tangent).abs()
+    let travel = speed.max(slip)
+    if travel < 0.03 { return }
+    let level = strength(travel, 2.0) * strength(force / DT, 4.0)
+    emit_cue(mut sounds, Cue {
+        kind: ROLL, id: pair.left + 1, other: pair.right + 1, x: point.x,
+        hz: (62.0 + 38.0 * travel).min(950.0), level: level, measure: travel,
+    })
+}
+
+fn shaft_noise(w: World, c: Solver, mut sounds: Pickup) {
+    for i in 0..w.link_count {
+        let j = w.links[i]
+        if j.kind != PIN || j.torque <= 0.0 { continue }
+        let rate = rate_at(w, i).abs()
+        if rate <= 0.00001 { continue }
+        let load = load_at(w, c, i)
+        let work = (load.torque.abs() / j.torque).min(1.0)
+        emit_cue(mut sounds, Cue {
+            kind: WHIR, id: i + 1, x: load.right.x, measure: rate,
+            hz: (48.0 + 24.0 * rate).min(1200.0),
+            level: strength(rate, 1.2) * (0.45 + 0.55 * work),
+        })
+    }
+}
+
+fn instrument_noise(w: World, mut sounds: Pickup) {
+    for i in 0..w.sensor_count {
+        let s = w.sensors[i]
+        if s.last != w.tick { continue }
+        let x = 0.0
+        if s.kind == ZONE { x = s.a.x }
+        if s.kind == BEAM { x = 0.5 * (s.a.x + s.b.x) }
+        if s.kind == LIMIT {
+            let j = w.links[s.target - 1]
+            x = to_world(w.bodies[j.b], j.b_local).x
+        }
+        let notes = [523.25, 659.25, 783.99, 880.0, 1046.5]
+        let freq = if s.kind == BUTTON { 285.0 + 35.0 * s.a.x } else { notes[i % 5] }
+        emit_cue(mut sounds, Cue {
+            kind: CHIME, id: i + 1, other: s.kind, offset: 1.0, x: x,
+            hz: freq, level: if s.kind == BUTTON { 0.36 } else { 0.62 }, measure: s.value,
+        })
+    }
+    for i in 0..w.relay_count {
+        let r = w.relays[i]
+        let x = 0.0
+        if r.kind == SWITCH {
+            let j = w.links[r.target - 1]
+            x = to_world(w.bodies[j.b], j.b_local).x
+        } else { x = to_world(w.bodies[r.target], r.a).x }
+        let changed = r.since == w.tick
+        if r.kind == THRUST && r.on != changed {
+            let force = norm(r.b)
+            emit_cue(mut sounds, Cue {
+                kind: HISS, id: i + 1, other: r.target, x: x, measure: force,
+                hz: 190.0 + 420.0 * strength(force, 25.0), level: strength(force, 6.0),
+            })
+        }
+        if changed {
+            emit_cue(mut sounds, Cue {
+                kind: CLICK, id: i + 1, other: r.kind, offset: 1.0, x: x,
+                hz: if r.on { 1480.0 } else { 980.0 }, level: 0.48, measure: bit(r.on),
+            })
+        }
+    }
+}
+
+pub fn listen(w: World, c: Solver) -> Pickup {
+    let sounds = Pickup {}
+    if w.tick == 0 { return sounds }
+    for i in 0..c.air.count { strike_noise(w, c.air.records[i], mut sounds) }
+    for i in 0..c.count { surface_noise(w, c, c.contacts[i], mut sounds) }
+    shaft_noise(w, c, mut sounds)
+    instrument_noise(w, mut sounds)
+    sounds
+}
+
+@export
+pub fn acoustic_words() -> u32 { SOUND_WORDS.to_u32() }
+
+fn write_pickup(sounds: Pickup, mut out: [f64]) {
+    out[0] = sounds.count.to_f64()
+    for i in 0..sounds.count {
+        let s = sounds.items[i]
+        let k = 1 + i * 8
+        out[k] = s.kind.to_f64()
+        out[k + 1] = s.id.to_f64()
+        out[k + 2] = s.other.to_f64()
+        out[k + 3] = s.offset
+        out[k + 4] = s.hz
+        out[k + 5] = s.level
+        out[k + 6] = s.x
+        out[k + 7] = s.measure
+    }
+}

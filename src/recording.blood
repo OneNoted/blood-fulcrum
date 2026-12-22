@@ -99,13 +99,7 @@ pub fn decode_recording(data: [f64], source: [u8], mut out: [u32], mut why: [u32
     OK
 }
 
-fn play_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { Invalid, std.sys.IoError } {
-    let w = machine_input(std.sys.Env.arg(1) ?? "")?
-    let path = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
-    let format = std.sys.Env.arg(3) ?? ""
-    if std.sys.Env.arg(4) is std.Option.Some || (format != "" && format != "--csv" && format != "--json") {
-        fail Invalid { why: usage() }
-    }
+fn load_keys(w: World, path: str) -> Recording needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     check_regular(path)?
     let source = std.sys.Fs.read(path)?
     let tape = Recording {}
@@ -113,6 +107,17 @@ fn play_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails 
     if issue.code != 0 {
         fail Invalid { why: "$path:${issue.line}:${issue.column}: ${problem_text(issue.code)}" }
     }
+    tape
+}
+
+fn play_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let w = machine_input(std.sys.Env.arg(1) ?? "")?
+    let path = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let format = std.sys.Env.arg(3) ?? ""
+    if std.sys.Env.arg(4) is std.Option.Some || (format != "" && format != "--csv" && format != "--json") {
+        fail Invalid { why: usage() }
+    }
+    let tape = load_keys(w, path)?
     let c = Solver {}
     if format == "--csv" {
         std.sys.Stdio.println("tick,id,x,y,angle,vx,vy,spin")

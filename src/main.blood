@@ -13,6 +13,7 @@ fn usage() -> str {
     s.push("\n  fulcrum referee GAME ENTRY [--json]    verify a shared arcade run")
     s.push("\n  fulcrum play @FILE RECORDING [--csv|--json]    replay buttons on a machine")
     s.push("\n  fulcrum aim NAME BODY VX VY SPIN TICKS    preview a free disc trajectory as CSV")
+    s.push("\n  fulcrum listen NAME TICKS [RECORDING]    trace acoustic events as CSV")
     s.push("\n  fulcrum impacts @FILE TICKS    record every swept contact as CSV")
     s.push("\n  fulcrum events @FILE TICKS    list every sensor and relay edge as CSV")
     s.push("\n  fulcrum scope NAME METRIC ID TICKS [STRIDE]    record a CSV trace")
@@ -81,6 +82,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { In
     if cmd == "referee" { return referee_command()? }
     if cmd == "play" { return play_command()? }
     if cmd == "aim" { return aim_command()? }
+    if cmd == "listen" { return listen_command()? }
     if cmd == "impacts" { return impacts_command()? }
     if cmd == "events" { return event_command()? }
     if (cmd == "demo" || cmd == "run") && std.sys.Env.arg(4) is std.Option.None {
