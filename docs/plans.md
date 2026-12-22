@@ -44,8 +44,35 @@ A and B refer to existing, distinct bodies. At least one must move. Anchors are 
 
 Both ends of a gear coupling must rotate. Use a ratio with magnitude from 0.01 to 100. Positive ratios reverse direction and negative ratios preserve it. Bearings are separate. The `drive` command adjusts an existing pin. Supply a target relative speed in rad/s and a nonnegative torque cap in N·m. Zero torque disengages the motor.
 
+## Revisions
+
+Edits are further instructions in the same file. Removing the last line undoes the last operation. IDs in these commands count from one. The fixture ID counts every shape in the order it was added, including shapes added to existing bodies.
+
+```text
+pose BODY X Y DEGREES
+duplicate BODY X Y
+density BODY DENSITY
+reshape PART WIDTH HEIGHT DENSITY BOUNCE GRIP
+erase BODY
+trim PART
+pivot PIN X Y
+tension LINK LENGTH STIFFNESS DAMPING
+ratio LINK RATIO
+unlink LINK
+```
+
+- `pose` moves the selected centre and rotates the assembly to the requested angle. Pins and guide points travel with it. Their other ends are adjusted to meet them. Guides and gear pairs adopt the new phase. Springs, cables and rods keep their lengths, so moving one end can apply a load.
+- `duplicate` copies all shapes, angle and initial velocities at the new centre. It does not duplicate links. The new body and its fixtures take the next free IDs.
+- `density` changes the entire body. Zero fixes it in place and clears motion. The change is rejected if it would make both ends of a link fixed or freeze a gear.
+- `reshape` replaces a single fixture’s full dimensions and material. Use the same diameter twice for a disc. Density changes preserve the fixed or moving state of the other shapes, so use `density` to fix a compound.
+- `trim` cuts off a fixture and `erase` removes a complete body. Removing the last fixture also erases the body. Removing a body deletes its links. `unlink` removes only one link. Remaining IDs close the gaps in order.
+- `pivot` moves the centre of a pin, keeping any motor settings. `ratio` updates a gear pair without altering either wheel angle. `tension` sets the length and coefficients of a spring. For a rod or cable use zero for both coefficients.
+
+When the centre of mass changes, the original world locations of the other fixtures and all joint anchors stay fixed. Velocities at points on the body stay continuous. For example, a body spinning at 2 rad/s whose centre moves 0.5 m to the right gains 1 m/s of upward centre velocity.
+
 ## Examples
 
+- [Bell crank](../examples/bell-crank.fcm) uses two copies of a compound lever, adjusted end weights and an opposing gear pair.
 - [Steelyard](../examples/steelyard.fcm) balances unequal weights. Double the smaller density and observe the tilt.
 - [Line shaft](../examples/line-shaft.fcm) combines reversing and non-reversing gear ratios.
 - [Spring return](../examples/return.fcm) adds a return spring and reverses the drive on the crank press.

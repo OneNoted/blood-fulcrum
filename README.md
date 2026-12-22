@@ -19,11 +19,12 @@ For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](
 
 ```sh
 mise run run -- run examples/drawbridge.fcm 120
+mise run run -- run examples/bell-crank.fcm 240
 mise run run -- run examples/steelyard.fcm 60 --json
 mise run run -- dyno @examples/line-shaft.fcm 1 60 4 40
 ```
 
-Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors.
+Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors. Append [revisions](docs/plans.md#revisions) to change dimensions, duplicate assemblies or move bearings. Use `mise run test-plans` and `mise run test-revisions` to compare with the WebAssembly engine and independent mass and motion calculations.
 
 ## Run an experiment
 

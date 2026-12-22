@@ -15,6 +15,16 @@ const COIL: u64 = 11
 const RAIL: u64 = 12
 const MESH: u64 = 13
 const DRIVE: u64 = 14
+const POSE: u64 = 15
+const DUPLICATE: u64 = 16
+const ERASE: u64 = 17
+const DENSITY: u64 = 18
+const RESHAPE: u64 = 19
+const TRIM: u64 = 20
+const UNLINK: u64 = 21
+const PIVOT: u64 = 22
+const RATIO: u64 = 23
+const TENSION: u64 = 24
 
 copy struct Instruction {
     op: u64 = 0,
@@ -48,6 +58,16 @@ fn opcode(s: [u8]) -> u64 {
     if same_word(s, b"guide") { return RAIL }
     if same_word(s, b"gear") { return MESH }
     if same_word(s, b"drive") { return DRIVE }
+    if same_word(s, b"pose") { return POSE }
+    if same_word(s, b"duplicate") { return DUPLICATE }
+    if same_word(s, b"erase") { return ERASE }
+    if same_word(s, b"density") { return DENSITY }
+    if same_word(s, b"reshape") { return RESHAPE }
+    if same_word(s, b"trim") { return TRIM }
+    if same_word(s, b"unlink") { return UNLINK }
+    if same_word(s, b"pivot") { return PIVOT }
+    if same_word(s, b"ratio") { return RATIO }
+    if same_word(s, b"tension") { return TENSION }
     0
 }
 
@@ -67,6 +87,16 @@ fn arity(op: u64) -> u64 {
         RAIL => 6,
         MESH => 3,
         DRIVE => 3,
+        POSE => 4,
+        DUPLICATE => 3,
+        ERASE => 1,
+        DENSITY => 2,
+        RESHAPE => 6,
+        TRIM => 1,
+        UNLINK => 1,
+        PIVOT => 3,
+        RATIO => 2,
+        TENSION => 4,
         _ => 0,
     }
 }
