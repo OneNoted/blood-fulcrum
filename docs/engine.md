@@ -34,6 +34,18 @@ After `tick(mut w, mut c)` the solver holds the contacts from the last velocity 
 
 `totals(w)` sums linear momentum, angular momentum about the origin, kinetic energy and gravitational potential with zero at the origin. A fixed support can absorb momentum. Friction and inelastic impacts can dissipate energy.
 
+## Joints and springs
+
+Pass attachment points in world coordinates. Fulcrum converts them to local offsets on the bodies. Use body zero as an immovable world anchor. Each constructor returns the one-based link ID or zero for an invalid pair, invalid parameters or exhausted storage. Connected bodies skip direct collision tests with each other.
+
+- `pin(mut w, a, b, point)` keeps two attachment points together and leaves the relative angle free.
+- `cord(mut w, a, b, p, q, length, false)` keeps the offsets a fixed distance apart. With `true` the cable can go slack and can only carry tension.
+- `spring(mut w, a, b, p, q, rest, stiffness, damping)` applies a restoring force in N/m and axial damping in N·s/m. The lengths and stiffness must be positive, except that a spring may have zero rest length. Damping may be zero.
+
+The solver interleaves contact and joint impulses. Pin corrections invert a two-by-two matrix including both lever arms. Springs use the centre of the velocity interval for damping. If the squared product of natural frequency and timestep exceeds one, the extension estimate also includes the next step’s velocity. This keeps a stiff spring bounded at the cost of additional damping. The `elastic` field of `totals(w)` contains the sum of spring energies.
+
+Call `load_at(w, c, id - 1)` after a step. The force on B is the accumulated impulse divided by the fixed timestep. For a pin the error is the distance between the anchor points. For a rod or a spring it is extension, signed for compression. A cable reports positive stretch only.
+
 ## Limits
 
-There is room for 48 bodies, 80 fixtures and 144 simultaneous contact pairs. The first pairs in fixture order are solved. The remainder count appears in `c.omitted`. Detecting a contact is discrete. A fast object can tunnel through thin geometry between samples. Keep displacements small compared with the narrowest part. There is no implicit floor or world boundary.
+There is room for 48 bodies, 80 fixtures, 48 links and 144 simultaneous contact pairs. The first pairs in fixture order are solved. The remainder count appears in `c.omitted`. Detecting a contact is discrete. A fast object can tunnel through thin geometry between samples. Keep displacements small compared with the narrowest part. There is no implicit floor or world boundary.

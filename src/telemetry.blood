@@ -4,6 +4,7 @@ struct Snapshot {
     tick: u64,
     time: f64,
     bodies: Vec<Body>,
+    links: Vec<Load>,
     contacts: u64,
     omitted: u64,
     totals: Totals,
@@ -18,8 +19,10 @@ fn step_count(text: str) -> u64 fails { Invalid } {
 fn snapshot(w: World, c: Solver) -> Snapshot {
     let bodies: Vec<Body> = []
     for i in 1..w.count + 1 { bodies.push(w.bodies[i]) }
+    let links: Vec<Load> = []
+    for i in 0..w.link_count { links.push(load_at(w, c, i)) }
     Snapshot {
-        tick: w.tick, time: w.tick.to_f64() * DT, bodies: bodies,
+        tick: w.tick, time: w.tick.to_f64() * DT, bodies: bodies, links: links,
         contacts: c.count, omitted: c.omitted, totals: totals(w),
     }
 }
@@ -31,8 +34,14 @@ fn table_text(w: World, c: Solver) -> str {
         let b = w.bodies[i]
         out.push("\n$i    (${reading(b.at.x)}, ${reading(b.at.y)}) m    ${reading(b.angle)} rad    ${motion(b)}")
     }
+    for i in 0..w.link_count {
+        let link = w.links[i]
+        let load = load_at(w, c, i)
+        out.push("\nLink ${i + 1}   ${link.a} to ${link.b}   ${reading(load.error)} m   ${reading(norm(load.force))} N")
+    }
     let sum = totals(w)
     out.push("\nKinetic ${reading(sum.kinetic)} J    potential ${reading(sum.potential)} J")
+    if w.link_count > 0 { out.push("    spring ${reading(sum.elastic)} J") }
     out
 }
 

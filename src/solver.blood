@@ -14,6 +14,7 @@ pub struct Solver {
     boxes: [Bounds; 80] = [Bounds {}; 80],
     start: [Body; 49] = [Body {}; 49],
     contacts: [Pair; 144] = [Pair {}; 144],
+    joints: [JointStep; 48] = [JointStep {}; 48],
     count: u64 = 0,
     tested: u64 = 0,
     omitted: u64 = 0,
@@ -23,6 +24,7 @@ fn consider(w: World, mut c: Solver, i: u64, j: u64) {
     let a = w.parts[i].owner
     let b = w.parts[j].owner
     if a == b || w.bodies[a].inv_mass + w.bodies[b].inv_mass == 0.0 { return }
+    if neighbours(w, a, b) { return }
     c.tested += 1
     let hit = collide(c.shapes[i], c.shapes[j])
     if hit.count == 0 { return }
@@ -131,12 +133,18 @@ fn separate(mut w: World, c: Solver) {
 pub fn tick(mut w: World, mut c: Solver) {
     integrate(mut w)
     detect(w, mut c)
-    if c.count > 0 {
+    if c.count + w.link_count > 0 {
+        prepare_links(w, mut c)
         for _ in 0..PASSES {
-            if contacts(mut w, mut c) < 0.0000005 { break }
+            let links = solve_links(mut w, mut c)
+            let touches = contacts(mut w, mut c)
+            if links.max(touches) < 0.0000005 { break }
         }
-        let passes = if c.count > 1 { 5u64 } else { 1u64 }
-        for _ in 0..passes { separate(mut w, c) }
+        let passes = if c.count + w.link_count > 1 { 5u64 } else { 2u64 }
+        for _ in 0..passes {
+            separate(mut w, c)
+            project_links(mut w)
+        }
     }
     w.tick += 1
 }

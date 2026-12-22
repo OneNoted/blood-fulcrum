@@ -1,0 +1,123 @@
+namespace fulcrum
+
+test "pins store body local attachment points and reject immovable or dangling pairs" {
+    let w = World {}
+    place(mut w, box_shape(xy(2.0, 0.0), 2.0, 0.3, PI / 2.0), 1.0, Surface {})
+    place(mut w, disc(V {}, 0.5), 0.0, Surface {})
+    assert pin(mut w, 1, 0, xy(2.0, 1.0)) == 1
+    assert near(w.links[0].a_local, xy(1.0, 0.0))
+    assert near(w.links[0].b_local, xy(2.0, 1.0))
+    assert pin(mut w, 0, 2, V {}) == 0
+    assert pin(mut w, 0, 99, V {}) == 0
+    assert pin(mut w, 1, 1, V {}) == 0
+    assert cord(mut w, 0, 1, V {}, V {}, 0.0, false) == 0
+    assert spring(mut w, 0, 1, V {}, V {}, 1.0, -5.0, 0.0) == 0
+    assert w.link_count == 1
+}
+
+test "a pin at the centre carries the weight while leaving rotation free" {
+    let w = World {}
+    let c = Solver {}
+    place(mut w, box_shape(xy(1.0, 2.0), 3.0, 0.5, 0.0), 2.0, Surface {})
+    pin(mut w, 0, 1, w.bodies[1].at)
+    w.bodies[1].spin = 3.0
+    advance(mut w, mut c, 60)
+    assert near(w.bodies[1].at, xy(1.0, 2.0))
+    assert close(w.bodies[1].angle, 1.5)
+    assert near(load_at(w, c, 0).force, xy(0.0, 29.43))
+}
+
+test "a rod maintains separation and conserves momentum between two moving discs" {
+    let w = World { gravity: V {} }
+    let c = Solver {}
+    place(mut w, disc(xy(-1.0, 0.0), 0.5), 1.0, Surface {})
+    place(mut w, disc(xy(1.0, 0.0), 0.5), 2.0, Surface {})
+    assert cord(mut w, 1, 2, w.bodies[1].at, w.bodies[2].at, 2.0, false) == 1
+    w.bodies[1].v = xy(-4.0, -2.0)
+    w.bodies[2].v = xy(1.0, 2.0)
+    let before = totals(w).linear
+    advance(mut w, mut c, 45)
+    let after = totals(w).linear
+    assert near(before, after)
+    assert (norm(minus(w.bodies[1].at, w.bodies[2].at)) - 2.0).abs() < 0.00001
+}
+
+test "a slack cable falls freely, catches and immediately allows inward travel" {
+    let w = World {}
+    let c = Solver {}
+    place(mut w, disc(xy(0.0, 2.0), 0.15), 3.0, Surface {})
+    cord(mut w, 0, 1, xy(0.0, 3.0), xy(0.0, 2.0), 2.0, true)
+    advance(mut w, mut c, 20)
+    assert close(w.bodies[1].v.y, -9.81 / 6.0)
+    assert close(load_at(w, c, 0).force.y, 0.0)
+    advance(mut w, mut c, 60)
+    assert close(w.bodies[1].at.y, 1.0) && close(w.bodies[1].v.y, 0.0)
+    assert load_at(w, c, 0).force.y > 0.0
+    w.bodies[1].v.y = 1.0
+    tick(mut w, mut c)
+    assert w.bodies[1].v.y > 0.9 && close(load_at(w, c, 0).force.y, 0.0)
+}
+
+test "a hanging spring settles near the static extension" {
+    let w = World {}
+    let c = Solver {}
+    place(mut w, box_shape(xy(0.0, 3.0), 1.0, 1.0, 0.0), 1.0, Surface {})
+    spring(mut w, 0, 1, xy(0.0, 5.0), xy(0.0, 3.0), 2.0, 50.0, 12.0)
+    advance(mut w, mut c, 240)
+    let state = load_at(w, c, 0)
+    assert (state.error - 9.81 / 50.0).abs() < 0.002
+    assert (state.force.y - 9.81).abs() < 0.01
+}
+
+test "direct neighbours do not collide but unrelated fixtures still do" {
+    let w = World {}
+    let c = Solver {}
+    for i in 0..3 {
+        place(mut w, disc(xy(i.to_f64() / 4.0, 0.0), 1.0), 1.0, Surface {})
+    }
+    pin(mut w, 1, 2, V {})
+    detect(w, mut c)
+    assert c.count == 2 && c.contacts[0].a == 1 && c.contacts[0].b == 3
+}
+
+test "a pinned bar swings about its end and remains attached" {
+    let w = World {}
+    let c = Solver {}
+    place(mut w, box_shape(xy(1.0, 0.0), 2.0, 0.24, 0.0), 1.0, Surface {})
+    pin(mut w, 0, 1, V {})
+    advance(mut w, mut c, 60)
+    assert w.bodies[1].angle < -0.5 && w.bodies[1].spin < -1.0
+    assert norm(to_world(w.bodies[1], w.links[0].b_local)) < 0.00001
+}
+
+test "a cable suspension carries a chain of off-centre attachments" {
+    let w = experiment("chain")?
+    let c = Solver {}
+    advance(mut w, mut c, 24)
+    assert w.link_count >= 4
+    for i in 0..w.link_count {
+        assert load_at(w, c, i).error.abs() < 0.004
+    }
+}
+
+test "the undamped oscillator keeps its amplitude over several periods" {
+    let w = experiment("spring")?
+    w.links[0].damping = 0.0
+    let c = Solver {}
+    assert close(totals(w).elastic, 8.0)
+    for _ in 0..15 {
+        advance(mut w, mut c, 40)
+        let e = totals(w)
+        assert (e.kinetic + e.elastic - 8.0).abs() < 0.15
+    }
+}
+
+test "a very stiff spring on a light mass remains bounded" {
+    let w = experiment("spring")?
+    w.links[0].damping = 0.0
+    w.links[0].stiffness = 1000000.0
+    let c = Solver {}
+    advance(mut w, mut c, 24)
+    assert norm(minus(w.bodies[1].at, xy(1.0, 2.0))) < 0.001
+    assert norm(w.bodies[1].v) < 0.001
+}

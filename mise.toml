@@ -24,3 +24,6 @@ run = "python3 tools/strike.py"
 
 [tasks.test-world]
 run = "python3 tools/world.py"
+
+[tasks.test-links]
+run = "python3 tools/linkage.py"

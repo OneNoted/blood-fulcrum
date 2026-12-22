@@ -20,6 +20,8 @@ pub struct World {
     size: u64 = 0,
     bodies: [Body; 49] = [Body {}; 49],
     parts: [Part; 80] = [Part {}; 80],
+    link_count: u64 = 0,
+    links: [Link; 48] = [Link {}; 48],
 }
 
 pub fn place(mut w: World, s: Shape, density: f64, surface: Surface) -> u64 {
@@ -59,6 +61,7 @@ pub copy struct Totals {
     angular: f64 = 0.0,
     kinetic: f64 = 0.0,
     potential: f64 = 0.0,
+    elastic: f64 = 0.0,
 }
 
 pub fn totals(w: World) -> Totals {
@@ -70,6 +73,14 @@ pub fn totals(w: World) -> Totals {
         sum.angular += angular_momentum(b)
         sum.kinetic += energy(b)
         sum.potential -= dot(w.gravity, b.at) / b.inv_mass
+    }
+    for i in 0..w.link_count {
+        let j = w.links[i]
+        if j.kind == SPRING {
+            let p = to_world(w.bodies[j.a], j.a_local)
+            let q = to_world(w.bodies[j.b], j.b_local)
+            sum.elastic += 0.5 * j.stiffness * sq(norm(minus(q, p)) - j.rest)
+        }
     }
     sum
 }

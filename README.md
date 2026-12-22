@@ -29,8 +29,15 @@ mise run run -- demo bounce 400 --csv > bounce.csv
 | ramp | A wheel rolls down a 20° incline under gravity |
 | tower | Four boxes transmit their weight to the table |
 | rack | A cue ball breaks a triangular group on a smooth table |
+| pendulum | A bob swings from a two-metre rod |
+| cable | A loose cable catches a falling wheel |
+| spring | A damped one-kilogram mass oscillates in zero gravity |
+| chain | Five hinged links hang from a cable |
+| bridge | A rolling load strikes seven suspended planks |
 
 Give a count from 0 to 14400 ticks. The default table and JSON describe the end of the run. CSV includes initial positions and one row per body per tick, with angles in radians. JSON lists the bodies in ID order starting at one. Use `mise run test-world` to compare all six traces against physical predictions.
+
+Try `mise run run -- demo bridge 175` to see the load on each pin. The JSON snapshot includes world attachment positions, residual error in metres and the force on the second body in newtons. Run `mise run test-links` to compare the period, oscillator trace and gaps in the moving suspension with independent calculations.
 
 See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 

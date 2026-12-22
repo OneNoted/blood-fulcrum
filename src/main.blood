@@ -3,7 +3,7 @@ namespace fulcrum
 fn usage() -> str {
     let s = "FULCRUM    2D mechanics workshop"
     s.push("\n  fulcrum demo NAME TICKS [--json|--csv]    simulate at 120 Hz")
-    s.push("\n  NAME is throw, exchange, bounce, ramp, tower or rack")
+    s.push("\n  NAME is throw, exchange, bounce, ramp, tower, rack, pendulum, cable, spring, chain or bridge")
     s.push("\n  fulcrum contact SHAPE SHAPE [--json]     measure contact points and penetration")
     s.push("\n  fulcrum mass SHAPE DENSITY [--json]      find area, mass and moment of inertia")
     s.push("\n  fulcrum strike BODY BODY BOUNCE GRIP [--json]    solve an instantaneous impact")

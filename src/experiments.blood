@@ -74,6 +74,11 @@ fn experiment(name: str) -> World fails { Invalid } {
         "ramp" => incline(),
         "tower" => tower(),
         "rack" => rack(),
-        _ => fail Invalid { why: "choose throw, exchange, bounce, ramp, tower or rack" },
+        "pendulum" => pendulum(),
+        "cable" => bungee(),
+        "spring" => oscillator(),
+        "chain" => hanging_chain(),
+        "bridge" => footbridge(),
+        _ => fail Invalid { why: "unknown experiment, use --help for the list" },
     }
 }
