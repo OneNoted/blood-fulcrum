@@ -20,8 +20,8 @@ fn phase_text(r: Reading) -> str {
     out
 }
 
-fn dyno_command() -> str needs { std.sys.Env, std.sys.Stdio } fails { Invalid } {
-    let w = experiment(std.sys.Env.arg(1) ?? "")?
+fn dyno_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let w = machine_input(std.sys.Env.arg(1) ?? "")?
     let pin_id = std.text.parse_u64(std.sys.Env.arg(2) ?? "") ?? fail Invalid { why: "expected a pin number" }
     if pin_id == 0 || pin_id > w.link_count || w.links[pin_id - 1].kind != PIN {
         fail Invalid { why: "choose a pin on this machine" }

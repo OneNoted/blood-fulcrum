@@ -1,0 +1,34 @@
+namespace fulcrum
+
+fn problem_text(code: u64) -> str {
+    match code {
+        1 => "expected one 'fulcrum 1 BASE' header with a valid preset",
+        2 => "unknown instruction",
+        3 => "wrong number of arguments",
+        4 => "invalid decimal number",
+        5 => "value outside the working range",
+        6 => "invalid body, attachment or joint",
+        7 => "machine capacity exceeded",
+        8 => "machine plan exceeds 65536 bytes",
+        _ => "invalid plan",
+    }
+}
+
+fn plan_file(path: str) -> World needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let stat = std.sys.Fs.stat(path)?
+    if !(stat.kind is .File) || stat.len > PLAN_LIMIT {
+        fail Invalid { why: "expected a regular machine plan of at most 65536 bytes" }
+    }
+    let source = std.sys.Fs.read(path)?
+    let w = World {}
+    let fault = assemble(source.view_of(), mut w)
+    if fault.code != 0 {
+        fail Invalid { why: "$path:${fault.line}:${fault.column}: ${problem_text(fault.code)}" }
+    }
+    w
+}
+
+fn machine_input(name: str) -> World needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    if name.starts_with("@") { return plan_file(name[1..name.len()])? }
+    experiment(name)?
+}

@@ -15,6 +15,16 @@ mise run run -- --help
 
 For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](docs/wasm.md). The module has no imports. `mise run differential` compares native and WebAssembly trajectories with Node.js 22 or newer.
 
+## Run a machine plan
+
+```sh
+mise run run -- run examples/drawbridge.fcm 120
+mise run run -- run examples/steelyard.fcm 60 --json
+mise run run -- dyno @examples/line-shaft.fcm 1 60 4 40
+```
+
+Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors.
+
 ## Run an experiment
 
 ```sh

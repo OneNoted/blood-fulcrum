@@ -1,0 +1,88 @@
+namespace fulcrum
+
+fn read_recipe(source: [u8]) -> World fails { Invalid } {
+    let w = World {}
+    let fault = assemble(source, mut w)
+    if fault.code != 0 { fail Invalid { why: "unexpected failure on line ${fault.line} code ${fault.code}" } }
+    w
+}
+
+test "a text plan builds a ramp at an angle and a spinning wheel" {
+    let w = read_recipe(b"fulcrum 1 0\ngravity 0 -9.81\nbox 1 0 8 0.25 -30 0 .1 .7\ndisc -2 3 .5 2 .3 .9\nvelocity 2 3 -2 1")?
+    assert w.count == 2 && w.size == 2
+    assert close(w.bodies[1].angle, -PI / 6.0)
+    assert near(w.bodies[2].v, xy(3.0, -2.0)) && w.bodies[2].spin == 1.0
+    assert w.parts[0].surface.grip == 0.7 && w.parts[1].surface.bounce == 0.3
+}
+
+test "headers support blank lines, tabs, CRLF and an existing preset" {
+    let w = read_recipe(b" \r\n\tfulcrum 1 14 \r\n\r\ndrive\t1 -2 37\n")?
+    assert w.count == 3 && w.link_count == 4 && w.links[0].speed == -2.0 && w.links[0].torque == 37.0
+}
+
+test "the same plan can join additional solids and retain earlier world anchors" {
+    let w = read_recipe(b"fulcrum 1 0\ndisc 0 2 .5 1 0 .8\npin 0 1 0 2\naddbox 1 1 2 2 .2 0 3 .3 .2\nadddisc 1 2 2 .4 2 .2 .3\ndrive 1 4 25\n")?
+    assert w.count == 1 && w.size == 3 && w.link_count == 1
+    assert near(world_shape(w, 1).at, xy(1.0, 2.0))
+    assert near(to_world(w.bodies[1], w.links[0].b_local), xy(0.0, 2.0))
+}
+
+test "all joint verbs use one-based body ids and a zero world anchor" {
+    let w = read_recipe(b"fulcrum 1 2\npin 0 1 -2 0\nrod 1 2 -2 0 2 0 4\ncable 0 2 2 3 2 0 3\nspring 0 1 0 0 -2 0 2 50 .3\nguide 0 2 2 0 1 0\ngear 1 2 -3\n")?
+    assert w.link_count == 6
+    for i in 0..6 { assert w.links[i].kind == i + 1 }
+}
+
+test "a damaged plan reports a one-based byte column and preserves the previous state" {
+    let data = [32.0; 5232]
+    let why = [0u32; 3]
+    assert blueprint(b"fulcrum 1 2\n\n gravity 0 -.3.2\n", mut data, mut why) == BAD_INPUT
+    assert why[0] == 3u32 && why[1] == 12u32 && why[2] == 4u32
+    assert data[0] == 32.0 && data[5231] == 32.0
+    assert blueprint(b"fulcrum 1 4", mut data, mut why) == OK
+    assert data[2] == 2.0 && why[0] == 0u32 && why[2] == 0u32
+}
+
+test "bad counts, unknown verbs, foreign headers and repeated headers are rejected" {
+    let w = World {}
+    assert assemble(b"", mut w).code == 1
+    assert assemble(b"gravity 0 0", mut w).code == 1
+    assert assemble(b"fulcrum 2 0", mut w).code == 1
+    assert assemble(b"fulcrum 1 19", mut w).code == 1
+    assert assemble(b"fulcrum 1 0\nfulcrum 1 0", mut w).code == 1
+    assert assemble(b"fulcrum 1 0\ndrop 3", mut w).code == 2
+    assert assemble(b"fulcrum 1 0\ngravity 2", mut w).code == 3
+    assert assemble(b"fulcrum 1 0\ngravity 2 1 0", mut w).code == 3
+    assert assemble(b"fulcrum 1 0\ngravity 0 2e22", mut w).code == 4
+    assert assemble(b"fulcrum 1 0\nbox 0 0 1 -2 0 1 .7 3", mut w).code == 5
+    assert assemble(b"fulcrum 1 0\npin 0 1 2 0", mut w).code == 6
+}
+
+test "foreign fixture ids, zero stiffness and sliding a support are errors" {
+    let w = World {}
+    assert assemble(b"fulcrum 1 2\npin -1 2 0 1", mut w).code == 6
+    assert assemble(b"fulcrum 1 2\npin 1.2 2 0 1", mut w).code == 6
+    assert assemble(b"fulcrum 1 2\nspring 1 2 -2 0 2 0 4 0 2", mut w).code != 0
+    assert assemble(b"fulcrum 1 3\nvelocity 1 1 0 0", mut w).code != 0
+    assert assemble(b"fulcrum 1 2\nadddisc 1 0 2 .2 0 .1 0", mut w).code != 0
+    assert assemble(b"fulcrum 1 2\ngear 1 2 0", mut w).code != 0
+    assert assemble(b"fulcrum 1 2\ndrive 2 1 4", mut w).code != 0
+}
+
+test "plan size and diagnostics buffers are bounded before any write" {
+    let data = [72.0; 5232]
+    let why = [99u32; 3]
+    let tiny = [100u32; 2]
+    assert blueprint(b"fulcrum 1 2", mut data, mut tiny) == SHORT
+    assert tiny[0] == 100u32 && data[1] == 72.0
+    let huge = [32u8; 65537]
+    assert blueprint(huge.view_of(), mut data, mut why) == BAD_INPUT
+    assert why[2] == 8u32 && data[7] == 72.0
+}
+
+test "a rejected plan keeps the original native world even after a valid prefix" {
+    let w = preset(14)
+    let issue = assemble(b"fulcrum 1 0\ndisc 0 2 1 1 0 .4\ndrive 3 -2 1", mut w)
+    assert issue.code == 6 && issue.line == 3
+    assert w.count == 3 && w.link_count == 4 && w.links[0].torque == 90.0
+}

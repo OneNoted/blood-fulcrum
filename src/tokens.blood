@@ -1,0 +1,101 @@
+namespace fulcrum
+
+const PLAN_LIMIT: u64 = 65536
+const HEADER: u64 = 1
+const GRAVITY: u64 = 2
+const DISC: u64 = 3
+const BOX: u64 = 4
+const ADD_DISC: u64 = 5
+const ADD_BOX: u64 = 6
+const VELOCITY: u64 = 7
+const HINGE: u64 = 8
+const STRUT: u64 = 9
+const ROPE: u64 = 10
+const COIL: u64 = 11
+const RAIL: u64 = 12
+const MESH: u64 = 13
+const DRIVE: u64 = 14
+
+copy struct Instruction {
+    op: u64 = 0,
+    args: [f64; 12] = [0.0; 12],
+}
+
+pub copy struct Fault {
+    code: u64 = 0,
+    line: u64 = 0,
+    column: u64 = 0,
+}
+
+fn same_word(x: [u8], y: [u8]) -> bool {
+    if x.len() != y.len() { return false }
+    for i in 0..x.len() { if x[i] != y[i] { return false } }
+    true
+}
+
+fn opcode(s: [u8]) -> u64 {
+    if same_word(s, b"fulcrum") { return HEADER }
+    if same_word(s, b"gravity") { return GRAVITY }
+    if same_word(s, b"disc") { return DISC }
+    if same_word(s, b"box") { return BOX }
+    if same_word(s, b"adddisc") { return ADD_DISC }
+    if same_word(s, b"addbox") { return ADD_BOX }
+    if same_word(s, b"velocity") { return VELOCITY }
+    if same_word(s, b"pin") { return HINGE }
+    if same_word(s, b"rod") { return STRUT }
+    if same_word(s, b"cable") { return ROPE }
+    if same_word(s, b"spring") { return COIL }
+    if same_word(s, b"guide") { return RAIL }
+    if same_word(s, b"gear") { return MESH }
+    if same_word(s, b"drive") { return DRIVE }
+    0
+}
+
+fn arity(op: u64) -> u64 {
+    match op {
+        HEADER => 2,
+        GRAVITY => 2,
+        DISC => 6,
+        BOX => 8,
+        ADD_DISC => 7,
+        ADD_BOX => 9,
+        VELOCITY => 4,
+        HINGE => 4,
+        STRUT => 7,
+        ROPE => 7,
+        COIL => 9,
+        RAIL => 6,
+        MESH => 3,
+        DRIVE => 3,
+        _ => 0,
+    }
+}
+
+fn padding(x: u8) -> bool { x == ' ' || x == '\t' || x == '\r' }
+
+fn line_instruction(line: [u8], index: u64, first: bool, mut out: Instruction) -> Fault {
+    let cursor = 0u64
+    while cursor < line.len() && padding(line[cursor]) { cursor += 1 }
+    if cursor == line.len() { return Fault {} }
+    let start = cursor
+    while cursor < line.len() && !padding(line[cursor]) { cursor += 1 }
+    let op = opcode(line[start..cursor])
+    if first != (op == HEADER) { return Fault { line: index, column: start + 1, code: 1 } }
+    if op == 0 { return Fault { line: index, column: start + 1, code: 2 } }
+    out.op = op
+    let index_arg = 0u64
+    let count = arity(op)
+    while cursor < line.len() {
+        while cursor < line.len() && padding(line[cursor]) { cursor += 1 }
+        if cursor == line.len() { break }
+        let begin = cursor
+        if index_arg == count { return Fault { line: index, column: begin + 1, code: 3 } }
+        while cursor < line.len() && !padding(line[cursor]) { cursor += 1 }
+        let value = decimal_bytes(line[begin..cursor])
+        if !value.ok { return Fault { line: index, column: begin + 1, code: 4 } }
+        out.args[index_arg] = value.value
+        index_arg += 1
+    }
+    if index_arg != count { return Fault { line: index, column: cursor + 1, code: 3 } }
+    Fault { column: start + 1 }
+}

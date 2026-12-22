@@ -2,28 +2,42 @@ namespace fulcrum
 
 struct Invalid { why: str }
 
-fn decimal(text: str) -> f64 fails { Invalid } {
+copy struct Decimal {
+    ok: bool = false,
+    value: f64 = 0.0,
+}
+
+fn decimal_bytes(text: [u8]) -> Decimal {
+    if text.len() == 0 || text.len() > 32 { return Decimal {} }
     let n = 0u64
     let scale = 1u64
-    let negative = text.starts_with("-")
+    let negative = text[0] == '-'
     let dot_seen = false
     let digits = 0u64
     for i in 0..text.len() {
-        let c = text.byte(i)
+        let c = text[i]
         if i == 0 && negative { continue }
         if c == '.' && !dot_seen { dot_seen = true; continue }
-        if c < '0' || c > '9' { fail Invalid { why: "expected a decimal number, got '$text'" } }
+        if c < '0' || c > '9' { return Decimal {} }
         if dot_seen {
-            if scale == 1000000000 { fail Invalid { why: "limit numbers to nine decimals" } }
+            if scale == 1000000000 { return Decimal {} }
             scale *= 10
         }
         n = n * 10 + c.to_u64() - 48
-        if n > 100000 * scale { fail Invalid { why: "magnitude exceeds 100000" } }
+        if n > 100000 * scale { return Decimal {} }
         digits += 1
     }
-    if digits == 0 { fail Invalid { why: "expected a decimal number" } }
     let value = n.to_f64() / scale.to_f64()
-    if negative { -value } else { value }
+    Decimal { ok: digits != 0, value: if negative { -value } else { value } }
+}
+
+fn decimal(text: str) -> f64 fails { Invalid } {
+    let bytes = [0u8; 32]
+    if text.len() > bytes.len() { fail Invalid { why: "number too long" } }
+    for i in 0..text.len() { bytes[i] = text.byte(i) }
+    let number = decimal_bytes(bytes[0..text.len()])
+    if !number.ok { fail Invalid { why: "expected a decimal number, got '$text'" } }
+    number.value
 }
 
 fn scalar(index: u64) -> f64 needs { std.sys.Env } fails { Invalid } {

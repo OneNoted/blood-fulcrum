@@ -22,6 +22,23 @@ Always pass the address and the number of elements, not the byte count, for a sl
 
 Status calls return 0 for success, 1 for a short buffer, 2 for an invalid argument and 3 for inconsistent state. A failed operation leaves the buffer intact. Treat a frame as local simulation memory. Counts, owners, endpoints, flags, axis lengths, signs and numeric ranges are checked. Calculated fields such as energy are outputs. Use the complete machine when copying state.
 
+## Machine plans
+
+Pass a [plan](plans.md) to `blueprint(bytes, byteCount, p, count, diagnostics, 3)`. Supply three writable unsigned 32-bit integers for the diagnostic. Success returns 0, zeros the diagnostic and installs the entire machine. A short frame or diagnostic returns 1 without writing. An invalid plan returns 2, leaves the original machine intact and fills the diagnostic with the one-based line, one-based byte column and reason.
+
+| Reason | Meaning |
+| --- | --- |
+| 1 | Missing, repeated or unsupported header |
+| 2 | Unknown instruction |
+| 3 | Incorrect argument count |
+| 4 | Invalid decimal number |
+| 5 | Value outside its allowed range |
+| 6 | Invalid body, fixture or joint |
+| 7 | Machine at capacity |
+| 8 | More than 65536 bytes |
+
+Run `mise run test-plans` to compare assembled machines and diagnostics with the native file reader.
+
 ## Layout
 
 Each frame is 5232 doubles. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.

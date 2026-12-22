@@ -1,0 +1,133 @@
+namespace fulcrum
+
+fn world_point(p: V) -> bool { within(p.x, 100.0) && within(p.y, 100.0) }
+
+fn shape_limits(s: Shape, density: f64, bounce: f64, grip: f64) -> bool {
+    world_point(s.at) && s.half.x >= 0.02 && s.half.x <= 25.0 && s.half.y >= 0.02 &&
+    s.half.y <= 25.0 && (density == 0.0 || (density >= 0.1 && density <= 50.0)) &&
+    bounce >= 0.0 && bounce <= 1.0 && grip >= 0.0 && grip <= 5.0
+}
+
+fn build_part(mut w: World, ins: Instruction) -> u64 {
+    let append = ins.op == ADD_DISC || ins.op == ADD_BOX
+    let round = ins.op == DISC || ins.op == ADD_DISC
+    let k = if append { 1u64 } else { 0u64 }
+    let a = ins.args
+    let p = xy(a[k], a[k + 1])
+    let shape = if round { disc(p, a[k + 2]) } else {
+        box_shape(p, a[k + 2], a[k + 3], a[k + 4] * PI / 180.0)
+    }
+    let index = arity(ins.op) - 3
+    let density = a[index]
+    let bounce = a[index + 1]
+    let grip = a[index + 2]
+    if !shape_limits(shape, density, bounce, grip) { return 5 }
+    if w.size == MAX_PARTS || (!append && w.count == MAX_BODIES) { return 7 }
+    let surface = material(bounce, grip)
+    if append {
+        if !natural(a[0], w.count) || !attach(mut w, a[0].to_u64(), shape, density, surface) { return 6 }
+        if !valid_motion(w.bodies[a[0].to_u64()]) { return 5 }
+    } else {
+        if place(mut w, shape, density, surface) == 0 { return 7 }
+    }
+    0
+}
+
+fn build_joint(mut w: World, ins: Instruction) -> u64 {
+    if w.link_count == MAX_LINKS { return 7 }
+    let v = ins.args
+    if !natural(v[0], w.count) || !natural(v[1], w.count) { return 6 }
+    let a = v[0].to_u64()
+    let b = v[1].to_u64()
+    let p = xy(v[2], v[3])
+    let q = xy(v[4], v[5])
+    if !world_point(p) || !world_point(q) || !within(v[6], 200.0) { return 5 }
+    let id = 0u64
+    if ins.op == HINGE { id = pin(mut w, a, b, p) }
+    if ins.op == STRUT || ins.op == ROPE {
+        id = cord(mut w, a, b, p, q, v[6], ins.op == ROPE)
+    }
+    if ins.op == COIL { id = spring(mut w, a, b, p, q, v[6], v[7], v[8]) }
+    if ins.op == RAIL { id = guide(mut w, a, b, p, q) }
+    if ins.op == MESH {
+        if v[2].abs() < 0.01 { return 5 }
+        id = gear(mut w, a, b, v[2])
+    }
+    if id == 0 { return 6 }
+    0
+}
+
+fn install(mut w: World, ins: Instruction) -> u64 {
+    let v = ins.args
+    if ins.op == HEADER {
+        if v[0] != 1.0 || !natural(v[1], 16) { return 1 }
+        w = preset(v[1].to_u64())
+        return 0
+    }
+    if ins.op == GRAVITY {
+        let g = xy(v[0], v[1])
+        if !world_point(g) { return 5 }
+        w.gravity = g
+        return 0
+    }
+    if ins.op >= DISC && ins.op <= ADD_BOX { return build_part(mut w, ins) }
+    if ins.op == VELOCITY {
+        if !natural(v[0], w.count) || v[0] == 0.0 { return 6 }
+        let id = v[0].to_u64()
+        if w.bodies[id].inv_mass == 0.0 { return 6 }
+        let velocity = xy(v[1], v[2])
+        if !world_point(velocity) || !within(v[3], 100.0) { return 5 }
+        w.bodies[id].v = velocity
+        w.bodies[id].spin = v[3]
+        return 0
+    }
+    if ins.op == DRIVE {
+        if !within(v[1], 100.0) || v[2] < 0.0 { return 5 }
+        if !natural(v[0], w.link_count) || !drive(mut w, v[0].to_u64(), v[1], v[2]) { return 6 }
+        return 0
+    }
+    build_joint(mut w, ins)
+}
+
+fn parse_plan(source: [u8], mut w: World) -> Fault {
+    if source.len() > PLAN_LIMIT { return Fault { line: 1, column: 1, code: 8 } }
+    let first = true
+    let row = 1u64
+    let start = 0u64
+    for i in 0..source.len() + 1 {
+        if i < source.len() && source[i] != '\n' { continue }
+        let ins = Instruction {}
+        let issue = line_instruction(source[start..i], row, first, mut ins)
+        if issue.code != 0 { return issue }
+        if ins.op != 0 {
+            let code = install(mut w, ins)
+            if code != 0 { return Fault { line: row, column: issue.column, code: code } }
+            first = false
+        }
+        row += 1
+        start = i + 1
+    }
+    if first { return Fault { line: 1, column: 1, code: 1 } }
+    Fault {}
+}
+
+pub fn assemble(source: [u8], mut w: World) -> Fault {
+    let next = World {}
+    let issue = parse_plan(source, mut next)
+    if issue.code == 0 { w = next }
+    issue
+}
+
+@export
+pub fn blueprint(source: [u8], mut data: [f64], mut diagnostic: [u32]) -> u32 {
+    if data.len() < FRAME_WORDS || diagnostic.len() < 3 { return SHORT }
+    let w = World {}
+    let fault = parse_plan(source, mut w)
+    diagnostic[0] = fault.line.to_u32()
+    diagnostic[1] = fault.column.to_u32()
+    diagnostic[2] = fault.code.to_u32()
+    if fault.code != 0 { return BAD_INPUT }
+    let c = Solver {}
+    pack(w, c, mut data)
+    OK
+}

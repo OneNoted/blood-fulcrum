@@ -43,3 +43,7 @@ run = [
 [tasks.differential]
 depends = ["wasm"]
 run = "node tools/differential.mjs"
+
+[tasks.test-plans]
+depends = ["wasm"]
+run = "node tools/plans.mjs"
