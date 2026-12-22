@@ -1,0 +1,156 @@
+namespace fulcrum
+
+const GROUND: u64 = 41
+const MAX_STAGES: u64 = 8
+
+pub copy struct Stock {
+    bodies: u64 = 0,
+    parts: u64 = 0,
+    links: u64 = 0,
+    sensors: u64 = 0,
+    relays: u64 = 0,
+    powered: [bool; 48] = [false; 48],
+}
+
+pub copy struct Requirement {
+    sensor: u64 = 0,
+    amount: u64 = 0,
+    hold: bool = false,
+}
+
+pub copy struct WorkOrder {
+    deadline: u64 = 0,
+    budget: u64 = 0,
+    par_cost: u64 = 0,
+    par_ticks: u64 = 0,
+    spent: u64 = 0,
+    base: Stock = Stock {},
+    tools: [bool; 42] = [false; 42],
+    guards: [bool; 24] = [false; 24],
+    goals: [Requirement; 8] = [Requirement {}; 8],
+    stages: u64 = 0,
+    order_at: u64 = 0,
+    build_at: u64 = 0,
+}
+
+fn remember_stock(w: World) -> Stock {
+    let base = Stock {
+        bodies: w.count, parts: w.size, links: w.link_count,
+        sensors: w.sensor_count, relays: w.relay_count,
+    }
+    for i in 0..w.link_count { base.powered[i] = w.links[i].torque > 0.0 }
+    base
+}
+
+fn valid_terms(j: WorkOrder) -> bool {
+    j.deadline > 0 && j.deadline <= 14400 && j.budget > 0 && j.budget <= 1000 &&
+        j.par_cost <= j.budget && j.par_ticks > 0 && j.par_ticks <= j.deadline
+}
+
+fn contract_line(word: [u8], ins: Instruction, mut j: WorkOrder) -> u64 {
+    let a = ins.args
+    if same_word(word, b"order") {
+        if j.deadline != 0 || a[0] != 1.0 { return 9 }
+        for i in 1..5 { if !natural(a[i], 14400) { return 9 } }
+        j.deadline = a[1].to_u64()
+        j.budget = a[2].to_u64()
+        j.par_cost = a[3].to_u64()
+        j.par_ticks = a[4].to_u64()
+        return if valid_terms(j) { 0u64 } else { 9u64 }
+    }
+    if !natural(a[0], j.base.sensors) || a[0] == 0.0 { return 10 }
+    let id = a[0].to_u64()
+    if j.guards[id - 1] { return 10 }
+    if same_word(word, b"avoid") {
+        for k in 0..j.stages { if j.goals[k].sensor == id { return 10 } }
+        j.guards[id - 1] = true
+        return 0
+    }
+    if !natural(a[1], 14400) || a[1] == 0.0 || j.stages == MAX_STAGES { return 10 }
+    let hold = same_word(word, b"hold")
+    if hold && a[1] > j.deadline.to_f64() { return 10 }
+    j.goals[j.stages] = Requirement { sensor: id, amount: a[1].to_u64(), hold: hold }
+    j.stages += 1
+    0
+}
+
+fn read_stock(line: [u8], row: u64, offset: u64, mut j: WorkOrder) -> Fault {
+    let cursor = offset
+    let empty = true
+    while cursor < line.len() {
+        while cursor < line.len() && padding(line[cursor]) { cursor += 1 }
+        if cursor == line.len() { break }
+        let start = cursor
+        while cursor < line.len() && !padding(line[cursor]) { cursor += 1 }
+        let word = line[start..cursor]
+        let op = if same_word(word, b"ground") { GROUND } else { opcode(word) }
+        if stock_price(op) == 0 { return Fault { line: row, column: start + 1, code: 11 } }
+        j.tools[op] = true
+        empty = false
+    }
+    if empty { return Fault { line: row, column: offset + 1, code: 11 } }
+    Fault {}
+}
+
+fn any_stock(j: WorkOrder) -> bool {
+    for k in 0..j.tools.len() { if j.tools[k] { return true } }
+    false
+}
+
+fn parse_contract(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
+    if source.len() > PLAN_LIMIT { return Fault { line: 1, column: 1, code: 8 } }
+    let begin = 0u64
+    let row = 0u64
+    for end in 0..source.len() + 1 {
+        if end < source.len() && source[end] != '\n' { continue }
+        row += 1
+        let offset = begin
+        let line = source[begin..end]
+        begin = end + 1
+        let start = 0u64
+        while start < line.len() && padding(line[start]) { start += 1 }
+        if start == line.len() { continue }
+        let cursor = start
+        while cursor < line.len() && !padding(line[cursor]) { cursor += 1 }
+        let word = line[start..cursor]
+        if j.deadline == 0 {
+            if !same_word(word, b"order") { continue }
+            let issue = parse_plan(source[0..offset], mut w)
+            if issue.code != 0 { return issue }
+            j.base = remember_stock(w)
+            j.order_at = offset
+        }
+        if same_word(word, b"allow") {
+            let issue = read_stock(line, row, cursor, mut j)
+            if issue.code != 0 { return issue }
+            continue
+        }
+        let n = 0u64
+        if same_word(word, b"order") { n = 5 }
+        else if same_word(word, b"avoid") { n = 1 }
+        else if same_word(word, b"hold") || same_word(word, b"trip") { n = 2 }
+        else if !same_word(word, b"build") { return Fault { line: row, column: start + 1, code: 9 } }
+        let ins = Instruction {}
+        let issue = numeric_fields(line, row, start, cursor, n, mut ins)
+        if issue.code != 0 { return issue }
+        if n == 0 {
+            if j.stages == 0 || !any_stock(j) { return Fault { line: row, column: start + 1, code: 9 } }
+            j.build_at = begin.min(source.len())
+            return build_order(source[j.build_at..source.len()], row, mut w, mut j)
+        }
+        let code = contract_line(word, ins, mut j)
+        if code != 0 { return Fault { line: row, column: start + 1, code: code } }
+    }
+    Fault { line: row, column: 1, code: 9 }
+}
+
+pub fn read_order(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
+    let next = World {}
+    let order = WorkOrder {}
+    let issue = parse_contract(source, mut next, mut order)
+    if issue.code == 0 {
+        w = next
+        j = order
+    }
+    issue
+}

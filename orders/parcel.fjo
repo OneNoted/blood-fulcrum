@@ -1,0 +1,14 @@
+fulcrum 1 0
+gravity 0 0
+box -3 0 1 .8 0 1.25 0 .4
+velocity 1 3 0 0
+guide 0 1 -3 0 1 0
+box 0 -.63 8 .18 0 0 0 .5
+box 0 .63 8 .18 0 0 0 .5
+zone 1 1.5 0 1 1
+beam 1 3.2 -1 3.2 1 -1
+order 1 390 4 2 290
+allow ground
+hold 1 120
+avoid 2
+build

@@ -161,8 +161,12 @@ fn line_instruction(line: [u8], index: u64, first: bool, mut out: Instruction) -
     if first != (op == HEADER) { return Fault { line: index, column: start + 1, code: 1 } }
     if op == 0 { return Fault { line: index, column: start + 1, code: 2 } }
     out.op = op
+    return numeric_fields(line, index, start, cursor, arity(op), mut out)
+}
+
+fn numeric_fields(line: [u8], index: u64, start: u64, offset: u64, count: u64, mut out: Instruction) -> Fault {
+    let cursor = offset
     let index_arg = 0u64
-    let count = arity(op)
     while cursor < line.len() {
         while cursor < line.len() && padding(line[cursor]) { cursor += 1 }
         if cursor == line.len() { break }

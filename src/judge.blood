@@ -1,0 +1,104 @@
+namespace fulcrum
+
+const DELIVERED: u64 = 1
+const TRIPPED: u64 = 2
+const EXPIRED: u64 = 3
+const OVERLOADED: u64 = 4
+const OBSTRUCTED: u64 = 5
+const STRAINED: u64 = 6
+
+pub copy struct Trial {
+    outcome: u64 = 0,
+    tick: u64 = 0,
+    stage: u64 = 0,
+    progress: u64 = 0,
+    blocked: u64 = 0,
+    splits: [u64; 8] = [0u64; 8],
+    stars: u64 = 0,
+    score: u64 = 0,
+}
+
+fn assigned(w: World, j: WorkOrder) -> bool {
+    valid_terms(j) && j.stages > 0 && j.stages <= MAX_STAGES && j.spent <= j.budget &&
+        j.base.sensors <= w.sensor_count && w.sensor_count <= MAX_SENSORS &&
+        j.base.bodies <= w.count && j.base.parts <= w.size && j.base.links <= w.link_count &&
+        j.base.relays <= w.relay_count
+}
+
+pub fn start_trial(w: World, j: WorkOrder) -> Trial {
+    if w.tick != 0 || !assigned(w, j) { return Trial { outcome: OVERLOADED } }
+    for i in j.base.parts..w.size {
+        let a = w.parts[i].owner
+        let first = world_shape(w, i)
+        for k in 0..i {
+            let b = w.parts[k].owner
+            if a == b || w.bodies[a].inv_mass + w.bodies[b].inv_mass == 0.0 || neighbours(w, a, b) { continue }
+            let hit = collide(first, world_shape(w, k))
+            for p in 0..hit.count {
+                if hit.sites[p].depth > 0.001 { return Trial { outcome: OBSTRUCTED, blocked: i + 1 } }
+            }
+        }
+    }
+    for k in j.base.links..w.link_count {
+        let link = w.links[k]
+        if link.kind != ROD && link.kind != CABLE && link.kind != SPRING { continue }
+        let left = to_world(w.bodies[link.a], link.a_local)
+        let right = to_world(w.bodies[link.b], link.b_local)
+        let gap = norm(minus(right, left)) - link.rest
+        if (link.kind == ROD && gap.abs() > 0.001) || (link.kind == CABLE && gap > 0.001) ||
+           (link.kind == SPRING && gap.abs() > 4.0) {
+            return Trial { outcome: STRAINED, blocked: k + 1 }
+        }
+    }
+    Trial {}
+}
+
+fn award(j: WorkOrder, mut t: Trial) {
+    t.outcome = DELIVERED
+    t.stars = 1
+    if j.spent <= j.par_cost { t.stars += 1 }
+    if t.tick <= j.par_ticks { t.stars += 1 }
+    t.score = 1000 + 500 * (j.budget - j.spent) / j.budget + 500 * (j.deadline - t.tick) / j.deadline
+}
+
+pub fn score_tick(w: World, j: WorkOrder, mut t: Trial) {
+    if t.outcome != 0 { return }
+    if !assigned(w, j) || w.tick != t.tick + 1 || w.tick > j.deadline || t.stage >= j.stages || !valid_run(w) {
+        t.outcome = OVERLOADED
+        return
+    }
+    t.tick = w.tick
+    for i in 0..j.base.sensors {
+        if j.guards[i] && w.sensors[i].on {
+            t.outcome = TRIPPED
+            t.blocked = i + 1
+            return
+        }
+    }
+    let goal = j.goals[t.stage]
+    if goal.sensor == 0 || goal.sensor > j.base.sensors || goal.amount == 0 { t.outcome = OVERLOADED; return }
+    let input = w.sensors[goal.sensor - 1]
+    if goal.hold {
+        t.progress = if input.on { t.progress + 1 } else { 0u64 }
+    } else if input.last == w.tick {
+        t.progress += if input.kind == BEAM { input.value.to_u64() } else { 1u64 }
+    }
+    if t.progress >= goal.amount {
+        t.splits[t.stage] = t.tick
+        t.stage += 1
+        t.progress = 0
+        if t.stage == j.stages { award(j, mut t); return }
+    }
+    if w.tick == j.deadline { t.outcome = EXPIRED }
+}
+
+pub fn judge(mut w: World, j: WorkOrder) -> Trial {
+    let c = Solver {}
+    let t = start_trial(w, j)
+    while t.outcome == 0 {
+        tick(mut w, mut c)
+        score_tick(w, j, mut t)
+        if c.omitted != 0 { t.outcome = OVERLOADED; t.stars = 0; t.score = 0 }
+    }
+    t
+}

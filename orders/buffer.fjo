@@ -1,0 +1,15 @@
+fulcrum 1 0
+gravity 0 0
+box -1.6 0 .8 1 0 1.25 .1 .7
+velocity 1 2 0 0
+guide 0 1 -1.6 0 1 0
+box 0 -.72 7 .22 0 0 0 .6
+box 0 .72 7 .22 0 0 0 .6
+box 3.4 0 .2 1.4 0 0 0 .6
+zone 1 1.6 0 .7 1.15
+beam 1 2.6 -1.1 2.6 1.1 -1
+order 1 480 6 3 280
+allow spring cable
+hold 1 150
+avoid 2
+build

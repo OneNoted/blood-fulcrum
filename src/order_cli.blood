@@ -1,0 +1,66 @@
+namespace fulcrum
+
+struct Verdict {
+    result: str,
+    cost: u64,
+    budget: u64,
+    deadline: u64,
+    stages: u64,
+    trial: Trial,
+}
+
+fn trial_text(t: Trial) -> str {
+    match t.outcome {
+        DELIVERED => "Delivered",
+        TRIPPED => "Guard S${t.blocked} tripped",
+        EXPIRED => "Deadline reached",
+        OBSTRUCTED => "Shape ${t.blocked} starts inside another part",
+        STRAINED => "Check the starting length of link ${t.blocked}",
+        _ => "Simulation limit reached",
+    }
+}
+
+fn verdict(j: WorkOrder, t: Trial, json: bool) -> str {
+    let summary = trial_text(t)
+    if json {
+        return std.json.encode(Verdict {
+            result: summary, cost: j.spent, budget: j.budget, deadline: j.deadline, stages: j.stages, trial: t,
+        })
+    }
+    let text = "$summary    ${t.tick}/${j.deadline} ticks    ${j.spent}/${j.budget} credits"
+    for i in 0..j.stages {
+        let g = j.goals[i]
+        let label = if g.hold { "hold" } else { "trip" }
+        text.push("\n  ${i + 1}   $label S${g.sensor} × ${g.amount}   ")
+        if i < t.stage { text.push("done at tick ${t.splits[i]}") }
+        else if i == t.stage { text.push("${t.progress}/${g.amount}") }
+        else { text.push("pending") }
+    }
+    text.push("\n${t.stars}/3 stars    ${t.score} points    targets ${j.par_cost} credits and ${j.par_ticks} ticks")
+    text
+}
+
+fn read_job_file(path: str, build: bool, mut w: World, mut j: WorkOrder) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let stat = std.sys.Fs.stat(path)?
+    if !(stat.kind is .File) || stat.len > PLAN_LIMIT {
+        fail Invalid { why: "expected a regular work order or build of at most 65536 bytes" }
+    }
+    let source = std.sys.Fs.read(path)?
+    let fault = if build { add_solution(source.view_of(), mut w, mut j) } else { read_order(source.view_of(), mut w, mut j) }
+    if fault.code != 0 {
+        fail Invalid { why: "$path:${fault.line}:${fault.column}: ${problem_text(fault.code)}" }
+    }
+}
+
+fn judge_command() -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    let build = std.sys.Env.arg(2) ?? ""
+    let extra = build != "" && build != "--json"
+    let json = as_json(if extra { 3u64 } else { 2u64 })?
+    let w = World {}
+    let j = WorkOrder {}
+    read_job_file(path, false, mut w, mut j)?
+    if extra { read_job_file(build, true, mut w, mut j)? }
+    let t = judge(mut w, j)
+    verdict(j, t, json)
+}

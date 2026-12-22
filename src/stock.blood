@@ -1,0 +1,117 @@
+namespace fulcrum
+
+pub fn stock_price(op: u64) -> u64 {
+    match op {
+        GROUND => 2,
+        DISC => 3,
+        BOX => 3,
+        HINGE => 2,
+        STRUT => 3,
+        ROPE => 3,
+        COIL => 3,
+        RAIL => 2,
+        MESH => 3,
+        DRIVE => 4,
+        PUT_ZONE => 1,
+        PUT_BEAM => 1,
+        PUT_LIMIT => 1,
+        PUT_TIMER => 1,
+        PUT_SWITCH => 3,
+        PUT_THRUST => 4,
+        PUT_KICKER => 4,
+        _ => 0,
+    }
+}
+
+fn permitted(w: World, j: WorkOrder, ins: Instruction) -> bool {
+    let op = ins.op
+    let id = ins.args[0]
+    if op == BOX && ins.args[5] == 0.0 { return j.tools[GROUND] }
+    if op == DISC && ins.args[3] == 0.0 { return false }
+    if op == DRIVE {
+        if !j.tools[DRIVE] || !natural(id, w.link_count) || id == 0.0 { return false }
+        let k = id.to_u64() - 1
+        return k >= j.base.links || !j.base.powered[k]
+    }
+    if op == POSE || op == ERASE || op == DENSITY {
+        return natural(id, w.count) && id > j.base.bodies.to_f64()
+    }
+    if op == RESHAPE { return natural(id, w.size) && id > j.base.parts.to_f64() }
+    if op >= UNLINK && op <= TENSION { return natural(id, w.link_count) && id > j.base.links.to_f64() }
+    if op >= EDIT_ZONE && op <= DISCARD { return natural(id, w.sensor_count) && id > j.base.sensors.to_f64() }
+    if op >= EDIT_SWITCH && op <= UNWIRE { return natural(id, w.relay_count) && id > j.base.relays.to_f64() }
+    j.tools[op]
+}
+
+fn stock_drive(speed: f64, torque: f64) -> bool { speed.abs() <= 12.0 && torque <= 100.0 }
+
+fn small_actuator(r: Relay) -> bool {
+    if r.kind == SWITCH { return stock_drive(r.a.x, r.a.y) && stock_drive(r.b.x, r.b.y) }
+    let limit = if r.kind == KICKER { 12.0 } else { 50.0 }
+    norm(r.a) <= 3.0 && norm(r.b) <= limit
+}
+
+fn tally_stock(w: World, mut j: WorkOrder) -> u64 {
+    let cost = 0u64
+    for i in j.base.parts..w.size {
+        let s = w.parts[i]
+        let op = if s.density == 0.0 { GROUND } else if s.shape.round { DISC } else { BOX }
+        if !j.tools[op] || (op == GROUND && s.shape.round) { return 11 }
+        if s.shape.half.x > 4.0 || s.shape.half.y > 4.0 { return 13 }
+        cost += stock_price(op)
+    }
+    for i in 0..w.link_count {
+        let link = w.links[i]
+        if i >= j.base.links {
+            cost += stock_price(HINGE + link.kind - 1)
+            if link.kind == SPRING && (link.stiffness > 250.0 || link.damping > 50.0) { return 13 }
+        }
+        if (i >= j.base.links || !j.base.powered[i]) && link.torque > 0.0 {
+            if !stock_drive(link.speed, link.torque) { return 13 }
+            cost += stock_price(DRIVE)
+        }
+    }
+    for i in j.base.sensors..w.sensor_count {
+        let op = PUT_ZONE + w.sensors[i].kind - 1
+        if !j.tools[op] { return 11 }
+        cost += stock_price(op)
+    }
+    for i in j.base.relays..w.relay_count {
+        let r = w.relays[i]
+        if !small_actuator(r) { return 13 }
+        cost += stock_price(PUT_SWITCH + r.kind - 1)
+    }
+    j.spent = cost
+    if cost > j.budget { 12 } else { 0 }
+}
+
+fn build_order(source: [u8], offset: u64, mut w: World, mut j: WorkOrder) -> Fault {
+    if source.len() > PLAN_LIMIT { return Fault { line: 1, column: 1, code: 8 } }
+    let start = 0u64
+    let row = offset + 1
+    for i in 0..source.len() + 1 {
+        if i < source.len() && source[i] != '\n' { continue }
+        let ins = Instruction {}
+        let issue = line_instruction(source[start..i], row, false, mut ins)
+        if issue.code != 0 { return issue }
+        if ins.op != 0 {
+            if !permitted(w, j, ins) { return Fault { line: row, column: issue.column, code: 11 } }
+            let code = install(mut w, ins)
+            if code != 0 { return Fault { line: row, column: issue.column, code: code } }
+            let status = tally_stock(w, mut j)
+            if status != 0 { return Fault { line: row, column: issue.column, code: status } }
+        }
+        start = i + 1
+        row += 1
+    }
+    Fault {}
+}
+
+pub fn add_solution(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
+    if w.tick != 0 || !valid_terms(j) { return Fault { line: 1, column: 1, code: 9 } }
+    let next = w
+    let order = j
+    let issue = build_order(source, 0, mut next, mut order)
+    if issue.code == 0 { w = next; j = order }
+    issue
+}

@@ -36,6 +36,18 @@ mise run run -- dyno @examples/line-shaft.fcm 1 60 4 40
 
 Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors. Append [revisions](docs/plans.md#revisions) to change dimensions, duplicate assemblies or move bearings. Use `mise run test-plans` and `mise run test-revisions` to compare with the WebAssembly engine and independent mass and motion calculations.
 
+## Take a work order
+
+Ten [design puzzles](docs/orders.md) start with a supplied machine and a limited tray of parts. Get a rolling wheel across a gap, swing a pendulum between gates or stop a press before it trips a guard.
+
+```sh
+mise run run -- judge orders/parcel.fjo
+mise run run -- judge orders/parcel.fjo orders/answers/parcel.txt --json
+mise run test-orders
+```
+
+Append your own construction instructions below `build` or keep them in a separate text file. The judge reports each goal time, the final cost and up to three stars.
+
 ## Run an experiment
 
 ```sh

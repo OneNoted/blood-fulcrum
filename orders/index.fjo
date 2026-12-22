@@ -1,0 +1,10 @@
+fulcrum 1 14
+beam 3 .65 2 .65 4 1
+zone 3 -.08 3 .32 1.5
+beam 3 1.25 1.7 1.25 4.3 -1
+order 1 450 5 3 250
+allow relay timer
+trip 1 1
+hold 2 120
+avoid 3
+build
