@@ -1,0 +1,146 @@
+namespace fulcrum
+
+pub copy struct Pair {
+    a: u64 = 0,
+    b: u64 = 0,
+    left: u64 = 0,
+    right: u64 = 0,
+    patch: Patch = Patch {},
+    depth: V = V {},
+}
+
+pub struct Solver {
+    shapes: [Shape; 80] = [Shape {}; 80],
+    boxes: [Bounds; 80] = [Bounds {}; 80],
+    start: [Body; 49] = [Body {}; 49],
+    contacts: [Pair; 144] = [Pair {}; 144],
+    count: u64 = 0,
+    tested: u64 = 0,
+    omitted: u64 = 0,
+}
+
+fn consider(w: World, mut c: Solver, i: u64, j: u64) {
+    let a = w.parts[i].owner
+    let b = w.parts[j].owner
+    if a == b || w.bodies[a].inv_mass + w.bodies[b].inv_mass == 0.0 { return }
+    c.tested += 1
+    let hit = collide(c.shapes[i], c.shapes[j])
+    if hit.count == 0 { return }
+    if c.count == MAX_CONTACTS { c.omitted += 1; return }
+    let surface = combine(w.parts[i].surface, w.parts[j].surface)
+    c.contacts[c.count] = Pair {
+        a: a, b: b, left: i, right: j,
+        depth: xy(hit.sites[0].depth, hit.sites[1].depth),
+        patch: prepare(w.bodies[a], w.bodies[b], hit, surface, 0.35),
+    }
+    c.count += 1
+}
+
+pub fn detect(w: World, mut c: Solver) {
+    c.count = 0
+    c.tested = 0
+    c.omitted = 0
+    for i in 1..w.count + 1 { c.start[i] = w.bodies[i] }
+    for i in 0..w.size {
+        c.shapes[i] = world_shape(w, i)
+        c.boxes[i] = bounds(c.shapes[i])
+    }
+    for i in 0..w.size {
+        for j in i + 1..w.size {
+            if overlaps(c.boxes[i], c.boxes[j]) { consider(w, mut c, i, j) }
+        }
+    }
+}
+
+fn correct_depth(d: f64) -> f64 { 0.8 * (d - 0.0004).clamp(0.0, 0.18) }
+
+fn displace(mut a: Body, origin: V, p: V, j: V) {
+    a.angle += wedge(minus(p, origin), j) * a.inv_inertia
+    a.at = plus(a.at, scaled(j, a.inv_mass))
+}
+
+fn shifted(old: Body, b: Body, point: V, n: V) -> f64 {
+    dot(minus(b.at, old.at), n) + wedge(minus(point, old.at), n) * (b.angle - old.angle)
+}
+
+fn project_contact(mut a: Body, mut b: Body, pair: Pair, u: Body, v: Body) {
+    let patch = pair.patch
+    let n = patch.normal
+    let p = patch.rows[0].point
+    let q = patch.rows[1].point
+    let x = correct_depth(pair.depth.x + shifted(u, a, p, n) - shifted(v, b, p, n))
+    let y = if patch.count == 2 { correct_depth(pair.depth.y + shifted(u, a, q, n) - shifted(v, b, q, n)) } else { 0.0 }
+    if x == 0.0 && y == 0.0 { return }
+    let first = patch.rows[0]
+    let second = patch.rows[1]
+    let j = if patch.count == 1 { xy(x * first.normal_mass, 0.0) } else {
+        unilateral(1.0 / first.normal_mass, patch.coupling, 1.0 / second.normal_mass, x, y)
+    }
+    displace(mut a, u.at, p, scaled(n, -j.x))
+    displace(mut b, v.at, p, scaled(n, j.x))
+    if patch.count == 2 {
+        displace(mut a, u.at, q, scaled(n, -j.y))
+        displace(mut b, v.at, q, scaled(n, j.y))
+    }
+}
+
+fn integrate(mut w: World) {
+    let dv = scaled(w.gravity, DT)
+    let half = scaled(dv, 0.5)
+    for i in 1..w.count + 1 {
+        let b = w.bodies[i]
+        if b.inv_mass == 0.0 { continue }
+        b.at = plus(b.at, scaled(plus(b.v, half), DT))
+        b.angle += b.spin * DT
+        b.v = plus(b.v, dv)
+        w.bodies[i] = b
+    }
+}
+
+fn contacts(mut w: World, mut c: Solver) -> f64 {
+    let error = 0.0
+    for k in 0..c.count {
+        let pair = c.contacts[k]
+        let a = w.bodies[pair.a]
+        let b = w.bodies[pair.b]
+        solve_contact(mut a, mut b, mut pair.patch)
+        w.bodies[pair.a] = a
+        w.bodies[pair.b] = b
+        for i in 0..pair.patch.count {
+            let old = c.contacts[k].patch.rows[i]
+            let row = pair.patch.rows[i]
+            error = error.max((row.push - old.push).abs() / row.normal_mass)
+            error = error.max((row.slide - old.slide).abs() / row.tangent_mass)
+        }
+        c.contacts[k].patch = pair.patch
+    }
+    error
+}
+
+fn separate(mut w: World, c: Solver) {
+    for k in 0..c.count {
+        let pair = c.contacts[k]
+        let a = w.bodies[pair.a]
+        let b = w.bodies[pair.b]
+        project_contact(mut a, mut b, pair, c.start[pair.a], c.start[pair.b])
+        w.bodies[pair.a] = a
+        w.bodies[pair.b] = b
+    }
+}
+
+pub fn tick(mut w: World, mut c: Solver) {
+    integrate(mut w)
+    detect(w, mut c)
+    if c.count > 0 {
+        for _ in 0..PASSES {
+            if contacts(mut w, mut c) < 0.0000005 { break }
+        }
+        let passes = if c.count > 1 { 5u64 } else { 1u64 }
+        for _ in 0..passes { separate(mut w, c) }
+    }
+    w.tick += 1
+}
+
+pub fn advance(mut w: World, mut c: Solver, ticks: u64) {
+    for _ in 0..ticks { tick(mut w, mut c) }
+}

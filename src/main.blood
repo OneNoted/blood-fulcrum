@@ -2,6 +2,8 @@ namespace fulcrum
 
 fn usage() -> str {
     let s = "FULCRUM    2D mechanics workshop"
+    s.push("\n  fulcrum demo NAME TICKS [--json|--csv]    simulate at 120 Hz")
+    s.push("\n  NAME is throw, exchange, bounce, ramp, tower or rack")
     s.push("\n  fulcrum contact SHAPE SHAPE [--json]     measure contact points and penetration")
     s.push("\n  fulcrum mass SHAPE DENSITY [--json]      find area, mass and moment of inertia")
     s.push("\n  fulcrum strike BODY BODY BOUNCE GRIP [--json]    solve an instantaneous impact")
@@ -38,23 +40,28 @@ fn as_json(index: u64) -> bool needs { std.sys.Env } fails { Invalid } {
 
 fn contact_text(hit: Contact) -> str {
     if hit.count == 0 { return "Separated" }
-    let result = "Normal   ${hit.normal.x}   ${hit.normal.y}"
+    let result = "Normal   ${reading(hit.normal.x)}   ${reading(hit.normal.y)}"
     for i in 0..hit.count {
         let s = hit.sites[i]
-        result.push("\nPoint ${i + 1}   (${s.at.x}, ${s.at.y}) m   depth ${s.depth} m")
+        result.push("\nPoint ${i + 1}   (${reading(s.at.x)}, ${reading(s.at.y)}) m   depth ${reading(s.depth)} m")
     }
     result
 }
 
-fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
+fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio } fails { Invalid } {
     let cmd = std.sys.Env.arg(0) ?? "--help"
     if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
+    if cmd == "demo" && std.sys.Env.arg(4) is std.Option.None {
+        let w = experiment(std.sys.Env.arg(1) ?? "")?
+        let n = step_count(std.sys.Env.arg(2) ?? "")?
+        return simulate(mut w, n, std.sys.Env.arg(3) ?? "")?
+    }
     if cmd == "strike" { return strike_command()? }
     if cmd == "mass" {
         let a = shape_arg(1)?
         let p = properties(a.geometry, positive_arg(a.next)?)
         if as_json(a.next + 1)? { return std.json.encode(p) }
-        return "Area ${p.area} m²   mass ${p.mass} kg   inertia ${p.inertia} kg·m²"
+        return "Area ${reading(p.area)} m²   mass ${reading(p.mass)} kg   inertia ${reading(p.inertia)} kg·m²"
     }
     if cmd == "contact" {
         let a = shape_arg(1)?
@@ -69,7 +76,8 @@ fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
 pub fn main() -> u8 {
     provide { std.sys.SystemStdio, std.sys.SystemEnv } {
         try {
-            std.sys.Stdio.println(dispatch()?)
+            let output = dispatch()?
+            if output.len() != 0 { std.sys.Stdio.println(output) }
             0u8
         } catch {
             Invalid { why } => { std.sys.Stdio.eprintln("fulcrum: $why"); 2u8 },

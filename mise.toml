@@ -21,3 +21,6 @@ run = "python3 tools/geometry.py"
 
 [tasks.test-impacts]
 run = "python3 tools/strike.py"
+
+[tasks.test-world]
+run = "python3 tools/world.py"

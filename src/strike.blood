@@ -30,7 +30,7 @@ fn moving_arg(index: u64) -> Operand needs { std.sys.Env } fails { Invalid } {
 }
 
 fn motion(b: Body) -> str {
-    "(${b.v.x}, ${b.v.y}) m/s    spin ${b.spin} rad/s"
+    "(${reading(b.v.x)}, ${reading(b.v.y)}) m/s    spin ${reading(b.spin)} rad/s"
 }
 
 fn strike_command() -> str needs { std.sys.Env } fails { Invalid } {
@@ -56,8 +56,8 @@ fn strike_command() -> str needs { std.sys.Env } fails { Invalid } {
     let text = contact_text(hit)
     for i in 0..h.count {
         let r = h.rows[i]
-        text.push("\nImpulse ${i + 1}   normal ${r.push}   tangent ${r.slide} N·s")
+        text.push("\nImpulse ${i + 1}   normal ${reading(r.push)}   tangent ${reading(r.slide)} N·s")
     }
-    text.push("\nA   ${motion(a)}\nB   ${motion(b)}\nKinetic energy   $before J in   $after J out")
+    text.push("\nA   ${motion(a)}\nB   ${motion(b)}\nKinetic energy   ${reading(before)} J in   ${reading(after)} J out")
     text
 }

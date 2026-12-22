@@ -1,0 +1,75 @@
+namespace fulcrum
+
+const MAX_BODIES: u64 = 48
+const MAX_PARTS: u64 = 80
+const MAX_CONTACTS: u64 = 144
+const DT: f64 = 1.0 / 120.0
+const PASSES: u64 = 26
+
+pub copy struct Part {
+    owner: u64 = 0,
+    shape: Shape = Shape {},
+    density: f64 = 0.0,
+    surface: Surface = Surface {},
+}
+
+pub struct World {
+    gravity: V = V { y: -9.81 },
+    tick: u64 = 0,
+    count: u64 = 0,
+    size: u64 = 0,
+    bodies: [Body; 49] = [Body {}; 49],
+    parts: [Part; 80] = [Part {}; 80],
+}
+
+pub fn place(mut w: World, s: Shape, density: f64, surface: Surface) -> u64 {
+    if w.count >= MAX_BODIES || w.size >= MAX_PARTS || density < 0.0 { return 0 }
+    if s.half.x <= 0.0 || s.half.y <= 0.0 { return 0 }
+    w.count += 1
+    w.bodies[w.count] = solid(s, density)
+    let local = Shape { round: s.round, half: s.half }
+    w.parts[w.size] = Part { owner: w.count, shape: local, density: density, surface: surface }
+    w.size += 1
+    w.count
+}
+
+pub fn to_world(b: Body, local: V) -> V { plus(b.at, turn(direction(b.angle), local)) }
+pub fn to_local(b: Body, at: V) -> V { unturn(direction(b.angle), minus(at, b.at)) }
+
+pub fn world_shape(w: World, index: u64) -> Shape {
+    let part = w.parts[index]
+    let b = w.bodies[part.owner]
+    let u = direction(b.angle)
+    let s = part.shape
+    s.at = plus(b.at, turn(u, s.at))
+    s.axis = turn(u, s.axis)
+    s
+}
+
+pub fn pick(w: World, point: V) -> u64 {
+    for k in 0..w.size {
+        let i = w.size - 1 - k
+        if covers(world_shape(w, i), point) { return w.parts[i].owner }
+    }
+    0
+}
+
+pub copy struct Totals {
+    linear: V = V {},
+    angular: f64 = 0.0,
+    kinetic: f64 = 0.0,
+    potential: f64 = 0.0,
+}
+
+pub fn totals(w: World) -> Totals {
+    let sum = Totals {}
+    for i in 1..w.count + 1 {
+        let b = w.bodies[i]
+        if b.inv_mass == 0.0 { continue }
+        sum.linear = plus(sum.linear, momentum(b))
+        sum.angular += angular_momentum(b)
+        sum.kinetic += energy(b)
+        sum.potential -= dot(w.gravity, b.at) / b.inv_mass
+    }
+    sum
+}

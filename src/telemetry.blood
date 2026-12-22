@@ -1,0 +1,61 @@
+namespace fulcrum
+
+struct Snapshot {
+    tick: u64,
+    time: f64,
+    bodies: Vec<Body>,
+    contacts: u64,
+    omitted: u64,
+    totals: Totals,
+}
+
+fn step_count(text: str) -> u64 fails { Invalid } {
+    let n = std.text.parse_u64(text) ?? fail Invalid { why: "expected a tick count" }
+    if n > 14400 { fail Invalid { why: "at most 14400 ticks per run" } }
+    n
+}
+
+fn snapshot(w: World, c: Solver) -> Snapshot {
+    let bodies: Vec<Body> = []
+    for i in 1..w.count + 1 { bodies.push(w.bodies[i]) }
+    Snapshot {
+        tick: w.tick, time: w.tick.to_f64() * DT, bodies: bodies,
+        contacts: c.count, omitted: c.omitted, totals: totals(w),
+    }
+}
+
+fn table_text(w: World, c: Solver) -> str {
+    let out = "Tick ${w.tick}   ${reading(w.tick.to_f64() * DT)} s    ${c.count} contacting pairs"
+    if c.omitted > 0 { out.push("   ${c.omitted} pairs beyond capacity") }
+    for i in 1..w.count + 1 {
+        let b = w.bodies[i]
+        out.push("\n$i    (${reading(b.at.x)}, ${reading(b.at.y)}) m    ${reading(b.angle)} rad    ${motion(b)}")
+    }
+    let sum = totals(w)
+    out.push("\nKinetic ${reading(sum.kinetic)} J    potential ${reading(sum.potential)} J")
+    out
+}
+
+fn write_rows(w: World) needs { std.sys.Stdio } {
+    for i in 1..w.count + 1 {
+        let b = w.bodies[i]
+        std.sys.Stdio.println("${w.tick},$i,${b.at.x},${b.at.y},${b.angle},${b.v.x},${b.v.y},${b.spin}")
+    }
+}
+
+fn simulate(mut w: World, steps: u64, format: str) -> str needs { std.sys.Stdio } fails { Invalid } {
+    if format != "" && format != "--csv" && format != "--json" { fail Invalid { why: usage() } }
+    let c = Solver {}
+    if format == "--csv" {
+        std.sys.Stdio.println("tick,id,x,y,angle,vx,vy,spin")
+        write_rows(w)
+        for _ in 0..steps {
+            tick(mut w, mut c)
+            write_rows(w)
+        }
+        return ""
+    }
+    advance(mut w, mut c, steps)
+    if format == "--json" { return std.json.encode(snapshot(w, c)) }
+    table_text(w, c)
+}

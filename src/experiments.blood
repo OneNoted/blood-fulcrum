@@ -1,0 +1,79 @@
+namespace fulcrum
+
+fn throw_disc() -> World {
+    let w = World {}
+    place(mut w, disc(xy(-4.0, 3.0), 0.3), 5.0, Surface {})
+    w.bodies[1].v = xy(4.0, 6.0)
+    w.bodies[1].spin = -2.0
+    w
+}
+
+fn exchange() -> World {
+    let w = World { gravity: V {} }
+    let surface = material(1.0, 0.0)
+    place(mut w, disc(xy(-2.0, 0.0), 0.5), 1.0, surface)
+    place(mut w, disc(xy(2.0, 0.0), 0.5), 2.0, surface)
+    w.bodies[1].v = xy(4.0, 0.0)
+    w.bodies[2].v = xy(-2.0, 0.0)
+    w
+}
+
+fn table(mut w: World) {
+    place(mut w, box_shape(xy(0.0, -0.25), 16.0, 0.5, 0.0), 0.0, material(0.0, 0.85))
+}
+
+fn rebound() -> World {
+    let w = World {}
+    table(mut w)
+    place(mut w, disc(xy(-4.0, 3.35), 0.35), 4.0, material(0.7, 0.0))
+    w.bodies[2].v = xy(2.0, 0.0)
+    w
+}
+
+fn incline() -> World {
+    let w = World {}
+    let angle = -PI / 9.0
+    let u = direction(angle)
+    let p = xy(0.0, 3.0)
+    let surface = material(0.0, 0.8)
+    place(mut w, box_shape(p, 14.0, 0.32, angle), 0.0, surface)
+    let centre = plus(p, turn(u, xy(-5.0, 0.66)))
+    place(mut w, disc(centre, 0.5), 2.0, surface)
+    w
+}
+
+fn tower() -> World {
+    let w = World {}
+    table(mut w)
+    for i in 0..4 {
+        let p = xy(0.0, i.to_f64() + 0.5)
+        place(mut w, box_shape(p, 2.0, 1.0, 0.0), 1.0, material(0.0, 0.6))
+    }
+    w
+}
+
+fn rack() -> World {
+    let w = World { gravity: V {} }
+    let surface = material(0.92, 0.0)
+    place(mut w, disc(xy(-4.0, 0.0), 0.35), 1.0, surface)
+    w.bodies[1].v = xy(8.0, 0.0)
+    for i in 0..3 {
+        for j in 0..i + 1 {
+            let at = xy(0.62 * i.to_f64(), 0.72 * (j.to_f64() - i.to_f64() * 0.5))
+            place(mut w, disc(at, 0.35), 1.0, surface)
+        }
+    }
+    w
+}
+
+fn experiment(name: str) -> World fails { Invalid } {
+    match name {
+        "throw" => throw_disc(),
+        "exchange" => exchange(),
+        "bounce" => rebound(),
+        "ramp" => incline(),
+        "tower" => tower(),
+        "rack" => rack(),
+        _ => fail Invalid { why: "choose throw, exchange, bounce, ramp, tower or rack" },
+    }
+}

@@ -1,6 +1,6 @@
 # Fulcrum
 
-A two-dimensional mechanics workshop written in Blood. Start at the bench with a pair of solid parts. Check whether they touch, measure their contact patch or calculate the inertia about each centre.
+A two-dimensional rigid body engine and mechanics workshop written in Blood. Roll a wheel down a ramp, knock apart a rack of balls or measure the impulse on a tilted beam. Run repeatable experiments at 120 Hz and export the flight of each part.
 
 ## Build
 
@@ -12,6 +12,27 @@ mise install
 mise run test
 mise run run -- --help
 ```
+
+## Run an experiment
+
+```sh
+mise run run -- demo ramp 120
+mise run run -- demo exchange 60 --json
+mise run run -- demo bounce 400 --csv > bounce.csv
+```
+
+| Experiment | Observation |
+| --- | --- |
+| throw | A spinning disc in free fall with no floor |
+| exchange | Two masses in a 1:2 ratio exchange momentum without losing energy |
+| bounce | A sliding disc rebounds from a frictionless surface |
+| ramp | A wheel rolls down a 20° incline under gravity |
+| tower | Four boxes transmit their weight to the table |
+| rack | A cue ball breaks a triangular group on a smooth table |
+
+Give a count from 0 to 14400 ticks. The default table and JSON describe the end of the run. CSV includes initial positions and one row per body per tick, with angles in radians. JSON lists the bodies in ID order starting at one. Use `mise run test-world` to compare all six traces against physical predictions.
+
+See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 
 ## Measure a contact
 

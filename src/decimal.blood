@@ -35,3 +35,8 @@ fn positive_arg(index: u64) -> f64 needs { std.sys.Env } fails { Invalid } {
     if value < 0.0001 { fail Invalid { why: "expected at least 0.0001 at position $index" } }
     value
 }
+
+fn reading(value: f64) -> f64 {
+    let v = (value * 1000000.0).round() / 1000000.0
+    if v == 0.0 { 0.0 } else { v }
+}
