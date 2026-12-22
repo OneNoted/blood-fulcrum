@@ -152,6 +152,7 @@ function openDesign(doc,{remember=false,fit=true,focus=false,preload=0,run=false
     }
     $("name").textContent=ui.name
     styleAssignment()
+    buildPads(benchPad,ui.order?0:buttonMask(state))
     document.title=ui.name+" · Fulcrum"
     rewind()
     if(fit) fitView()
@@ -191,6 +192,7 @@ function selectItem(selection,follow=true) {
     ui.dirty=true
 }
 function frame(now) {
+    if($("arcade").open&&game&&!$("cabinet").hidden) playFrame(now)
     const dt=ui.last?clamp((now-ui.last)/1000,0,.1):0
     ui.last=now
     if(ui.run&&!document.hidden) {

@@ -39,6 +39,11 @@ const library=[
         ["Carom","carom","Split six neighbours with one strike",0,{metric:10,id:1}],
         ["Echo","echo","Four hundred contacts every second",0,{metric:22,id:1}],
     ]],
+    ["Controls",[
+        ["Rail car","cart","Accelerate and brake with two jets",0,{metric:6,id:1}],
+        ["Free flyer","vector","Mix four thrust directions",0,{metric:7,id:1}],
+        ["Clutch","clutch","Hold the button to spin the hub",1,{metric:12,id:1}],
+    ]],
 ]
 function designOf(item) {
     const [name,index,,link,signal]=item
@@ -73,6 +78,7 @@ function showLibrary(group) {
 function openDialog(id) {
     const dialog=$(id)
     const resume=ui.run
+    clearPad(benchPad)
     running(false)
     dialog.returnValue=""
     dialog.onclose=()=>{ if(resume&&dialog.returnValue!=="loaded") running(true) }
@@ -177,6 +183,6 @@ function bindFiles() {
         }
     }
     for(const button of document.querySelectorAll("[data-close]")) button.onclick=()=>button.closest("dialog").close()
-    const keys=[...tools.map(([,label,key])=>[key,label]),["← →","Previous / next"],["F","Fit drawing"],["Alt + drag","Pan"],["N","New machine"],["Ctrl + S","Plan editor"],["O","Work orders"],["Delete","Remove selected"],["Esc","Select tool"]]
+    const keys=[...tools.map(([,label,key])=>[key,label]),["← →","Previous / next"],["F","Fit drawing"],["Alt + drag","Pan"],["N","New machine"],["Ctrl + S","Plan editor"],["O","Work orders"],["Y","Arcade"],["1 to 4","Circuit buttons"],["Delete","Remove selected"],["Esc","Select tool"]]
     $("shortcuts").innerHTML=keys.map(([k,label])=>`<dt><kbd>${k}</kbd></dt><dd>${label}</dd>`).join("")
 }

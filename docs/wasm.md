@@ -168,6 +168,14 @@ Button sensors use offset 2 of their sensor row for the key number. Offset 6 is 
 
 `referee(reference, referenceLength, submission, submissionLength, card, 128, why, 3)` compares both sets of terms and replays the submitted controls from scratch. The return value describes input validity. Check the outcome at card index 112 for victory or loss and index 113 for the actual tick reached. A valid recording can stop before a result. In that case the outcome is zero.
 
+### Record and rewind
+
+`record_game(bytes, length, masks, ticks, output, capacity, why, 3)` replaces the recording in a valid game. Pass one unsigned 32-bit mask per tick, without the three-word input header. The output preserves every byte before the play directive, followed by a new duration and only the changed masks. It contains no terminator. On success `why[0]` gives the byte count. A short buffer returns 1 and reports the required capacity without writing any output. A result larger than 65536 bytes returns 2 with diagnostic code 8.
+
+`seek_game(bytes, length, masks, ticks, frame, 6208, card, 128, why, 3)` starts at the initial machine and applies a prefix of those masks up to the first result. Use `advance_game` to take over with new controls. A zero-length prefix rewinds completely. Use separate memory for the submitted text, masks, frame, card, diagnostic and output.
+
+Both functions validate the complete supplied prefix before writing. A mask using disconnected buttons reports code 16 and the one-based input tick in `why[1]`. A prefix beyond the deadline reports code 17.
+
 ## Flight records
 
 Use `flight_tick(frame, count, output, 290)` on a [flight-enabled machine](engine.md#continuous-flight) to advance one tick and save every swept impact. Output 0 gives the record count, output 1 indicates saturation. Starting at 2, each record takes nine doubles. They hold time as a fraction of the current tick, part numbers A and B starting at 1, point X and Y, normal X and Y, normal and tangential impulses. The normal points from A towards B.

@@ -24,6 +24,7 @@
         <label id="speed" title="Playback speed"><select id="rate" aria-label="Playback speed"><option value="0.125">⅛×</option><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select><i data-icon="down"></i></label>
     </div>
     <div id="actions">
+        <button id="games" title="Open arcade (Y)" aria-label="Arcade"><i data-icon="arcade"></i><span>Arcade</span></button>
         <button id="jobs" title="Work orders (O)" aria-label="Work orders"><i data-icon="job"></i><span>Jobs</span></button>
         <button id="new" data-icon="plus" title="New machine (N)"></button>
         <button id="plans" title="Edit, import or save a plan (Ctrl+S)"><i data-icon="file"></i><span>Plan</span></button>
@@ -53,6 +54,7 @@
             </div>
             <button id="mission" title="Show the work order" hidden></button>
             <div id="outcome" role="status" hidden></div>
+            <div class="pads" id="benchPads" role="group" aria-label="Machine buttons" hidden></div>
             <div id="hint" role="status"></div>
             <div class="bottom left" id="scale"></div>
             <div class="bottom right strip">
@@ -92,6 +94,76 @@
     </aside>
 </main>
 <footer><span id="tip"></span><span id="pos"></span><span id="units">SI &nbsp;·&nbsp; 120 Hz</span></footer>
+<dialog id="arcade" aria-labelledby="arcadeTitle">
+    <div id="arcadeHead">
+        <button id="toShelf" title="All games" hidden><i data-icon="shelf"></i><span>Games</span></button>
+        <i data-icon="arcade" id="cabinetBadge"></i>
+        <h2 id="arcadeTitle">Arcade</h2>
+        <span id="arcadeTotal"></span>
+        <button data-close data-icon="close" title="Leave arcade"></button>
+    </div>
+    <div id="arcadeMessage" role="status" hidden></div>
+    <div id="shelf">
+        <div id="shelfIntro">
+            <h3>Pick a machine</h3>
+            <p>Hit the numbered targets in order. Extra stars for speed and a light touch.</p>
+        </div>
+        <div id="cartridges"></div>
+        <div id="shelfTools">
+            <button id="makeGame"><i data-icon="plus"></i>New game</button>
+            <button id="openGame"><i data-icon="folder"></i>Open .fga</button>
+            <input id="gameFile" type="file" accept=".fga,.txt,text/plain" hidden>
+            <button id="resumeGame" hidden>Resume<i data-icon="right"></i></button>
+        </div>
+    </div>
+    <div id="cabinet" hidden>
+        <div id="playfield">
+            <div id="meters">
+                <div><small>Time left</small><strong id="gameClock"></strong></div>
+                <div><small>Presses</small><strong id="gameCost"></strong></div>
+                <div><small>Best</small><strong id="gameBest"></strong></div>
+            </div>
+            <div id="tube">
+                <canvas id="screen" aria-label="Machine in play. Follow the goals in order and avoid the red sensors." tabindex="0"></canvas>
+                <div id="announcer" role="status"></div>
+                <div id="liveGoal"><b></b><span></span></div>
+            </div>
+            <div id="deck">
+                <div id="gamePads" class="pads" role="group" aria-label="Arcade buttons"></div>
+                <div id="runControls">
+                    <button id="gameReset" data-icon="reset" title="Retry (R)"></button>
+                    <button id="gamePlay" title="Start or pause (Space)"></button>
+                    <select id="pace" aria-label="Game speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+                </div>
+            </div>
+            <div id="recorder">
+                <button id="gameBack" data-icon="previous" title="Back one tick (comma)"></button>
+                <input type="range" id="scrub" min="0" max="0" step="1" value="0" aria-label="Review recorded input">
+                <button id="gameStep" data-icon="step" title="Advance one tick (period)"></button>
+                <output id="gameTick"></output>
+            </div>
+        </div>
+        <div id="playbook">
+            <div id="playSummary">
+                <strong id="gameStatus"></strong>
+                <span id="achievement"></span>
+            </div>
+            <p id="briefing"></p>
+            <div id="stages"></div>
+            <div id="parLine"></div>
+            <div id="bookTools">
+                <button id="takeOver" hidden>Take over here</button>
+                <button id="watchRun"><i data-icon="play"></i>Replay</button>
+                <button id="watchBest"><i data-icon="star"></i>Best run</button>
+                <button id="saveRun"><i data-icon="download"></i>Save run</button>
+                <button id="saveGame"><i data-icon="file"></i>Blank game</button>
+                <button id="editGame"><i data-icon="edit"></i>To bench</button>
+                <button id="nextGame">Next game<i data-icon="right"></i></button>
+            </div>
+            <p id="padHelp">Use arrows, WASD or the pad. Press a button to start. Drag the recording back to change your timing.</p>
+        </div>
+    </div>
+</dialog>
 <dialog id="jobBoard" aria-labelledby="jobTitle">
     <div class="heading"><h2 id="jobTitle">Work orders</h2><span id="boardStars"></span><button data-close data-icon="close" title="Close work orders"></button></div>
     <div id="jobIntro"><strong>Build a solution. Let it run.</strong><span>Earn a star for delivery, one for cost and one for time.</span></div>
@@ -149,6 +221,10 @@
         <h3>Wire a circuit</h3>
         <p>Open Circuit. Draw a beam to count centre crossings or a zone to detect occupied space. Timers pulse at a regular interval. Load switches watch joint reactions. Select a sensor and choose Wire output to switch a drive, hold a jet on or fire a kicker. The output takes effect on the next tick.</p>
         <p>Try the Shuttle in Automation. Two one-tick beam pulses reverse a carriage. Open Circuit to inspect the event log. Its CSV includes even transitions that fall between graph samples.</p>
+        <h3>Arcade</h3>
+        <p>Open Arcade or press <kbd>Y</kbd>. Press an arrow, WASD or an on-screen button to start. Use Start to coast, R to retry and Space to pause. Each new press costs one. Holding is free. Follow numbered sensors in order. Touching a red guard ends your run.</p>
+        <p>Drag the recording slider to rewind. Take over replaces the rest of the run. Save run includes the game, its rules and your controls. Blank game leaves the controls out. Open either file in Arcade.</p>
+        <p>To make a game, open Circuit and add a button. Wire it to a jet, kicker or motor. Test with keys 1 to 4, then draw a target beam or zone. Choose Make game to set the goals, guards and limits.</p>
         <h3>Take a work order</h3>
         <p>Open Jobs or press O. Select a ticket and build from its stock list. Press Run to test hands off. Hit every goal in order, within the time and cost limits. Red guards end the test. Click the goal strip to open the job panel for hints and saved attempts.</p>
         <p>Save a solution with Plan. To make your own order, start with a machine and at least one sensor. Choose Jobs, then New order. The stock and goal editor uses the initial machine as a locked starting point.</p>

@@ -2,6 +2,39 @@
 
 A game is a [machine](plans.md) with player-operated buttons, an ordered list of goals, a time and press budget, and a [recording](controls.md). A blank file ends with `play 1 0`. It contains no scores. The referee reconstructs a run from tick zero and awards points at the first successful result.
 
+## Play in the workshop
+
+Run `mise run workshop` and open `build/fulcrum.html`. Choose **Arcade** or press **Y**. Your machine stays on the bench, paused while you play.
+
+Start with **Punch clock**. Hold Down to drive the crank. As the yellow slider crosses the glowing beam, release the button. The brake needs room to stop. The slider must stay in the yellow bay for 0.90 seconds. Try quarter speed to see what the brake does.
+
+| Control | Action |
+| --- | --- |
+| Arrows, WASD, drawn buttons | Apply a control and start the clock |
+| Start, Space | Coast from the start, pause or resume |
+| R | Clear the current recording and return to the start |
+| Comma, period | Back up or advance by one tick |
+| Slider | Review any tick in the current recording |
+| Take over here | Discard the remaining controls and continue by hand |
+| Replay, Best run | Watch the current recording or your best solution |
+| Save run, Blank game | Download one game file with or without the recording |
+
+Green marks the current sensor. Gold marks a later one. Red guards end the run. Hold the controls together for diagonal motion. Changing playback speed gives you more time to react without changing the simulation or score. A new press during replay takes over immediately.
+
+The game keeps the complete recording when you rewind. Save it before taking over if you want to compare two approaches. A replay of an unfinished run pauses at the final recorded tick. **Open .fga** accepts both finished and unfinished recordings. It starts at tick zero with **Watch** available.
+
+The eight built-in games remember the best verified run for each table when the browser allows local storage. A run with more stars wins, then a higher score. Imported games have their own session and do not replace these records. **Games → Resume** returns to the last open table. Save a custom table before switching games.
+
+## Make your own table
+
+1. Open **Controls → Rail car** on the bench. Select **Circuit → Make game**.
+2. Use a deadline of 720 ticks, a press limit of 10, a time target of 315 ticks and a press target of 2.
+3. Choose **Trip** on Beam 03. Add a second goal with **Hold** on Zone 04 for 90 ticks.
+4. Choose **Play in Arcade**. Try accelerating for half a second, coasting for half a second and braking for half a second.
+5. Download **Blank game** for a friend and **Save run** for your solution. Each file includes the complete mechanism.
+
+**To bench** opens the starting machine for editing. Undo restores the previous bench design. Make a fresh set of goals after changing a machine. You can also [wire your own buttons](workshop.md#drive-a-machine) to control any moving part.
+
 ## Play a recording
 
 ```sh

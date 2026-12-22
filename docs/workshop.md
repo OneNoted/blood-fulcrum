@@ -68,6 +68,14 @@ For a load-dependent circuit open **Cutout**. Watch the spring reading reach 38 
 
 Press **O** or choose **Jobs**. The [job board](orders.md) offers ten design puzzles. Each ticket includes its own permitted stock, goals, hints and guard sensors. Use the goal strip to open the job panel on smaller screens. Make a new order from any free-build machine with sensors.
 
+## Drive a machine
+
+Open **Controls → Rail car** in the machine library. Hold **2** or the right button at the bottom of the drawing to accelerate. The car keeps rolling when you let go. Hold **1** to brake. It takes as long to brake as to speed up, since the two jets exert the same force. The drawn buttons correspond to keys 1 through 4 in left, right, up, down order.
+
+Choose **Circuit → Add button** in any free build. The inspector lets you change its direction. Each direction can be connected once and can feed multiple relays. Select a button in Circuit, then **Wire output**. A kicker fires on the first rising edge. A jet keeps firing while held. A motor switch can alternate between a powered drive and a brake.
+
+**Make game** uses the starting machine. Choose the [rules and targets](arcade.md#make-your-own-table), then test in Arcade. At the bench the arrow keys still step through the recorded motion. Inside Arcade they control the game.
+
 ## Save, share and restore
 
 Open **Plan** to rename a design, edit its [instructions](plans.md), import a file, copy the text or download a `.fcm` file. Apply replaces the current design only after a successful parse. Undo and redo retain up to 100 design changes in this window. A local draft survives a reload if the browser provides storage for local files. Save a separate file before closing the page or changing devices. Neither a plan nor the draft contains the motion recording.
@@ -84,7 +92,10 @@ You can also run the exported design with `mise run run -- run my-machine.fcm 12
 | B, C, G | Box, disc, ground |
 | P, M, R, S, L, I, K | Pin, motor, rod, spring, cable, slide, gear |
 | F, −, + | Fit the current machine, zoom out, zoom in |
-| A | Aim a free disc in the workshop |\n| O, N, Ctrl+S or ⌘S | Work orders, new machine, open plan editor |
+| A | Aim a free disc in the workshop |
+| Y | Open the arcade |
+| 1, 2, 3, 4 | Left, right, up and down circuit buttons |
+| O, N, Ctrl+S or ⌘S | Work orders, new machine, open plan editor |
 | Ctrl+Z, Ctrl+Shift+Z | Undo and redo, also available with ⌘ |
 | Delete, Escape, ? | Remove the selected component, return to Select, open help |
 
@@ -95,3 +106,5 @@ Tab moves between controls. Arrow keys nudge numeric fields. Shift multiplies a 
 `mise run test-workshop` uses a fresh, isolated headless Chromium profile. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file with network requests blocked, constructs mechanisms, compares a downloaded motor trace with the native engine, exercises the full library and checks multiple viewports. Add `-- --shots` to save local screenshots in `build/screens`.
 
 `mise run test-circuit` builds an automatic reversal from a blank drawing, compares downloaded events to a native run, exercises mobile relay editing and checks the event window before and after a rewind.
+
+`mise run test-cabinet` plays all eight games with keyboard and pointer input, tries the four jets with simultaneous touches, checks replay files in the native referee and builds a new game from an empty bench.

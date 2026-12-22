@@ -342,6 +342,7 @@ function keyAction(event) {
     else if(k==="f") fitView()
     else if(k==="n") newMachine()
     else if(k==="o") openJobs()
+    else if(k==="y") openArcade()
     else if(k==="a"&&!ui.order) openAim()
     else if(k==="?"||k==="/") openDialog("manual")
     else if(k==="delete"||k==="backspace") editAction("erase")

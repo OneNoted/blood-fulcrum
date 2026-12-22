@@ -4,6 +4,7 @@ import {e,bytes,floats,alloc,json,native} from "./engine.mjs"
 
 const src=alloc(65536),reference=alloc(65536),count=e.automation_words(),n=e.order_words()
 const ptr=alloc(count*8),score=alloc(n*8),reported=alloc(n*8),track=alloc(14403*4),why=alloc(12)
+const copy=alloc(65536),recovered=alloc(count*8)
 const state=floats(ptr,count),card=floats(score,n),judged=floats(reported,n)
 const tape=new Uint32Array(e.memory.buffer,track,14403),err=new Uint32Array(e.memory.buffer,why,3)
 function put(text,pointer=src) {
@@ -42,7 +43,7 @@ function high([op,...values],old,keys) {
     assert.equal(op,"zone")
     return zone(args)
 }
-let checks=0,steps=0,batches=0
+let checks=0,steps=0,batches=0,seeks=0,writes=0
 function play(text,referenceText,trace=null) {
     const lines=text.trim().split("\n").map(row=>row.split(" "))
     const sensors=lines.filter(([k])=>["button","zone","beam"].includes(k))
@@ -57,6 +58,16 @@ function play(text,referenceText,trace=null) {
         if(k==="keys") masks.fill(+level,Number(at)-1)
     }
     assert.deepEqual(Array.from(tape.slice(3,3+tape[0])),masks)
+    const baseInstructions=referenceText.slice(0,card[8])
+    for(const duration of new Set([0,1,Math.floor(masks.length/2),masks.length])) {
+        const transitions=masks.slice(0,duration).flatMap((mask,i)=>mask!==(masks[i-1]??0)?["keys "+(i+1)+" "+mask]:[])
+        const expected=baseInstructions+["play 1 "+duration,...transitions,""].join("\n")
+        assert.equal(e.record_game(reference,base,track+12,duration,copy,65536,why,3),0)
+        assert.equal(Buffer.from(bytes(copy,err[0])).toString(),expected)
+        assert.equal(e.record_game(reference,base,track+12,duration,copy,err[0]-1,why,3),1)
+        assert.equal(err[0],expected.length)
+        writes++
+    }
     let held=0,spent=0,stage=0,progress=0,status=0,blocked=0,stars=0,points=0
     const splits=Array(8).fill(0)
     for(let i=0;i<masks.length&&!status;i++) {
@@ -109,6 +120,10 @@ function play(text,referenceText,trace=null) {
         while(i<masks.length&&masks[i]===masks[start]&&i<start+37) i++
         assert.equal(e.advance_game(ptr,count,score,n,masks[start],i-start),0)
         batches++
+        assert.equal(e.seek_game(reference,base,track+12,i,recovered,count,reported,n,why,3),0)
+        assert.deepEqual(judged,card)
+        assert.deepEqual(floats(recovered,count),state)
+        seeks++
     }
     assert.deepEqual(state,final)
     assert.deepEqual(card,tally)
@@ -153,4 +168,4 @@ for(const [k,v] of [[0,1],[5,1],[14,15],[15,1],[112,99],[117,3],[120,2]]) {
 }
 assert.equal(e.load_game(src,put(test),ptr,count,score,n,track,14402,why,3),1)
 assert.equal(e.referee(reference,put(test,reference),src,put(test),score,127,why,3),1)
-console.log(`${files.length} arcade entries earned three stars, idle controls lost every game. ${steps} scored ticks, ${checks} independent sensor decisions, ${batches} resumed batches and ${files.length} disputed entries verified.`)
+console.log(`${files.length} arcade entries earned three stars, idle controls lost every game. ${steps} scored ticks, ${checks} independent sensor decisions, ${batches} resumed batches, ${seeks} random access checks, ${writes} encoded takes and ${files.length} disputed entries verified.`)

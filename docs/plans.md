@@ -98,7 +98,8 @@ timer 30 120 12
 - `beam BODY AX AY BX BY DIRECTION` counts centres that crossed the finite segment since the previous tick, including crossings between samples. A body arriving on the beam counts on arrival. Use 0 for either direction, 1 for crossing from right to left when looking from A to B and −1 for the reverse. Simultaneous crossings count separately.
 - `limit LINK HIGH LOW` watches the magnitude of the link reaction in newtons. A reading at or above HIGH trips the switch. It stays high until the force is at or below LOW. Supply a lower reset threshold to avoid chatter.
 - `timer FIRST PERIOD WIDTH` produces pulses starting on tick FIRST, repeating every PERIOD ticks and lasting WIDTH ticks. All three are positive integers. The width must be less than the period.
-- `button KEY` samples one of four [player inputs](controls.md). Choose a unique key from 1 to 4. Use `editbutton SENSOR KEY` to move it to a new key. The relays stay connected.\n- BODY 0 watches all moving bodies. A positive BODY watches that body alone. A zone width and height must each be between 0.02 and 200 m. A beam must be at least 0.02 m long. Zone overlap is sampled and can miss a very fast passage. Use a beam if the crossing itself matters.
+- `button KEY` samples one of four [player inputs](controls.md). Choose a unique key from 1 to 4. Use `editbutton SENSOR KEY` to move it to a new key. The relays stay connected.
+- BODY 0 watches all moving bodies. A positive BODY watches that body alone. A zone width and height must each be between 0.02 and 200 m. A beam must be at least 0.02 m long. Zone overlap is sampled and can miss a very fast passage. Use a beam if the crossing itself matters.
 
 To change an instrument in place prefix the instruction with `edit` and insert its ID. For example `edittimer 4 60 120 30` changes the fourth sensor. `discard 3` removes the third and closes the gap. Deleting a watched link or body also removes the affected sensor.
 

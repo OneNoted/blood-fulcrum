@@ -12,6 +12,8 @@ Click the machine name for the library or **+** to draw a new assembly. Drag a r
 
 Choose **High speed → Bank shot** in the library and press **A**. Aim a disc, [preview its rebounds](docs/workshop.md#aim-a-disc) and inspect the impact times after launch.
 
+Press **Y** for the [arcade](docs/arcade.md). Steer a four-jet craft through a narrow hatch, brake a crank press or balance a roller on a tilting beam. Rewind a few ticks to change a move or send a replay to a friend.
+
 Press **O** for the [job board](docs/orders.md). Build a bumper, swing a pendulum or automate a hoist. You can turn any instrumented machine into a new puzzle and share it as a single file.
 
 Press **D** to draw a sensor and wire it to a motor, jet or kicker. Open **Automation** in the library for working examples. The [wiring guide](docs/workshop.md#wire-a-machine) walks through a reversible carriage and a spring-loaded cutout.
@@ -45,6 +47,12 @@ Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc agai
 Try `mise run run -- play @examples/cart.fcm examples/cart.keys`. The two [button controls](docs/controls.md) accelerate the carriage to 4 m/s, let it coast and bring it to rest in the receiving zone. Use `--csv` to see the motion at every tick.
 
 ## Play an arcade machine
+
+![Eight machines on the arcade shelf, including the pendulum, shuttle and four-jet docking table](docs/arcade.png)
+
+Choose **Arcade → Punch clock**. Hold Down to run the crank, then release as the slider crosses the first gate. Tap **R** to retry. Once you get a feel for the brake, try **Last tram**. You have to supply the braking force yourself.
+
+Use **Circuit → Add button** and **Wire output** to fit controls to a machine. Choose **Make game** to set goals, limits and a three-star target. **Blank game** saves the challenge. **Save run** includes your attempt.
 
 Eight [arcade games](docs/arcade.md) pair timed goals with live buttons. Run a recorded solution with `mise run run -- arcade games/tram.fga games/runs/tram.keys`. Verify a complete entry with `mise run run -- referee games/tram.fga my-run.fga`. Each game includes its own mechanism and rules.
 

@@ -4,7 +4,7 @@ function sensorPosition(f,v,i) {
         const [a,b]=linkEnds(f,v,linkAt(f[k+1]))
         return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}
     }
-    if(kind===4) return null
+    if(kind>=4) return null
     if(kind===2) return px(v,(f[k+2]+f[k+4])/2,(f[k+3]+f[k+5])/2)
     return px(v,f[k+2],f[k+3])
 }
@@ -18,7 +18,7 @@ function drawSensors(c,f,v,detail,front) {
         const width=f[k+4]*v.scale,height=f[k+5]*v.scale
         const guide=detail&&ui.order?guideColor(i):null
         const color=guide||(high?"#007762":fresh?"#d95d21":"#774a8c")
-        if(kind===4) continue
+        if(kind>=4) continue
         if(!front) {
             if(kind!==1) continue
             const zone=rect(a.x-width/2,a.y-height/2,width,height,3)

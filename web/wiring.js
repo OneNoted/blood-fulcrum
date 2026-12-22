@@ -1,9 +1,9 @@
 const sensorAt=id=>5248+24*(id-1)
 const relayAt=id=>5824+16*(id-1)
-const sensorNames=["","Zone","Beam","Load switch","Timer"]
+const sensorNames=["","Zone","Beam","Load switch","Timer","Button"]
 const relayNames=["","Motor switch","Jet","Kicker"]
 const modeNames=["","Follow","Toggle","Pulse","Latch","Both","Either","Count","Delay","Invert"]
-const sensorWords=["","zone","beam","limit","timer"]
+const sensorWords=["","zone","beam","limit","timer","button"]
 const relayWords=["","relay","jet","kick"]
 const tips=[
     "","High while the sensor is active.","Change banks on every trip.","Hold high after each trip. Another trip restarts the pulse.",
@@ -18,6 +18,7 @@ function controller(f,pin) {
     return 0
 }
 function componentName(f,kind,id) {
+    if(kind==="sensor"&&f[sensorAt(id)]===5) return directions[f[sensorAt(id)+2]]+" button"
     return (kind==="sensor"?sensorNames[f[sensorAt(id)]]:relayNames[f[relayAt(id)]])+" "+pair(id)
 }
 function componentRow(kind,id) {
@@ -28,6 +29,7 @@ function componentRow(kind,id) {
 function circuitPanel() {
     let html='<div class="addSensors">'+action("beam","Beam","beam")+action("zone","Zone","zone")
         +action("timer","Timer","timer")+action("limit","Load","limit")+'</div>'
+    if(!ui.order) html+='<div class="commands">'+action("button","Add button","button")+action("newGame","Make game","arcade")+'</div>'
     if(!state[5232]) html+='<p class="note">Draw a beam to count centre crossings, or a zone to detect overlapping parts. Timers pulse at a regular interval. Load switches measure a joint.</p>'
     html+='<h3>Sensors · '+state[5232]+'/24</h3>'
     for(let i=1;i<=state[5232];i++) html+=componentRow("sensor",i)
@@ -62,6 +64,11 @@ function sensorPanel(id) {
     }
     if(kind===3) edit=group("Thresholds",menuField("watch","Joint",joints(),f[k+1]),
         field("a","Trip at",v[0],"N",1,.000001,100000),field("b","Reset at",v[1],"N",1,0,99999))
+    if(kind===5) {
+        const choices=ids(4,i=>directions[i]+" · "+i).filter(([i])=>i===v[0]||!(buttonMask(f)&bitFor(i)))
+        edit=group("Button",menuField("a","Direction",choices,v[0]))+
+            '<p class="note">Hold '+v[0]+' or use the pad on the drawing. Wire an output to move a part. Arcade games also accept arrows and WASD.</p>'
+    }
     if(kind===4) edit=group("Timing",param("a","First tick",v[0],""),param("b","Period",v[1]),param("c","Pulse width",v[2]))
     return title+pairReadings(["Reading","reading",kind===3?"N":""],["Trips","trips",""])+pairReadings(["Time high","held","s"],["Last trip","last","s"])+edit+
         '<div class="commands">'+action("wire","Wire output","wire")+action("erase","Remove","trash","warn")+'</div>'
@@ -87,7 +94,7 @@ function sensorReadings(kind,id) {
 function sensorEdit(id,value) {
     const kind=ui.start[sensorAt(id)]
     const v=[value("watch"),value("a"),value("b"),value("c"),value("d"),value("sense")]
-    const args=kind===4?v.slice(1,4):v.slice(0,[0,5,6,3][kind])
+    const args=kind===5?[v[1]]:kind===4?v.slice(1,4):v.slice(0,[0,5,6,3][kind])
     return join("edit"+sensorWords[kind],id,...args)
 }
 function updateCircuit() {
@@ -111,6 +118,15 @@ function circuitAction(op) {
     if(op==="wire"||op==="rewire") {
         const driver=kind==="link"?controller(state,id):0
         editWire(op==="rewire"?(driver||id):0)
+        return true
+    }
+    if(op==="newGame"&&!ui.order) { startAuthor(true); return true }
+    if(op==="button"&&!ui.order) {
+        const mask=buttonMask(state)
+        const key=[1,2,3,4].find(i=>!(mask&bitFor(i)))
+        if(!key) { notice("All four buttons are connected."); return true }
+        const sel=selected("sensor",state[5232]+1)
+        if(revisePlan(join("button",key),sel)) selectItem(sel)
         return true
     }
     if(op==="events") {
