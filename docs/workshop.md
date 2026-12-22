@@ -48,6 +48,10 @@ For a load-dependent circuit open **Cutout**. Watch the spring reading reach 38 
 
 **Event CSV** exports all transitions up to the cursor in the last eight seconds of recorded history. Returning to an old pose and running replaces the events after that pose. The inspector shows the ten latest entries, newest first. The graph and graph CSV include exact transitions for active, trips, output, rises and beam or timer readings. Other signals use the normal four-tick samples. For longer recordings, start a native run with `mise run run -- events @examples/shuttle.fcm 1800`.
 
+## Play and share a work order
+
+Press **O** or choose **Jobs**. The [job board](orders.md) offers ten design puzzles. Each ticket includes its own permitted stock, goals, hints and guard sensors. Use the goal strip to open the job panel on smaller screens. Make a new order from any free-build machine with sensors.
+
 ## Save, share and restore
 
 Open **Plan** to rename a design, edit its [instructions](plans.md), import a file, copy the text or download a `.fcm` file. Apply replaces the current design only after a successful parse. Undo and redo retain up to 100 design changes in this window. A local draft survives a reload if the browser provides storage for local files. Save a separate file before closing the page or changing devices. Neither a plan nor the draft contains the motion recording.
@@ -64,7 +68,7 @@ You can also run the exported design with `mise run run -- run my-machine.fcm 12
 | B, C, G | Box, disc, ground |
 | P, M, R, S, L, I, K | Pin, motor, rod, spring, cable, slide, gear |
 | F, −, + | Fit the current machine, zoom out, zoom in |
-| N, Ctrl+S or ⌘S | New machine, open plan editor |
+| O, N, Ctrl+S or ⌘S | Work orders, new machine, open plan editor |
 | Ctrl+Z, Ctrl+Shift+Z | Undo and redo, also available with ⌘ |
 | Delete, Escape, ? | Remove the selected component, return to Select, open help |
 

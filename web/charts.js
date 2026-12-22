@@ -136,6 +136,19 @@ function drawGraph() {
     wash.closePath()
     stylePath(c,wash,gradient(c,0,top,0,bottom,"#60dec840","#5bddd905"))
     stylePath(c,curve,null,"#6de0be",2)
+    if(ui.order) {
+        const lastTrial=ui.samples.at(-1).trial
+        c.textAlign="center"
+        for(let i=0;i<lastTrial[114];i++) {
+            const tick=lastTrial[120+i]
+            if(tick<first||tick>last) continue
+            const mark=x(tick)
+            line(c,mark,top,mark,bottom,"#e8c07399",1)
+            ring(c,mark,top+2,6.5,"#f7d58d")
+            c.fillStyle=ink
+            c.fillText(i+1,mark,top+5.3)
+        }
+    }
     const cursor=x(state[1]),level=y(current.reading)
     if(state[1]<last) {
         c.fillStyle="#102b2988"

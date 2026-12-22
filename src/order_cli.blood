@@ -40,11 +40,33 @@ fn verdict(j: WorkOrder, t: Trial, json: bool) -> str {
     text
 }
 
-fn read_job_file(path: str, build: bool, mut w: World, mut j: WorkOrder) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+fn check_regular(path: str) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     let stat = std.sys.Fs.stat(path)?
     if !(stat.kind is .File) || stat.len > PLAN_LIMIT {
         fail Invalid { why: "expected a regular work order or build of at most 65536 bytes" }
     }
+}
+
+fn verify_command() -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let original = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    let entry = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let json = as_json(3)?
+    check_regular(original)?
+    check_regular(entry)?
+    let a = std.sys.Fs.read(original)?
+    let b = std.sys.Fs.read(entry)?
+    let w = World {}
+    let order = WorkOrder {}
+    let fault = compare_order(a.view_of(), b.view_of(), mut w, mut order)
+    if fault.code != 0 {
+        fail Invalid { why: "comparison failed on line ${fault.line}: ${problem_text(fault.code)}" }
+    }
+    let t = judge(mut w, order)
+    verdict(order, t, json)
+}
+
+fn read_job_file(path: str, build: bool, mut w: World, mut j: WorkOrder) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    check_regular(path)?
     let source = std.sys.Fs.read(path)?
     let fault = if build { add_solution(source.view_of(), mut w, mut j) } else { read_order(source.view_of(), mut w, mut j) }
     if fault.code != 0 {

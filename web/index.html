@@ -24,6 +24,7 @@
         <label id="speed" title="Playback speed"><select id="rate" aria-label="Playback speed"><option value="0.125">⅛×</option><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select><i data-icon="down"></i></label>
     </div>
     <div id="actions">
+        <button id="jobs" title="Work orders (O)" aria-label="Work orders"><i data-icon="job"></i><span>Jobs</span></button>
         <button id="new" data-icon="plus" title="New machine (N)"></button>
         <button id="plans" title="Edit, import or save a plan (Ctrl+S)"><i data-icon="file"></i><span>Plan</span></button>
         <button id="help" data-icon="help" title="How to use Fulcrum (?)"></button>
@@ -46,6 +47,8 @@
                 <output id="clock"><i></i><span>0.00 s</span></output>
                 <button id="inspect" data-icon="inspect" title="Open inspector"></button>
             </div>
+            <button id="mission" title="Show the work order" hidden></button>
+            <div id="outcome" role="status" hidden></div>
             <div id="hint" role="status"></div>
             <div class="bottom left" id="scale"></div>
             <div class="bottom right strip">
@@ -74,16 +77,40 @@
     </section>
     <aside id="panel" aria-label="Machine inspector">
         <div id="tabs">
+            <button id="jobTab" aria-pressed="false" hidden>Job</button>
             <button id="properties" aria-pressed="true">Inspector</button>
             <button id="parts" aria-pressed="false">Parts <span id="total"></span></button>
             <button id="circuit" aria-pressed="false">Circuit</button>
             <button id="closePanel" data-icon="close" title="Close inspector"></button>
         </div>
         <div id="panelContent"></div>
-        <div id="bottomPanel"><button id="world"><i data-icon="settings"></i><span>Environment</span><i data-icon="right"></i></button></div>
+        <div id="bottomPanel"><button id="backBench" hidden><i data-icon="undo"></i>Back to workshop</button><button id="world"><i data-icon="settings"></i><span>Environment</span><i data-icon="right"></i></button></div>
     </aside>
 </main>
 <footer><span id="tip"></span><span id="pos"></span><span id="units">SI &nbsp;·&nbsp; 120 Hz</span></footer>
+<dialog id="jobBoard" aria-labelledby="jobTitle">
+    <div class="heading"><h2 id="jobTitle">Work orders</h2><span id="boardStars"></span><button data-close data-icon="close" title="Close work orders"></button></div>
+    <div id="jobIntro"><strong>Build a solution. Let it run.</strong><span>Earn a star for delivery, one for cost and one for time.</span></div>
+    <div id="tickets"></div>
+    <div class="jobTools">
+        <button id="authorJob"><i data-icon="plus"></i>New order</button>
+        <button id="readJob"><i data-icon="folder"></i>Open file</button>
+        <button id="continueBench">Workshop<i data-icon="right"></i></button>
+    </div>
+</dialog>
+<dialog id="author" aria-labelledby="authorTitle">
+    <div class="heading"><h2 id="authorTitle">New work order</h2><button data-close data-icon="close" title="Cancel new order"></button></div>
+    <form class="content" id="authorForm">
+        <p>Start from this machine. Its parts, sensors and relays will be locked during the test.</p>
+        <label>Order name<input id="orderName" maxlength="48" autocomplete="off" required></label>
+        <div id="terms"></div>
+        <div><h3>Finish in order</h3><div id="rules"></div><button type="button" id="addRule"><i data-icon="plus"></i>Add goal</button></div>
+        <div><h3>Fail if active</h3><div id="guards"></div></div>
+        <div><h3>Available stock</h3><div id="bins"></div></div>
+        <div id="authorError" class="warn" role="status"></div>
+        <button type="submit" class="green">Open on the bench</button>
+    </form>
+</dialog>
 <dialog id="gallery" aria-labelledby="galleryTitle">
     <div class="heading"><h2 id="galleryTitle">Machine library</h2><button data-close data-icon="close" title="Close library"></button></div>
     <div id="galleryTabs"></div>
@@ -96,7 +123,7 @@
         <label>Plan instructions<textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></label>
         <output id="error" role="status"></output>
         <div id="files"><button id="import"><i data-icon="folder"></i> Open file</button><button id="copy"><i data-icon="copy"></i> Copy</button><button id="save"><i data-icon="download"></i> Save .fcm</button><button id="apply" class="green">Apply</button></div>
-        <input type="file" id="file" accept=".fcm,.txt,text/plain" hidden>
+        <input type="file" id="file" accept=".fcm,.fjo,.txt,text/plain" hidden>
     </div>
 </dialog>
 <dialog id="wireEditor" aria-labelledby="wireTitle">
@@ -116,6 +143,9 @@
         <h3>Wire a circuit</h3>
         <p>Open Circuit. Draw a beam to count centre crossings or a zone to detect occupied space. Timers pulse at a regular interval. Load switches watch joint reactions. Select a sensor and choose Wire output to switch a drive, hold a jet on or fire a kicker. The output takes effect on the next tick.</p>
         <p>Try the Shuttle in Automation. Two one-tick beam pulses reverse a carriage. Open Circuit to inspect the event log. Its CSV includes even transitions that fall between graph samples.</p>
+        <h3>Take a work order</h3>
+        <p>Open Jobs or press O. Select a ticket and build from its stock list. Press Run to test hands off. Hit every goal in order, within the time and cost limits. Red guards end the test. Click the goal strip to open the job panel for hints and saved attempts.</p>
+        <p>Save a solution with Plan. To make your own order, start with a machine and at least one sensor. Choose Jobs, then New order. The stock and goal editor uses the initial machine as a locked starting point.</p>
         <h3>Keep your work</h3>
         <p>Open Plan to rename, edit or save a design. The file records the initial mechanism. Pulls and pushes belong to the test. A local draft is kept when storage is available. Save a file before switching devices.</p>
         <h3>Shortcuts</h3>

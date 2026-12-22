@@ -1,5 +1,8 @@
 const $ = id => document.getElementById(id)
 const glyphs = {
+    job:"M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12l2 2 5-4M8 17h8",
+    star:"M12 2l3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9z",
+    lock:"M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",
     wire:"M7 6h6a4 4 0 0 1 4 4v5M5 8a2 2 0 1 1 0-4 2 2 0 1 1 0 4M19 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 12v6h6",
     beam:"M3 6h4v12H3zM17 6h4v12h-4zM8 12h2m4 0h2",
     zone:"M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 10h6v4H9z",

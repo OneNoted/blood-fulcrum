@@ -81,18 +81,20 @@ function partsPanel() {
     return html
 }
 function renderPanel() {
-    const list=ui.tab==="parts",circuit=ui.tab==="circuit"
+    const list=ui.tab==="parts",circuit=ui.tab==="circuit",job=ui.tab==="job"&&ui.order
     const {id,kind}=ui.selection
     const box=$("panelContent")
-    $("properties").setAttribute("aria-pressed",String(!list&&!circuit))
+    $("properties").setAttribute("aria-pressed",String(!list&&!circuit&&!job))
+    $("jobTab").setAttribute("aria-pressed",String(!!job))
     $("circuit").setAttribute("aria-pressed",String(circuit))
     $("parts").setAttribute("aria-pressed",String(list))
     $("total").textContent=state[3]+state[4]
     const panels={part:bodyPanel,link:linkPanel,sensor:sensorPanel,relay:relayPanel,world:worldPanel}
-    const html=list?partsPanel():circuit?circuitPanel():panels[kind](id)
-    box.innerHTML=list||circuit?html:'<form id="fields">'+html+'<button id="submit" class="green" type="submit" hidden>Apply changes</button></form>'
+    const html=job?assignmentPanel():list?partsPanel():circuit?circuitPanel():panels[kind](id)
+    box.innerHTML=list||circuit||job?html:'<form id="fields">'+html+'<button id="submit" class="green" type="submit" hidden>Apply changes</button></form>'
     box.scrollTop=0
-    if(!list&&!circuit) {
+    if(ui.order) restrictPanel(box)
+    if(!list&&!circuit&&!job) {
         $("fields").oninput=()=>{ $("submit").hidden=false }
         $("fields").onsubmit=applyFields
     }
@@ -128,6 +130,7 @@ function applyFields(event) {
     else $("submit").hidden=true
 }
 function editAction(op) {
+    if(ui.order&&orderAction(op)) return
     if(circuitAction(op)) return
     const {id,kind}=ui.selection
     const body=selectedBody(), f=ui.start, b=bodyAt(body), k=linkAt(id)
@@ -210,7 +213,7 @@ function gauge(canvas,speed,target) {
     c.fillText(max,cx+radius,cy+15)
 }
 function updateInspector() {
-    if(ui.tab==="parts") return
+    if(ui.tab==="parts"||ui.tab==="job") return
     if(ui.tab==="circuit") return updateCircuit()
     const {kind,id}=ui.selection
     const values={}

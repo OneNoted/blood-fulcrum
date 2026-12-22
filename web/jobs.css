@@ -1,0 +1,137 @@
+#jobs { background:#e9f2d614; border-color:#9eb8a555; color:#ffe2ae }
+#jobs:hover { background:#e9f2d628 }
+#jobs svg { width:17px }
+.onJob #jobs { background:#efcf89; color:var(--ink) }
+#jobBoard { width:min(1070px,94vw) }
+#boardStars { margin-left:auto; margin-right:12px; color:#ffcb6b; display:flex; gap:7px; align-items:center; font:600 14px var(--mono) }
+#boardStars svg,.stars .won svg { fill:currentColor }
+.stars { display:inline-flex; gap:3px; color:#adb4a5; vertical-align:middle }
+.stars svg { width:16px; height:16px }
+.stars .won { color:#b96905 }
+#jobIntro { padding:18px 22px 0; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap }
+#jobIntro strong { font-size:17px; letter-spacing:-.4px }
+#jobIntro span { font-size:13px; color:var(--muted) }
+#tickets,#libraryGrid { grid-auto-rows:max-content }
+#tickets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; padding:16px 21px 24px; overflow:auto }
+button.ticket { height:auto; display:flex; position:relative; flex-direction:column; padding:0; gap:0; justify-content:start; align-items:stretch; background:#fffef6; border:1px solid #bec7bb; white-space:normal; text-align:left; overflow:hidden; box-shadow:0 2px 2px #2748380d }
+button.ticket:hover:not(:disabled) { background:#fffef8; border-color:var(--felt); box-shadow:0 0 0 2px var(--felt) }
+button.ticket>div { display:flex; align-items:center; justify-content:space-between; padding:9px 11px; font:600 11px var(--mono); color:#52685d; border-bottom:1px dashed #b5c3b7 }
+button.ticket canvas { height:auto; width:100%; background-color:#e9e9df; background-image:linear-gradient(to right,#3650470b 1px,transparent 1px),linear-gradient(to bottom,#3650470b 1px,transparent 1px); background-size:13px 13px; border-bottom:1px solid #c5ccbe }
+button.ticket strong { margin:11px 12px 2px; font-size:15px; letter-spacing:-.15px }
+button.ticket small { margin:0 12px 12px; font-weight:400; font:11px var(--mono); color:var(--muted) }
+.jobTools { display:flex; padding:12px 20px; gap:9px; border-top:1px solid var(--rule) }
+.jobTools button { border-color:var(--rule) }
+#continueBench { margin-left:auto; background:#dce7dc; border-color:transparent }
+#author { width:min(570px,95vw) }
+#authorForm { font-size:13px; gap:18px }
+#authorForm fieldset { margin:0 }
+#authorForm h3 { font-size:14px; margin-bottom:8px }
+#authorForm .fields { margin-top:10px }
+#authorForm .rule { display:grid; grid-template-columns:1fr 2fr .85fr 30px; gap:7px; align-items:end; margin-bottom:8px }
+#authorForm .rule button { padding:0 }
+#authorForm .rule .choice { grid-column:auto }
+#authorForm .rule input { height:36px }
+#addRule { padding:0 6px; border-color:var(--rule); height:32px; font-size:12px }
+#bins,#guards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+#guards { grid-template-columns:repeat(2,minmax(0,1fr)) }
+#bins label,#guards label { background:#e8ebe1; border-radius:4px; padding:7px; display:flex; align-items:center; gap:6px; font-size:12px; font-weight:500; cursor:pointer }
+#bins label:has(input:checked),#guards label:has(input:checked) { background:#c7e4d7 }
+#guards label:has(input:checked) { background:#ffe0cc }
+#bins b { margin-left:auto; color:#506e62; font:600 11px var(--mono) }
+#bins input,#guards input { width:16px; height:16px; margin:0; accent-color:var(--felt); flex:none }
+#guards input { accent-color:#b53723 }
+#authorError:empty { display:none }
+#mission { position:absolute; left:50%; transform:translateX(-50%); top:16px; max-width:calc(100% - 24px); background:#19695b; color:white; box-shadow:0 2px 3px #1f383230; letter-spacing:.15px; font:600 12px var(--mono) }
+#mission:hover { background:#135549 }
+#mission:active { transform:translateX(-50%) translateY(1px) }
+#mission.problem { background:#a9361d }
+.onJob #tools button:disabled { opacity:.4 }
+#outcome { position:absolute; z-index:3; bottom:64px; left:50%; transform:translateX(-50%); display:flex; gap:16px; align-items:center; background:#fffdf1; box-shadow:0 5px 15px #1f38322a; border-radius:7px; border:1px solid #aeb9af; border-left:5px solid #bd4d2d; padding:12px 32px 12px 16px; width:max-content; max-width:calc(100% - 24px) }
+#outcome.passed { border-left-color:var(--felt) }
+#outcome .stars { margin-bottom:3px }
+#outcome>div { display:grid; gap:1px }
+#outcome strong { font-size:17px; letter-spacing:-.4px }
+#outcome>div>span:last-child { font-size:12px; color:var(--muted) }
+#proceed { background:#193331; color:white; flex:none }
+#proceed:hover { background:var(--felt) }
+#proceed svg { width:15px }
+#dismiss { position:absolute; padding:2px; right:3px; top:3px; height:24px; width:24px }
+#dismiss svg { width:15px }
+#backBench { width:100%; color:var(--felt); font-weight:600 }
+.onJob #tabs { padding:0 9px; gap:4px }
+.onJob #tabs button { font-size:12px }
+.onJob #total { display:none }
+.onJob #panelContent { padding-top:16px }
+.sealed { display:flex; gap:6px; align-items:center; color:var(--muted); font:11px var(--mono); margin-bottom:12px }
+.sealed svg { width:15px; height:15px }
+#panelContent input:disabled,#panelContent select:disabled { color:#4e625d; opacity:1 }
+#panelContent .numeric:has(input:disabled),#panelContent select:disabled { background:#eeeee3; border-color:#daddd2 }
+.orderTitle,.target { display:flex; align-items:center; gap:7px }
+.orderTitle { justify-content:space-between; font:600 11px var(--mono); color:var(--felt); letter-spacing:1px }
+.jobName { margin:6px 0; font-size:22px; letter-spacing:-.7px }
+.brief,#clue p { font-size:13px; line-height:1.55; color:#415b53 }
+.budget { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:15px; background:#e3e9de; border-radius:5px; padding:10px 12px }
+.budget div { display:grid; gap:3px; font-size:12px; color:var(--muted) }
+.budget strong { font:600 16px var(--mono); color:var(--ink) }
+.target { margin:10px 0 12px; font-size:12px; color:var(--muted) }
+.target svg { width:15px; height:15px; color:#b96905 }
+.condition { display:flex; width:100%; justify-content:flex-start; height:36px; border-radius:4px; padding:0 5px; margin-top:3px; font-size:12px; font-weight:600 }
+.condition b { font:600 11px var(--mono); width:20px; height:20px; display:grid; place-items:center; border-radius:50%; color:#f8f6ec; background:#637b72 }
+.condition small { margin-left:auto; font:11px var(--mono); color:#50635c }
+.condition.active,.condition.active:hover { background:#d2e7db; color:#0a564d }
+.condition.active b { background:#007861 }
+.condition.complete b { background:#54836c; font-size:0 }
+.condition.complete b:before { content:"✓"; font-size:12px }
+.condition.guard { color:#a4351d }
+.condition.guard b { background:#b53723 }
+.stock { display:flex; flex-wrap:wrap; gap:7px }
+.stock button { padding:0 8px; border-color:#b2bfb4; font-size:12px }
+.stock svg { width:16px; height:16px }
+.stock b { font:600 11px var(--mono); color:var(--felt) }
+#clue { padding:11px 0 0; margin-top:13px; border-top:1px dashed #bdc9bc }
+#clue summary { color:#29685c; font-size:13px; font-weight:600; cursor:pointer }
+#clue p { margin-top:8px }
+#board { container-type:inline-size }
+@container (max-width:900px) {
+    #mission { top:64px; height:30px }
+    #notice { top:98px }
+}
+@media (max-width:970px) {
+    #tickets { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    #jobs { width:35px; padding:0 }
+    #jobs span { display:none }
+}
+@media (max-width:800px) and (min-width:641px) {
+    #actions { gap:2px }
+    #actions button { padding:0; width:30px }
+    #transport { left:51%; gap:1px }
+    #play { width:80px }
+    #library { max-width:21vw }
+}
+@media (max-width:640px) {
+    #tickets { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:12px }
+    button.ticket strong { font-size:13px; margin:9px 9px 3px }
+    button.ticket small { margin:0 9px 10px }
+    button.ticket>div { padding:7px 8px }
+    button.ticket .stars { gap:1px }
+    button.ticket .stars svg { width:13px; height:13px }
+    #jobIntro { padding:12px 14px 0; gap:3px }
+    #jobIntro strong { font-size:15px }
+    #jobIntro span { font-size:12px }
+    .jobTools { padding:9px; gap:6px }
+    .jobTools button { padding:0 7px; font-size:12px }
+    .jobTools button svg { display:none }
+    #boardStars { font-size:12px; margin-right:3px }
+    #bins { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    #guards { grid-template-columns:1fr }
+    #authorForm .rule { grid-template-columns:.9fr 1.6fr .8fr 24px; gap:4px }
+    #authorForm .rule select { padding:4px }
+    #authorForm .rule input { padding:4px }
+    #mission { top:52px; font-size:11px; height:29px }
+    #outcome { padding:10px 26px 10px 11px; gap:10px; bottom:52px }
+    #outcome strong { font-size:14px }
+    #outcome>div>span:last-child { font-size:11px }
+    #outcome button { font-size:12px; padding-inline:7px }
+    #proceed svg { display:none }
+    .jobTools button { flex-shrink:1 }
+}

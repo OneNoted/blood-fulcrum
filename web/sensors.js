@@ -16,12 +16,13 @@ function drawSensors(c,f,v,detail,front) {
         const focus=chosen.kind==="sensor"&&chosen.id===i||wired===i
         const a=px(v,f[k+2],f[k+3]),b=px(v,f[k+4],f[k+5])
         const width=f[k+4]*v.scale,height=f[k+5]*v.scale
-        const color=high?"#007762":fresh?"#d95d21":"#774a8c"
+        const guide=detail&&ui.order?guideColor(i):null
+        const color=guide||(high?"#007762":fresh?"#d95d21":"#774a8c")
         if(kind===4) continue
         if(!front) {
             if(kind!==1) continue
             const zone=rect(a.x-width/2,a.y-height/2,width,height,3)
-            stylePath(c,zone,high?"#58bc942e":"#ac90cc24")
+            stylePath(c,zone,guide?guide+(high?"38":"19"):high?"#58bc942e":"#ac90cc24")
             continue
         }
         let label=null
@@ -53,13 +54,14 @@ function drawSensors(c,f,v,detail,front) {
             }
             label={x:a.x,y:a.y-height/2}
         } else if(kind===3) label=sensorPosition(f,v,i)
-        if(label&&detail&&(focus||ui.layers.labels)) {
+        if(label&&detail&&(focus||guide||ui.layers.labels)) {
             const w=30,x=clamp(label.x-w/2,4,v.width-w-4)
             let y=label.y-34
-            if(y<55) y=label.y+18
-            stylePath(c,rect(x,y,w,19,4),focus?color:paper,color,1.4)
+            const limit=ui.order&&v.width<900&&Math.abs(label.x-v.width/2)<150?88:55
+            if(y<limit) y=label.y+18
+            stylePath(c,rect(x,y,w,19,4),focus||guide?color:paper,color,1.4)
             c.font="bold 11px ui-monospace,monospace"
-            c.fillStyle=focus?paper:color
+            c.fillStyle=focus||guide?paper:color
             c.textAlign="center"
             c.textBaseline="middle"
             c.fillText("S"+i,x+w/2,y+10)

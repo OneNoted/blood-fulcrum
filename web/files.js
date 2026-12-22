@@ -75,7 +75,8 @@ function openDialog(id) {
 function openPlan() {
     $("planName").value=ui.name
     $("source").value=ui.source
-    $("error").textContent="Use metres and degrees. The plan begins at tick zero."
+    fileLabels()
+    $("error").textContent=ui.order?"Append construction below build. Changed terms make a custom order.":"Use metres and degrees. The plan begins at tick zero."
     $("error").classList.remove("warn")
     openDialog("editor")
 }
@@ -108,13 +109,19 @@ function planCandidate() {
         $("source").setSelectionRange(start,start+(text.slice(start).match(/^\S+/)?.[0].length||1))
     }
 }
+function fileLabels() {
+    const isOrder=orderText($("source").value)
+    $("planTitle").textContent=isOrder?"Work order":"Machine plan"
+    $("save").innerHTML=icon("download")+(isOrder?" Save .fjo":" Save .fcm")
+}
 async function loadFile(file) {
     if(!file) return
     if(file.size>65536) return message(errorTypes[8],true)
     try {
         const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())
         $("source").value=text
-        $("planName").value=file.name.replace(/\.(fcm|txt)$/i,"").slice(0,48)
+        fileLabels()
+        $("planName").value=file.name.replace(/\.(fcm|fjo|txt)$/i,"").slice(0,48)
         if(planCandidate()) message("Ready to load. Apply to switch machines.")
     } catch { message("Could not read the file as UTF-8.",true) }
 }
@@ -123,7 +130,8 @@ function bindFiles() {
         const target=event.target.closest("[data-group]")
         if(target) showLibrary(+target.dataset.group)
     }
-    $("library").onclick=()=>{ openDialog("gallery"); showLibrary(0) }
+    $("library").onclick=()=>{ if(ui.order) return openJobs(); openDialog("gallery"); showLibrary(0) }
+    $("source").oninput=fileLabels
     $("new").onclick=newMachine
     $("help").onclick=()=>openDialog("manual")
     $("plans").onclick=openPlan
@@ -136,7 +144,7 @@ function bindFiles() {
     $("save").onclick=()=>{
         const doc=planCandidate()
         if(!doc) return
-        download(doc.source,safeName(doc.name)+".fcm","text/plain")
+        download(doc.source,safeName(doc.name)+(orderText(doc.source)?".fjo":".fcm"),"text/plain")
         message("Plan file prepared. Apply to keep any edits on the bench.")
     }
     $("apply").onclick=()=>{
@@ -163,6 +171,6 @@ function bindFiles() {
         }
     }
     for(const button of document.querySelectorAll("[data-close]")) button.onclick=()=>button.closest("dialog").close()
-    const keys=[...tools.map(([,label,key])=>[key,label]),["← →","Previous / next"],["F","Fit drawing"],["Alt + drag","Pan"],["N","New machine"],["Ctrl + S","Plan editor"],["Delete","Remove selected"],["Esc","Select tool"]]
+    const keys=[...tools.map(([,label,key])=>[key,label]),["← →","Previous / next"],["F","Fit drawing"],["Alt + drag","Pan"],["N","New machine"],["Ctrl + S","Plan editor"],["O","Work orders"],["Delete","Remove selected"],["Esc","Select tool"]]
     $("shortcuts").innerHTML=keys.map(([k,label])=>`<dt><kbd>${k}</kbd></dt><dd>${label}</dd>`).join("")
 }

@@ -1,5 +1,5 @@
 const ui={
-    name:"", source:"", start:null, rims:null,
+    name:"", source:"", start:null, rims:null, order:null,
     selection:{kind:"world",id:0}, tab:"properties", tool:"select", join:0, snap:true,
     run:false, speed:1, carry:0, last:0, drag:null, hover:null, dirty:true,
     layers:{grid:true,labels:true,trails:false,contacts:false,velocity:false,forces:false},
@@ -37,6 +37,7 @@ function fileState() {
 }
 function saveDraft() {
     try { localStorage.setItem("fulcrum.draft.1",JSON.stringify(fileState())) } catch {}
+    if(ui.order) rememberBuild()
 }
 function localDraft() {
     try {
@@ -52,7 +53,7 @@ function record() {
     }
     const latest=list.at(-1)?.frame[1]
     if(latest===state[1]||(latest%4&&latest<state[1]&&state[1]-latest<=4)) list.pop()
-    list.push({frame:state.slice(),reading:capture(state,ui.signal)})
+    list.push({frame:state.slice(),trial:ui.order?card.slice():null,reading:capture(state,ui.signal)})
     while(list.length>1&&state[1]-list[0].frame[1]>960) list.shift()
     ui.cursor=list.length-1
 }
@@ -60,12 +61,14 @@ function review(cursor) {
     running(false)
     ui.cursor=clamp(cursor,0,ui.samples.length-1)
     state.set(ui.samples[ui.cursor].frame)
+    if(ui.order) card.set(ui.samples[ui.cursor].trial)
     ui.dirty=true
     syncControls()
 }
 function runFor(ticks) {
     let todo=ticks
     while(todo>0) {
+        if(ui.order&&card[112]) { running(false); break }
         const n=state[5232]?1:Math.min(todo,4-state[1]%4)
         const grip=ui.drag?.type==="pull"&&ui.drag.end?ui.drag:null
         if(ui.cursor<ui.samples.length-1) {
@@ -79,14 +82,15 @@ function runFor(ticks) {
         }
         if(state[5232]) {
             captureEvents()
-            if(!state[1]||state[1]%4===0||n===todo) record()
+            if(!state[1]||state[1]%4===0||n===todo||ui.order&&card[112]) record()
         } else record()
+        if(ui.order&&card[112]) { finishAttempt(); break }
         todo-=n
     }
     ui.dirty=true
 }
 function running(run) {
-    ui.run=run
+    ui.run=run&&!(ui.order&&card[112])
     ui.carry=0
     ui.last=0
     syncControls()
@@ -95,6 +99,7 @@ function rewind() {
     running(false)
     ui.drag=null
     state.set(ui.start)
+    if(ui.order) { card.set(ui.order.initial); ui.order.dismissed=false }
     ui.samples=[]
     ui.events=[]
     ui.cursor=0
@@ -118,6 +123,7 @@ function openDesign(doc,{remember=false,fit=true,focus=false,preload=0,run=false
     }
     clearTimeout(ui.noticeTimer)
     $("notice").hidden=true
+    loadAssignment(built.order,doc)
     ui.source=doc.source
     ui.name=doc.name.trim().slice(0,48)||"Untitled"
     ui.start=built.start
@@ -125,16 +131,17 @@ function openDesign(doc,{remember=false,fit=true,focus=false,preload=0,run=false
     state.set(ui.start)
     const sel=doc.selection
     ui.selection=sel&&["part","link","sensor","relay"].includes(sel.kind)&&Number.isInteger(sel.id)&&sel.id>0&&sel.id<=selectionSize(sel.kind)?sel:machineSelection()
-    ui.signal=validSignal(doc.signal)?doc.signal:signalFor(ui.selection)
+    ui.signal=validSignal(doc.signal)?doc.signal:ui.order?startSignal():signalFor(ui.selection)
     ui.drag=null
     ui.hover=null
     ui.join=0
     if(focus) {
         $("panel").classList.remove("open")
         ui.tool="select"
-        ui.tab="properties"
+        ui.tab=ui.order?"job":"properties"
     }
     $("name").textContent=ui.name
+    styleAssignment()
     document.title=ui.name+" · Fulcrum"
     rewind()
     if(fit) fitView()
@@ -167,7 +174,7 @@ function restore(redo) {
 }
 function selectItem(selection,follow=true) {
     ui.selection=selection
-    ui.tab="properties"
+    ui.tab=ui.order&&selection.kind==="world"?"job":"properties"
     if(follow) chooseSignal(signalFor(selection))
     renderPanel()
     updateHint()

@@ -83,8 +83,8 @@ fn read_stock(line: [u8], row: u64, offset: u64, mut j: WorkOrder) -> Fault {
         let start = cursor
         while cursor < line.len() && !padding(line[cursor]) { cursor += 1 }
         let word = line[start..cursor]
-        let op = if same_word(word, b"ground") { GROUND } else { opcode(word) }
-        if stock_price(op) == 0 { return Fault { line: row, column: start + 1, code: 11 } }
+        let op = item_code(word).to_u64()
+        if op == 0 { return Fault { line: row, column: start + 1, code: 11 } }
         j.tools[op] = true
         empty = false
     }

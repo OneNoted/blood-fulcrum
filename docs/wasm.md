@@ -128,6 +128,10 @@ Use an `automation_words()` frame and a separate `order_words()` card of 128 dou
 | 112–118 | Outcome, tick, completed goals, progress, blocking ID, stars, points |
 | 120–127 | Tick of completion for each goal, zero if pending |
 
+Use `order_matches(original, originalLength, submitted, submittedLength)` to check two complete entries. A return value of 1 means both are valid and the supplied instructions match through the build marker, ignoring whitespace. Zero means invalid or different. Use `replay_order` on the submitted bytes to obtain a score. The native `verify` command performs both operations.
+
+For an editor, `item_code(bytes, length)` looks up a stock keyword and `item_cost(code)` gives its standard credit price. Both return zero for unknown or unavailable instruction types. Look up the card price at 64 + code to determine whether that item is offered on this ticket.
+
 Stock numbers are disc 3, box 4, pin through drive 8–14 in the order pin, rod, cable, spring, guide, gear, drive, inputs 25–28 in order zone, beam, limit, timer, controllers 34–36 in order relay, jet, kick, and ground 41. The outcome codes are 0 running, 1 delivered, 2 guard tripped, 3 deadline, 4 simulation limit, 5 initial overlap and 6 strained link. The blocking ID identifies the guard, shape or link respectively.
 
 Run `mise run test-order-frame` to compare each tick with the native judge and replay every job across multiple batch sizes and saved poses.

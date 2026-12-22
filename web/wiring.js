@@ -137,12 +137,13 @@ function showCircuit() {
 function wireTargets(kind) {
     return kind===1?joints().filter(([i])=>state[linkAt(i)]===1):bodies().filter(([i])=>state[bodyAt(i)+6]>0)
 }
-function editWire(id) {
+function editWire(id,requested=0) {
     if(!state[5232]) return notice("Add a sensor before wiring an output.")
     const k=relayAt(id),f=ui.start
-    const types=ids(3,i=>relayNames[i]).filter(([kind])=>wireTargets(kind).length)
+    const types=ids(3,i=>relayNames[i]).filter(([kind])=>wireTargets(kind).length&&toolAvailable(relayWords[kind]))
     if(!types.length) return notice("Add a moving part or pin before wiring an output.")
-    const kind=id?f[k]:types[0][0]
+    if(requested&&!types.some(([i])=>i===requested)) return notice(requested===1?"Add a pin to control a drive.":"Add a moving body to take the load.")
+    const kind=id?f[k]:requested||types[0][0]
     const source=id?f[k+1]:ui.selection.kind==="sensor"?ui.selection.id:1
     const form=$("wiring")
     const opt=(key)=>Number(form.elements[key].value)

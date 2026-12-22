@@ -22,9 +22,10 @@ const toolFor=id=>tools.find(t=>t[0]===id)||[id,id,"",id==="beam"?"Draw a beam f
 const designing=tool=>!["select","pan","push"].includes(tool)
 function updateHint() {
     const [tool,,,tip]=toolFor(ui.tool)
-    $("tip").textContent=tool==="select"&&selectedBody()&&!ui.run&&!state[1]?"Drag a white handle to resize · Drag the orange handle to rotate":tip
+    const help=ui.order&&tool==="select"?"Tests run hands off · Click the goal strip for tools and hints":tip
+    $("tip").textContent=ui.tab!=="job"&&tool==="select"&&selectedBody()&&!supplied(ui.selection)&&!ui.run&&!state[1]?"Drag a white handle to resize · Drag the orange handle to rotate":help
     $("hint").replaceChildren()
-    const canJoin=selectedBody()&&(tool==="disc"||tool==="box")
+    const canJoin=!ui.order&&selectedBody()&&(tool==="disc"||tool==="box")
     const bench=$("bench")
     bench.style.cursor=tool==="pan"?"grab":tool==="select"?"default":"crosshair"
     if(designing(tool)||tool==="push") {
@@ -44,6 +45,7 @@ function updateHint() {
 }
 function chooseTool(tool) {
     if(tool==="wire") return showCircuit()
+    if(!toolAvailable(tool)) return notice("Choose a tool from the job’s stock list.")
     ui.drag=null
     ui.hover=null
     ui.tool=tool
@@ -67,6 +69,10 @@ function syncControls() {
 }
 function toggleRun() {
     if(designing(ui.tool)) chooseTool("select")
+    if(ui.order&&card[112]) {
+        if(!state[1]) return showJob()
+        rewind()
+    }
     running(!ui.run)
 }
 function pointer(event) {
@@ -90,7 +96,7 @@ function pinchDistance() {
     return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
 }
 function handleAt(data,touch) {
-    if(ui.tool!=="select"||!selectedBody()||ui.run||state[1]!==0) return null
+    if(ui.tab==="job"||supplied(ui.selection)||ui.tool!=="select"||!selectedBody()||ui.run||state[1]!==0) return null
     const k=partAt(ui.selection.id), s=view.scale
     const dx=data.raw.x-state[k+11],dy=data.raw.y-state[k+12]
     const x=(dx*state[k+13]+dy*state[k+14])*s
@@ -144,7 +150,7 @@ function startGesture(event) {
             return
         }
         selectItem(selection)
-        if(!hit.id||selection.kind!=="part") return
+        if(!hit.id||selection.kind!=="part"||supplied(selection)||ui.order&&(ui.run||state[1])) return
         const fixed=state[bodyAt(hit.id)+6]===0
         if(!ui.run&&state[1]===0) {
             ui.drag={type:"move",id:hit.id,start:raw,x,y}
@@ -227,6 +233,7 @@ function installGesture(d) {
         return
     }
     if(d.type==="push") {
+        if(ui.order) return
         if(!hit.id||!state[bodyAt(hit.id)+6]) return notice("Start the push on a moving body.")
         if(!d.moved) return notice("Drag to set the direction and impulse.")
         if(sendImpulse(hit.id,a,{x:2*delta.x,y:2*delta.y})) return notice("The impulse was out of range.")
@@ -315,6 +322,7 @@ function keyAction(event) {
     else if(k==="end") review(ui.samples.length-1)
     else if(k==="f") fitView()
     else if(k==="n") newMachine()
+    else if(k==="o") openJobs()
     else if(k==="?"||k==="/") openDialog("manual")
     else if(k==="delete"||k==="backspace") editAction("erase")
     else if(k==="-"||k==="="||k==="+") zoomBy(k==="-"?.8:1.25)

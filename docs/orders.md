@@ -2,6 +2,18 @@
 
 Each work order is a design puzzle. The machine starts in a fixed state. Make it complete a sequence of tasks using only the allowed stock. The test runs hands off, one physics tick at a time.
 
+## Play offline
+
+Build the [workshop](workshop.md) and open **Jobs** or press O. All ten tickets are open from the start. The last build and best result for each ticket persist where local storage is available. The board shows stars across all orders. A higher star count wins, then a higher score. Use **Load best** to recover an earlier design.
+
+![A work order in progress with two completed milestones on the recorder](reducer.png)
+
+Select **Parcel stop** to start. The green zone is the current goal. Red guards end the test if activated. Click **Ground** in the stock list and drag a short upright bumper across the right edge of the green zone. Press Run. Watch the green strip at the top or click it to see the full job. The plot marks each completed stage. To review a result, dismiss its banner and scrub the recording. Run again to resume from that point.
+
+The supplied parts stay locked. Select them to see their size, load or initial speed. Use the job panel for hints and the Circuit panel for wiring. You can pause, rewind or change the playback rate during a test. Live pushes and dragging are disabled while judging. To try the same machine with no constraints choose **Open as free build**.
+
+**Plan** saves the entire entry as a .fjo file. To send a blank order choose **Clear build** first, save the file, then Undo. Opening a saved file restores the design at tick zero. The first run recreates the score. **Back to workshop** returns to the drawing you were working on before the first order.
+
 ## Start here
 
 Open [Parcel stop](../orders/parcel.fjo). A 1 kg carriage starts at x = −3 m moving right at 3 m/s. S1 watches the receiving bay. It must remain occupied for one second. S2 is a guard beyond the bay. Hitting it ends the test immediately.
@@ -35,7 +47,17 @@ The `--csv` option records the judge’s progress at every tick from the initial
 
 Each order has a [worked build](../orders/answers) with all three stars. Alternative solutions can score more points by finishing faster or spending less.
 
+## Check a shared entry
+
+```sh
+mise run run -- verify orders/parcel.fjo submission.fjo --json
+```
+
+This compares the supplied machine and contract through the build marker, then simulates the submitted construction. Both files must be valid. The comparison ignores spacing, blank lines and line endings. Number spellings, instruction order and other tokens must match. A changed order can be played as a custom puzzle. It earns no stars on a built-in ticket.
+
 ## Write a new order
+
+To use the visual editor, start with a free-build machine. Place at least one sensor from **Circuit**, then choose **Jobs → New order**. Set the budget, time limit and targets, add goals in order and pick any forbidden inputs under **Fail if active**. The stock list shows prices. Open the order on the bench, save a blank copy and test it before sharing. The editor checks the terms. Solvability is up to the designer.
 
 Start with any valid [machine plan](plans.md) including one or more sensors, then add a contract and a `build` line. The contract, supplied machine and optional construction all fit in one plain-text .fjo file. Here is a complete example.
 
@@ -83,3 +105,5 @@ Limit spring stiffness to 250 N/m, damping to 50 N·s/m and initial stretch or c
 `read_order(bytes, mut world, mut order)` commits the machine and terms together on success. `add_solution(bytes, mut world, mut order)` applies further construction atomically at tick zero. `judge(mut world, order)` leaves the machine on the tick of the first outcome. For interactive stepping call `start_trial(world, order)` once, then `trial_step(mut world, mut solver, order, mut trial)` once per tick. The step advances the mechanism and scores the result. The JSON result includes completed stages, partial progress, eight split times with unused entries zero, a blocking sensor or part where applicable, stars and points.
 
 `mise run test-orders` compares the judge with a separate observer that computes crossings, overlap, load thresholds and scores directly from poses and reactions. It also checks return times for a range of impulses against the constant-speed solution.
+
+`mise run test-order-frame` compares the native CSV with stepped and restored WebAssembly trials. `mise run test-jobs` completes all ten puzzles through the workshop controls, imports solved files, checks a saved entry natively and constructs a new two-stage order.

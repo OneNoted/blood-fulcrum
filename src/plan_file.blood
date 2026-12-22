@@ -15,6 +15,7 @@ fn problem_text(code: u64) -> str {
         11 => "part unavailable or supplied assembly locked",
         12 => "construction cost exceeds the budget",
         13 => "part or actuator exceeds the stock limits",
+        14 => "the supplied machine or work order has changed",
         _ => "invalid plan",
     }
 }

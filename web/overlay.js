@@ -59,7 +59,7 @@ function highlight(c,f,v,sel,hover) {
         c.rotate(-Math.atan2(f[k+14],f[k+13]))
         if(f[k+1]) ring(c,0,0,w+(ui.rims.get(id)?.pitch||0)*v.scale*.2,null,shade,size)
         else stylePath(c,rect(-w,-h,2*w,2*h,8),null,shade,size)
-        if(!hover&&!state[1]&&!ui.run&&ui.tool==="select") {
+        if(!supplied(sel)&&!hover&&!state[1]&&!ui.run&&ui.tool==="select") {
             c.setLineDash([])
             line(c,0,-h,0,-h-24,shade,1.5)
             ring(c,0,-h-24,5.25,"#ff9755",ink,1.4)
@@ -196,6 +196,6 @@ function drawBench() {
     drawMotion(c,state,view)
     callouts(c,state,view)
     if(ui.hover?.selection&&ui.tool==="select"&&!ui.drag) highlight(c,state,view,ui.hover.selection,true)
-    highlight(c,state,view,ui.selection,false)
+    if(ui.tab!=="job") highlight(c,state,view,ui.selection,false)
     drawGesture(c)
 }
