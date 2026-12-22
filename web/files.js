@@ -44,6 +44,11 @@ const library=[
         ["Free flyer","vector","Mix four thrust directions",0,{metric:7,id:1}],
         ["Clutch","clutch","Hold the button to spin the hub",1,{metric:12,id:1}],
     ]],
+    ["Sound",[
+        ["Carillon","carillon","A five-note scale played in both directions",0,{metric:6,id:1}],
+        ["Polybeat","polybeat","Three lanes strike in a 4∶3∶2 rhythm",0,{metric:6,id:2}],
+        ["Four hammers","hammers","Tap 1 to 4 to lift a hammer through its beam",0,{metric:7,id:1}],
+    ]],
 ]
 function designOf(item) {
     const [name,index,,link,signal]=item

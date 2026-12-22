@@ -48,26 +48,56 @@ fn wave_command() -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.
     let steps = step_count(std.sys.Env.arg(2) ?? "")?
     let path = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
     if steps == 0 || steps > 3600 { fail Invalid { why: "choose 1 to 3600 ticks of audio" } }
+    let tape = Recording {}
+    if std.sys.Env.arg(4) is std.Option.Some { tape = load_keys(w, std.sys.Env.arg(4) ?? "")? }
+    let j = WorkOrder {}
+    save_audio(path, steps, mut w, mut j, tape)?
+}
+
+fn score_wave_command() -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    if std.sys.Env.arg(4) is std.Option.Some { fail Invalid { why: usage() } }
+    let game = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    let path = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let w = World {}
+    let j = WorkOrder {}
+    let tape = game_file(game, std.sys.Env.arg(3) ?? "", mut w, mut j)?
+    if tape.ticks == 0 { fail Invalid { why: "supply a game with recorded inputs or a .keys file" } }
+    save_audio(path, tape.ticks, mut w, mut j, tape)?
+}
+
+fn save_audio(path: str, steps: u64, mut w: World, mut j: WorkOrder, tape: Recording) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     if !path.ends_with(".wav") || std.sys.Fs.exists(path)? {
         fail Invalid { why: "choose a new path ending in .wav" }
     }
-    let tape = Recording {}
-    if std.sys.Env.arg(4) is std.Option.Some { tape = load_keys(w, std.sys.Env.arg(4) ?? "")? }
     let c = Solver {}
+    let trial = Trial {}
+    if j.arcade { trial = start_trial(w, j) }
     let mix = Mixer {}
     let header = [0u8; 44]
     let stereo = [0.0; 400]
     let block = [0u8; 800]
     let wav: Vec<u8> = []
-    audio_header(steps.to_u32(), mut header)
-    for i in 0..44 { wav.push(header[i]) }
-    for step in 0..steps {
-        let sounds = listen_step(mut w, mut c, tape, step)
+    for i in 0..44 { wav.push(0u8) }
+    let end = steps
+    while mix.ticks < end {
+        let sounds = Pickup {}
+        if !j.arcade { sounds = listen_step(mut w, mut c, tape, mix.ticks) }
+        else if trial.outcome == 0 && mix.ticks < steps {
+            if !game_tick(mut w, mut c, mut j, mut trial, tape.inputs[mix.ticks].to_u64()) {
+                fail Invalid { why: "unable to replay the next tick" }
+            }
+            sounds = listen_trial(w, c, trial)
+            if trial.outcome != 0 || mix.ticks + 1 == steps {
+                end = (mix.ticks + 1 + 48).min(RECORD_TICKS)
+            }
+        }
         if !valid_run(w) || !render_audio(mut mix, sounds, mut stereo) || audio_pcm(stereo, mut block) != OK {
             fail Invalid { why: "audio out of range at tick ${w.tick}" }
         }
         for i in 0..800 { wav.push(block[i]) }
     }
+    audio_header(mix.ticks.to_u32(), mut header)
+    for i in 0..44 { wav[i] = header[i] }
     std.sys.Fs.write(path, wav)?
-    "Wrote ${steps * AUDIO_BLOCK} stereo frames at $AUDIO_RATE Hz to $path · ${mix.dropped} voices dropped"
+    "Wrote ${mix.ticks * AUDIO_BLOCK} stereo frames at $AUDIO_RATE Hz to $path · ${mix.dropped} voices dropped"
 }

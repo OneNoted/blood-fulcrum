@@ -147,24 +147,8 @@ pub fn load_order(source: [u8], mut data: [f64], mut card: [f64], mut why: [u32]
 
 @export
 pub fn advance_order(mut data: [f64], mut card: [f64], ticks: u32) -> u32 {
-    if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS { return SHORT }
-    if ticks > 14400u32 { return BAD_INPUT }
-    let w = World {}
-    let code = unpack(data, mut w)
-    if code != OK { return code }
-    let j = WorkOrder {}
-    let t = Trial {}
-    if !restore_terms(w, card, mut j) || !restore_progress(w, j, card, mut t) { return BAD_STATE }
-    if ticks == 0u32 || t.outcome != 0 { return OK }
-    let c = Solver {}
-    for i in 0..ticks.to_u64() {
-        trial_step(mut w, mut c, j, mut t)
-        if t.outcome != 0 { break }
-    }
-    if !valid_run(w) { return BAD_STATE }
-    pack(w, c, mut data)
-    write_progress(t, mut card)
-    OK
+    let muted = [0.0; 1]
+    advance_scored(mut data, mut card, 0u32, ticks, false, mut muted)
 }
 
 @export

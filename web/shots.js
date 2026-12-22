@@ -4,10 +4,7 @@ function flightControl() {
     return '<div class="commands">'+action("flight",label,"push",state[5234]?"green":"")
         +action("aim","Aim disc","disc")+'</div><p class="note">Track fast, unlinked discs between ticks. Other bodies still use the standard contact solver.</p>'
 }
-function flightStep(pull) {
-    const error=pull?e.flight_pull(runningFrame,count,pull.id,pull.lx,pull.ly,pull.end.x,pull.end.y,result,work.length)
-        :e.flight_tick(runningFrame,count,result,work.length)
-    if(error) return error
+function captureImpacts() {
     const list=ui.impacts
     for(let i=0;i<work[0];i++) {
         const k=2+9*i
@@ -17,7 +14,6 @@ function flightStep(pull) {
     while(old<list.length&&list[old][0]<state[1]-960) old++
     if(old) list.splice(0,old)
     if(work[1]&&state[5236]===1) notice("32 impacts in one tick. Reduce speed or widen the gap.")
-    return 0
 }
 function activeDisc(preferred) {
     const candidates=[]

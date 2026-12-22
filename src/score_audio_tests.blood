@@ -1,0 +1,54 @@
+namespace fulcrum
+
+fn notes_in(sounds: [f64]) -> u64 {
+    let count = 0u64
+    for i in 0..sounds[0].to_u64() {
+        let k = 1 + 8 * i
+        if sounds[k] == SCORE_NOTE.to_f64() { count += 1 }
+    }
+    count
+}
+
+test "the order pickup gives one stage note and one winning chord" {
+    let src = b"fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\ntrip 1 1\nbuild\n"
+    let data = [0.0; 6208]
+    let card = [0.0; 128]
+    let why = [0u32; 3]
+    let cues = [0.0; 2369]
+    assert load_order(src, mut data, mut card, mut why) == OK
+    for i in 1..9 {
+        assert listen_order(mut data, mut card, mut cues) == OK
+        let expected = if i == 2 { 1u64 } else if i == 8 { 3u64 } else { 0u64 }
+        assert notes_in(cues) == expected
+    }
+    assert card[112] == 1.0 && card[117] == 3.0
+    assert listen_order(mut data, mut card, mut cues) == OK && cues[0] == 0.0 && data[1] == 8.0
+}
+
+test "an overdraft in a game produces a loss interval without changing the charged amount" {
+    let src = b"fulcrum 1 0\nbutton 1\nbutton 2\narcade 1 10 1 1 10\ntrip 1 1\nplay 1 0"
+    let data = [0.0; 6208]
+    let card = [0.0; 128]
+    let tape = [0u32; 14403]
+    let why = [0u32; 3]
+    let cues = [18.0; 2369]
+    assert load_game(src, mut data, mut card, mut tape, mut why) == OK
+    assert listen_game(mut data, mut card, 4u32, mut cues) == BAD_INPUT
+    assert cues[0] == 18.0 && data[1] == 0.0
+    assert listen_game(mut data, mut card, 3u32, mut cues) == OK
+    assert card[112] == 7.0 && card[5] == 0.0 && notes_in(cues) == 2
+    assert listen_game(mut data, mut card, 0u32, mut cues) == OK && cues[0] == 0.0
+}
+
+test "short pickup buffers and the wrong kind of machine leave the test untouched" {
+    let src = b"fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\nbuild"
+    let data = [0.0; 6208]
+    let card = [0.0; 128]
+    let why = [0u32; 3]
+    let short = [7.0; 68]
+    let cues = [2.0; 2369]
+    assert load_order(src, mut data, mut card, mut why) == OK
+    assert listen_order(mut data, mut card, mut short) == SHORT
+    assert listen_game(mut data, mut card, 0u32, mut cues) == BAD_STATE
+    assert data[1] == 0.0 && card[113] == 0.0 && short[0] == 7.0 && cues[0] == 2.0
+}

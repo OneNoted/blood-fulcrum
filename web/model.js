@@ -61,6 +61,7 @@ function record() {
 }
 function review(cursor) {
     running(false)
+    stopAudio()
     ui.marker=null
     ui.cursor=clamp(cursor,0,ui.samples.length-1)
     state.set(ui.samples[ui.cursor].frame)
@@ -72,7 +73,6 @@ function runFor(ticks) {
     let todo=ticks
     while(todo>0) {
         if(ui.order&&card[112]) { running(false); break }
-        const n=state[5232]||state[5234]?1:Math.min(todo,4-state[1]%4)
         const grip=ui.drag?.type==="pull"&&ui.drag.end?ui.drag:null
         if(ui.cursor<ui.samples.length-1) {
             ui.samples.length=ui.cursor+1
@@ -80,18 +80,18 @@ function runFor(ticks) {
             ui.impacts=ui.impacts.filter(ev=>ev[0]<=state[1])
         }
         ui.marker=null
-        if(tickWorld(n,grip)) {
+        if(tickWorld(grip)) {
             running(false)
             notice("Simulation stopped. Rewind and lower the speed or load.")
             break
         }
-        if(state[5232]||state[5234]) {
-            if(state[5232]) captureEvents()
-            if(!state[1]||state[1]%4===0||state[5237]||n===todo||ui.order&&card[112]) record()
-        } else record()
+        captureSound(machineAudio,state[1],!!(ui.order&&card[112]))
+        if(state[5232]) captureEvents()
+        if(!state[1]||state[1]%4===0||state[5237]||todo===1||ui.order&&card[112]) record()
         if(ui.order&&card[112]) { finishAttempt(); break }
-        todo-=n
+        todo--
     }
+    flushAudio(ui.speed)
     ui.dirty=true
 }
 function running(run) {
@@ -101,6 +101,7 @@ function running(run) {
     syncControls()
 }
 function rewind() {
+    clearTrack(machineAudio)
     running(false)
     ui.drag=null
     state.set(ui.start)
@@ -197,7 +198,7 @@ function frame(now) {
     ui.last=now
     if(ui.run&&!document.hidden) {
         ui.carry+=dt*120*ui.speed
-        const n=Math.floor(ui.carry)
+        const n=Math.floor(ui.carry+1e-8)
         ui.carry-=n
         if(n) runFor(n)
     }

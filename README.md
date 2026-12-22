@@ -33,7 +33,11 @@ For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](
 
 ## Listen to the mechanism
 
+Choose **Sound → Four hammers** in the machine library. Open the speaker beside the clock and enable **Live sound**. Tap 1 through 4 to send each hammer up through a beam. Try two together, then drag the timeline back and change the rhythm. The [sound controls](docs/workshop.md#record-a-machine) let you preview and save a stereo WAV even with live sound off.
+
 Render three seconds of a motor winding up with `mise run run -- wav drive 360 spindle.wav`. The [acoustic pickup](docs/acoustics.md) measures shaft speed, contact impulses, sliding and rolling, powered jets and circuit changes. Use `mise run run -- listen @examples/echo.fcm 2` to examine the timing of individual strikes.
+
+Save a complete arcade performance with `mise run run -- score-wav games/tram.fga crossing.wav games/runs/tram.keys`. Pick a new filename for each export.
 
 ## Run a machine plan
 

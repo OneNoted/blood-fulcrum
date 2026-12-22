@@ -1,0 +1,47 @@
+#speaker { width:36px; height:36px; background:#fcfbf2f7; border:1px solid #aeb9af; padding:0; box-shadow:0 2px 3px #1f383213 }
+#speaker:hover { background:#e1eee3 }
+#speaker.audible { color:#fff; background:#107461; border-color:#0f6657 }
+#arcadeHead #gameAudio { padding:0 7px; color:#d5e9d8; flex:none }
+#arcadeHead #gameAudio.audible { color:var(--mint); border-color:var(--mint) }
+#soundDesk { width:min(550px,94vw) }
+#soundDesk .content { gap:16px }
+#soundDesk p { font-size:13px; line-height:1.55; color:#50635c }
+#soundDesk .listen svg,#speaker svg { width:18px }
+#audioMonitor,#soundTools,#soundTrace>div:not(#audioPlot) { display:flex; gap:12px; align-items:center; justify-content:space-between }
+#audioMonitor label { display:flex; flex:1; align-items:center; justify-content:end; gap:8px; color:#50635c; font-size:12px }
+#level { font:12px var(--mono); width:35px; text-align:right }
+#volume { width:min(130px,32vw); padding:0; border:none; accent-color:var(--felt) }
+#monitor,#audition { border-color:#abc1b4; min-width:118px }
+#monitor[aria-pressed=true] { background:#105e52; border-color:transparent; color:white }
+#soundTrace { display:grid; border-radius:7px; overflow:hidden; background:#203f3b; color:#ebf3e5; padding:12px 0 }
+#soundTrace>div:first-child { padding:0 12px 10px }
+#soundTrace strong { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+#soundTrace small { color:#aacebf; font:11px var(--mono); white-space:nowrap }
+#waveform { width:100%; height:clamp(72px,19vh,166px) }
+#audioPlot { position:relative }
+#audioSeek { appearance:none; position:absolute; inset:0 0 0 26px; width:calc(100% - 26px); height:100%; padding:0; margin:0; background:none; border:none; cursor:ew-resize; touch-action:none }
+#audioSeek:disabled { visibility:hidden }
+#audioSeek::-webkit-slider-thumb { appearance:none; height:clamp(72px,19vh,166px); width:4px; background:#fff3be; border-block:5px solid #ff9651; border-radius:1px }
+#audioSeek::-moz-range-thumb { box-sizing:border-box; height:clamp(72px,19vh,166px); width:4px; background:#fff3be; border:0; border-block:5px solid #ff9651; border-radius:1px }
+#audioReadout { font:12px var(--mono); padding:11px 12px 0; color:#bcdacb; flex-wrap:wrap }
+#audioTime { color:#ffdfab }
+#audioTime:empty { display:none }
+#soundTools { justify-content:flex-end; gap:8px }
+#soundError:empty { display:none }
+@media (max-width:640px) {
+    #speaker { width:32px; height:34px }
+    #arcadeHead { gap:6px }
+}
+@media (max-width:470px) {
+    #audioMonitor { align-items:flex-start; flex-direction:column }
+    #audioMonitor label { width:100%; justify-content:space-between }
+    #volume { flex:1 }
+    #soundTools button { min-width:0; flex:1 }
+}
+@media (max-width:360px) {
+    #speaker { width:28px; height:32px }
+    #clock { padding:0 4px; font-size:10px }
+    #clock i { display:none }
+    #clockrow { gap:2px }
+    #clockrow #inspect { width:28px }
+}

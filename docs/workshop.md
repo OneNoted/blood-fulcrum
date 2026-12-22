@@ -76,6 +76,24 @@ Choose **Circuit → Add button** in any free build. The inspector lets you chan
 
 **Make game** uses the starting machine. Choose the [rules and targets](arcade.md#make-your-own-table), then test in Arcade. At the bench the arrow keys still step through the recorded motion. Inside Arcade they control the game.
 
+## Record a machine
+
+![The two bursts of a rail car's jets and the beam it crosses while coasting](sound.png)
+
+Open the speaker by the clock. Sound starts off. **Live sound** plays the mechanism as it moves. Set the volume low, close the panel and start a run. At half speed you hear each impact an octave lower. **Preview** always plays at normal speed and **Save WAV** keeps the original levels.
+
+Drag the pale line across the waveform to set the preview start. You can also focus the waveform with Tab and adjust it one tick at a time with the arrow keys. The right-hand readout measures time from the start of this clip. Moving the line leaves the simulation and the exported WAV unchanged.
+
+Try the three machines in **Sound**.
+
+- In **Carillon** a single disc passes through five beams, strikes a wall and plays the notes in reverse. Move one beam to change the rhythm.
+- In **Polybeat** all three discs travel 5.2 metres between strikes. Every two seconds you hear four high strikes, three middle ones and two low ones. Change a disc's density to tune its pitch without changing the speed.
+- In **Four hammers** tap 1 through 4 to play. The kicker lifts the hammer. The beam sounds when its centre passes the line. Let the hammer settle before striking it again. Hold several keys for a chord.
+
+The workshop keeps up to eight seconds of simulated sound. Scrub back to trim the end. Continue from there to replace the rest, including any pulls, pushes or button changes. Resetting the design starts a new recording. Save the WAV before leaving the machine. Audio stays available for export if the browser blocks live playback.
+
+In work orders a guard, a timeout and a successful delivery each end the run. The download includes another 0.4 seconds for the result to ring out. In [Arcade](arcade.md#play-a-recording) the speaker renders the entire recorded attempt.
+
 ## Save, share and restore
 
 Open **Plan** to rename a design, edit its [instructions](plans.md), import a file, copy the text or download a `.fcm` file. Apply replaces the current design only after a successful parse. Undo and redo retain up to 100 design changes in this window. A local draft survives a reload if the browser provides storage for local files. Save a separate file before closing the page or changing devices. Neither a plan nor the draft contains the motion recording.
@@ -108,3 +126,5 @@ Tab moves between controls. Arrow keys nudge numeric fields. Shift multiplies a 
 `mise run test-circuit` builds an automatic reversal from a blank drawing, compares downloaded events to a native run, exercises mobile relay editing and checks the event window before and after a rewind.
 
 `mise run test-cabinet` plays all eight games with keyboard and pointer input, tries the four jets with simultaneous touches, checks replay files in the native referee and builds a new game from an empty bench.
+
+`mise run test-audio` compares downloaded stereo samples with the command line after a rewind, a change of controls and two arcade replays. It also checks a timed guard, live playback speed, mute, preview seeking and the phone layout. With Web Audio disabled it compares a silent free fall with a disc pulled into a wall by hand.

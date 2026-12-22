@@ -42,27 +42,8 @@ pub fn load_game(source: [u8], mut data: [f64], mut card: [f64], mut inputs: [u3
 
 @export
 pub fn advance_game(mut data: [f64], mut card: [f64], mask: u32, ticks: u32) -> u32 {
-    if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS { return SHORT }
-    if ticks > 14400u32 { return BAD_INPUT }
-    let w = World {}
-    let status = unpack(data, mut w)
-    if status != OK { return status }
-    let j = WorkOrder {}
-    let t = Trial {}
-    if !restore_game(w, card, mut j, mut t) { return BAD_STATE }
-    if !available_keys(mask.to_u64(), connected_keys(w)) { return BAD_INPUT }
-    if ticks == 0u32 || t.outcome != 0 { return OK }
-    let c = Solver {}
-    for i in 0..ticks.to_u64() {
-        if !game_tick(mut w, mut c, mut j, mut t, mask.to_u64()) { return BAD_INPUT }
-        if t.outcome != 0 { break }
-    }
-    if !valid_run(w) { return BAD_STATE }
-    pack(w, c, mut data)
-    card[5] = j.spent.to_f64()
-    card[15] = requested_keys(w).to_f64()
-    write_progress(t, mut card)
-    OK
+    let muted = [0.0; 1]
+    advance_scored(mut data, mut card, mask, ticks, true, mut muted)
 }
 
 @export

@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert"
-import { readFileSync, existsSync } from "node:fs"
+import { readFileSync, existsSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 
 export function gestures({command,evaluate,click,shot,size,folder}) {
@@ -67,11 +67,18 @@ export function gestures({command,evaluate,click,shot,size,folder}) {
         assert.equal(await evaluate("document.querySelector('#editor').open"),false)
     }
     const startDownloads=()=>command("Browser.setDownloadBehavior",{behavior:"allow",downloadPath:folder})
-    const download=async name=>{
+    const downloadBytes=async(name,size=0)=>{
         const path=resolve(folder,name)
-        for(let i=0;i<100&&!existsSync(path);i++) await new Promise(resolve=>setTimeout(resolve,10))
-        return readFileSync(path,"utf8")
+        for(let i=0;i<150;i++) {
+            if(existsSync(path)) {
+                const length=statSync(path).size
+                if(length>0&&(!size||length===size)) return readFileSync(path)
+            }
+            await new Promise(resolve=>setTimeout(resolve,10))
+        }
+        throw Error("Incomplete download "+name)
     }
+    const download=async name=>(await downloadBytes(name)).toString("utf8")
     const openFile=async path=>{
         const {root}=await command("DOM.getDocument")
         const {nodeId}=await command("DOM.querySelector",{nodeId:root.nodeId,selector:"#file"})
@@ -82,5 +89,5 @@ export function gestures({command,evaluate,click,shot,size,folder}) {
         }
         throw Error(await read("#error"))
     }
-    return {read,value,pulse,ticks,view,press,tool,put,point,blankPoint,drag,draw,tap,current,plan,apply,startDownloads,download,openFile,saveShot}
+    return {read,value,pulse,ticks,view,press,tool,put,point,blankPoint,drag,draw,tap,current,plan,apply,startDownloads,download,downloadBytes,openFile,saveShot}
 }

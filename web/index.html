@@ -45,6 +45,7 @@
             </div>
             <div id="layers" class="popup" hidden></div>
             <div class="top right" id="clockrow">
+                <button id="speaker" class="listen" title="Machine sound and WAV recording" aria-label="Machine sound and WAV recording"></button>
                 <output id="clock"><i></i><span>0.00 s</span></output>
                 <button id="inspect" data-icon="inspect" title="Open inspector"></button>
             </div>
@@ -100,6 +101,7 @@
         <i data-icon="arcade" id="cabinetBadge"></i>
         <h2 id="arcadeTitle">Arcade</h2>
         <span id="arcadeTotal"></span>
+        <button id="gameAudio" class="listen" title="Game sound and WAV recording" aria-label="Game sound and WAV recording" hidden></button>
         <button data-close data-icon="close" title="Leave arcade"></button>
     </div>
     <div id="arcadeMessage" role="status" hidden></div>
@@ -164,6 +166,30 @@
         </div>
     </div>
 </dialog>
+<dialog id="soundDesk" aria-labelledby="soundTitle">
+    <div class="heading"><h2 id="soundTitle">Machine sound</h2><button data-close data-icon="close" title="Close sound controls"></button></div>
+    <div class="content">
+        <div id="audioMonitor">
+            <button type="button" id="monitor" aria-pressed="false"></button>
+            <label>Volume <input type="range" min="0" max="100" step="1" id="volume" value="60"><output id="level">60%</output></label>
+        </div>
+        <p>Listen to impacts, wheels, motors and switches. Playback follows the simulation speed. Recordings keep their original pitch.</p>
+        <div id="soundTrace">
+            <div><strong id="trackTitle"></strong><small>STEREO · 24 kHz</small></div>
+            <div id="audioPlot">
+                <canvas id="waveform" aria-label="Left and right channel levels"></canvas>
+                <input type="range" id="audioSeek" min="0" max="1" value="0" aria-label="Preview position" title="Drag to set the preview start" disabled>
+            </div>
+            <div id="audioReadout"><output id="audioSummary"></output><output id="audioTime" for="audioSeek"></output></div>
+        </div>
+        <p id="audioDetails"></p>
+        <div id="soundTools">
+            <button id="audition"><i data-icon="play"></i>Preview</button>
+            <button id="saveAudio" class="green"><i data-icon="download"></i>Save WAV</button>
+        </div>
+        <output id="soundError" role="status" class="warn"></output>
+    </div>
+</dialog>
 <dialog id="jobBoard" aria-labelledby="jobTitle">
     <div class="heading"><h2 id="jobTitle">Work orders</h2><span id="boardStars"></span><button data-close data-icon="close" title="Close work orders"></button></div>
     <div id="jobIntro"><strong>Build a solution. Let it run.</strong><span>Earn a star for delivery, one for cost and one for time.</span></div>
@@ -221,6 +247,8 @@
         <h3>Wire a circuit</h3>
         <p>Open Circuit. Draw a beam to count centre crossings or a zone to detect occupied space. Timers pulse at a regular interval. Load switches watch joint reactions. Select a sensor and choose Wire output to switch a drive, hold a jet on or fire a kicker. The output takes effect on the next tick.</p>
         <p>Try the Shuttle in Automation. Two one-tick beam pulses reverse a carriage. Open Circuit to inspect the event log. Its CSV includes even transitions that fall between graph samples.</p>
+        <h3>Machine sound</h3>
+        <p>Choose the speaker near the clock and enable Live sound. Preview or download the last eight seconds at the current tick. The arcade speaker renders the entire recorded attempt. WAV export works even with the speakers muted.</p>
         <h3>Arcade</h3>
         <p>Open Arcade or press <kbd>Y</kbd>. Press an arrow, WASD or an on-screen button to start. Use Start to coast, R to retry and Space to pause. Each new press costs one. Holding is free. Follow numbered sensors in order. Touching a red guard ends your run.</p>
         <p>Drag the recording slider to rewind. Take over replaces the rest of the run. Save run includes the game, its rules and your controls. Blank game leaves the controls out. Open either file in Arcade.</p>

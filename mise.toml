@@ -123,3 +123,11 @@ run = "node tools/pickup-test.mjs"
 [tasks.test-mixer]
 depends = ["wasm"]
 run = "node tools/mixer-test.mjs"
+
+[tasks.test-audio]
+depends = ["workshop"]
+run = "node tools/audio-test.mjs"
+
+[tasks.test-score-audio]
+depends = ["wasm"]
+run = "node tools/score-audio-test.mjs"

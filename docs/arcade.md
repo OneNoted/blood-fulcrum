@@ -45,6 +45,10 @@ mise run run -- arcade games/swing.fga games/runs/swing.keys --csv
 
 The optional .keys file replaces the recording embedded in the game. With no replacement the command plays the file as saved, including partial runs. CSV contains one row per tick. The first row is the initial state. The remaining rows show the active mask, press count, completed goals, next sensor, progress and target, blocked input, outcome, stars and score.
 
+Open the speaker above the table to preview or save the complete recording, including future moves when you are watching from the start. Rendering leaves your position on the table unchanged. A goal plays a single note. A win sounds a major triad. An unsuccessful round ends with two close low notes. You can play every table with the sound off.
+
+Use `mise run run -- score-wav games/tram.fga crossing.wav games/runs/tram.keys` to render the same [stereo track](acoustics.md#score-a-game) offline. Supply a fresh WAV filename and omit the keys file if your game already includes a run.
+
 ## The eight tables
 
 | Game | Controls | To win |

@@ -30,6 +30,19 @@ fn game_trace(mut w: World, mut j: WorkOrder, tape: Recording) needs { std.sys.S
     }
 }
 
+fn game_file(path: str, recording: str, mut w: World, mut j: WorkOrder) -> Recording needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    check_regular(path)?
+    let source = std.sys.Fs.read(path)?
+    let tape = Recording {}
+    let issue = parse_game(source.view_of(), mut w, mut j, mut tape)
+    if issue.code != 0 { fail Invalid { why: "$path:${issue.line}:${issue.column}: ${problem_text(issue.code)}" } }
+    if recording != "" {
+        tape = load_keys(w, recording)?
+        if tape.ticks > j.deadline { fail Invalid { why: "recording extends beyond the game deadline" } }
+    }
+    tape
+}
+
 fn arcade_command() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Invalid, std.sys.IoError } {
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
     let recording = std.sys.Env.arg(2) ?? ""
@@ -39,20 +52,10 @@ fn arcade_command() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fail
     if (format != "" && format != "--csv" && format != "--json") || std.sys.Env.arg(index + 1) is std.Option.Some {
         fail Invalid { why: usage() }
     }
-    check_regular(path)?
-    let source = std.sys.Fs.read(path)?
     let w = World {}
     let j = WorkOrder {}
-    let tape = Recording {}
-    let issue = parse_game(source.view_of(), mut w, mut j, mut tape)
-    if issue.code != 0 { fail Invalid { why: "$path:${issue.line}:${issue.column}: ${problem_text(issue.code)}" } }
-    if extra {
-        check_regular(recording)?
-        let keys = std.sys.Fs.read(recording)?
-        let problem = read_recording(w, keys.view_of(), mut tape)
-        if problem.code != 0 { fail Invalid { why: "$recording:${problem.line}:${problem.column}: ${problem_text(problem.code)}" } }
-        if tape.ticks > j.deadline { fail Invalid { why: "recording extends beyond the game deadline" } }
-    }
+    let take = if extra { recording } else { "" }
+    let tape = game_file(path, take, mut w, mut j)?
     if format == "--csv" {
         game_trace(mut w, mut j, tape)
         return ""

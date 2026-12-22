@@ -77,6 +77,8 @@ function openArcade() {
     showShelf()
 }
 function showShelf() {
+    stopAudio()
+    $("gameAudio").hidden=true
     if(game) playRun(false)
     arcadeMessage()
     $("shelf").hidden=false
@@ -108,6 +110,7 @@ function showShelf() {
     grid.scrollTop=0
 }
 function loadCabinet(built,entry,best) {
+    clearTrack(tableAudio)
     game={...built,entry,best,play:false,review:built.history.length>0,record:false,last:0,carry:0,path:[],dirty:true}
     cabinetState.set(game.start)
     round.set(game.initial)
@@ -116,6 +119,7 @@ function loadCabinet(built,entry,best) {
     showCabinet()
 }
 function showCabinet() {
+    $("gameAudio").hidden=false
     arcadeMessage()
     $("shelf").hidden=$("cabinetBadge").hidden=true
     $("cabinet").hidden=$("toShelf").hidden=false
@@ -141,6 +145,7 @@ function playRun(play) {
     game.dirty=true
 }
 function restartRound() {
+    clearTrack(tableAudio)
     playRun(false)
     arcadeMessage()
     game.history=[]
@@ -163,6 +168,7 @@ function takeOver() {
     game.dirty=true
 }
 function seekTo(tick) {
+    stopAudio()
     playRun(false)
     const n=clamp(tick,0,game.history.length)
     const rules=asBytes(game.blank)
@@ -178,7 +184,10 @@ function seekTo(tick) {
     drawRound()
 }
 function watchRun(history) {
-    if(history) game.history=history
+    if(history) {
+        clearTrack(tableAudio)
+        game.history=history
+    }
     seekTo(0)
     playRun(true)
     $("screen").focus({preventScroll:true})
@@ -190,11 +199,12 @@ function stepRound() {
 function advanceRun(steps) {
     for(let i=0;i<steps&&!round[112];i++) {
         const tick=round[113],mask=game.review?game.history[tick]:readPad(gamePad)
-        if(e.advance_game(cabinetPtr,count,roundPtr,cardSize,mask,1)) {
+        if(e.listen_game(cabinetPtr,count,roundPtr,cardSize,mask,pickupPtr,pickupSize)) {
             playRun(false)
             arcadeMessage("The simulation reached its load limit. Rewind or retry.")
             break
         }
+        captureSound(tableAudio,round[113],!!round[112])
         if(!game.review) game.history.push(mask)
         if(round[113]%4===0) {
             game.path.push(cabinetState.slice(16,16+8*cabinetState[2]))
@@ -207,6 +217,7 @@ function advanceRun(steps) {
             break
         }
     }
+    flushAudio(Number($("pace").value))
     game.dirty=true
 }
 function playFrame(now) {
@@ -234,7 +245,7 @@ async function importGame(file) {
 }
 function bindArcade() {
     $("games").onclick=openArcade
-    $("arcade").addEventListener("close",()=>{ if(game) playRun(false) })
+    $("arcade").addEventListener("close",()=>{ stopAudio(); if(game) playRun(false) })
     $("toShelf").onclick=showShelf
     $("resumeGame").onclick=showCabinet
     $("openGame").onclick=()=>$("gameFile").click()

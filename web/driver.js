@@ -6,6 +6,13 @@ const planStore=alloc(65536), errors=alloc(12), result=alloc(1796*8)
 const cardSize=e.order_words()
 const scorePtr=alloc(8*cardSize),scratchScore=alloc(8*cardSize),reference=alloc(65536)
 const cabinetPtr=alloc(8*count),roundPtr=alloc(8*cardSize),tapePtr=alloc(14403*4)
+const pickupSize=e.acoustic_words(),mixerSize=e.mixer_words()
+const pickupPtr=alloc(8*pickupSize),mixerPtr=alloc(8*mixerSize),channelPtr=alloc(8*400),pcmPtr=alloc(800)
+const replayPtr=alloc(8*count),replayScore=alloc(8*cardSize)
+const replayFrame=new Float64Array(e.memory.buffer,replayPtr,count),replayCard=new Float64Array(e.memory.buffer,replayScore,cardSize)
+const mixer=new Float64Array(e.memory.buffer,mixerPtr,mixerSize)
+const cues=new Float64Array(e.memory.buffer,pickupPtr,pickupSize)
+const pcm=new Uint8Array(e.memory.buffer,pcmPtr,800)
 const cabinetState=new Float64Array(e.memory.buffer,cabinetPtr,count)
 const round=new Float64Array(e.memory.buffer,roundPtr,cardSize)
 const tape=new Uint32Array(e.memory.buffer,tapePtr,14403)
@@ -59,12 +66,12 @@ function fitBox(frame) {
     scratch.set(frame)
     return probeAt({x:0,y:0},0,spareFrame)
 }
-function tickWorld(ticks,pull) {
-    if(ui.order) return e.advance_order(runningFrame,count,scorePtr,cardSize,ticks)
+function tickWorld(pull) {
+    if(ui.order) return e.listen_order(runningFrame,count,scorePtr,cardSize,pickupPtr,pickupSize)
     if(benchPad.connected&&e.press_buttons(runningFrame,count,readPad(benchPad))) return 2
-    if(state[5234]) return flightStep(pull)
-    if(!pull) return e.run_ticks(runningFrame,count,ticks)
-    return e.drag_ticks(runningFrame,count,ticks,pull.id,pull.lx,pull.ly,pull.end.x,pull.end.y)
+    const code=e.listen_tick(runningFrame,count,pull?.id||0,pull?.lx||0,pull?.ly||0,pull?.end.x||0,pull?.end.y||0,result,work.length,pickupPtr,pickupSize)
+    if(!code&&state[5234]) captureImpacts()
+    return code
 }
 function sendImpulse(id,start,vector) {
     return e.bench_kick(runningFrame,count,id,start.x,start.y,vector.x,vector.y)

@@ -82,6 +82,30 @@ for(const [i,[tick,,kind,id,body,,hz,,,force]] of jets.entries()) {
     assert.deepEqual([tick,kind,id,body,force],[i+2+(i<60?0:60),4,i<60?2:1,1,8])
     at(hz,190+420*8/33)
 }
+const rhythm=run("@examples/polybeat.fcm",read("examples/polybeat.fcm"),480)
+assert.equal(rhythm.length,18)
+for(const [i,speed] of [10.4,7.8,5.2].entries()) {
+    const strikes=rhythm.filter(r=>r[2]===1&&r[3]===i+1)
+    assert.equal(strikes.length,Math.round(4*speed/5.2))
+    for(const [j,row] of strikes.entries()) at(row[1],(j+1)*5.2/speed)
+}
+const scale=[523.25,659.25,783.99,880,1046.5]
+const bells=run("@examples/carillon.fcm",read("examples/carillon.fcm"),480).filter(r=>r[2]===5)
+assert.equal(bells.length,10)
+for(const [i,[tick,,,beam,,,hz]] of bells.entries()) {
+    const x=(beam-3)*1.35
+    const travel=i<5?x+3.2:3.6+3.2+3.6-x
+    assert.equal(tick,Math.ceil(travel/3.6*120))
+    assert.equal(hz,scale[beam-1])
+}
+const hammers=run("@examples/hammers.fcm",read("examples/hammers.fcm"),600,"examples/hammers.keys")
+const chord=hammers.filter(row=>row[2]===5&&row[3]<=4)
+assert.equal(chord.length,12)
+for(const [tick,,,beam,,,hz] of chord) {
+    const button=hammers.filter(r=>r[0]<tick&&r[2]===5&&r[3]===beam+4).at(-1)
+    assert.equal(tick-button[0],26)
+    assert.equal(hz,scale[beam-1])
+}
 for(const [index,length,target,status] of [[0,width-1,0,1],[1,width,999,2],[2,width,0,1]]) {
     const before=state.slice(),data=rows.slice(),log=hits.slice()
     assert.equal(e.listen_tick(ptr,extended,target,0,0,0,0,air,index===2?289:290,output,length),status)
@@ -89,4 +113,4 @@ for(const [index,length,target,status] of [[0,width-1,0,1],[1,width,999,2],[2,wi
     assert.deepEqual(data,rows)
     assert.deepEqual(log,hits)
 }
-console.log(`${compared} native pickup rows, ${steps} unchanged poses, 400 timed echoes, ${roll.length} rolling speeds, 360 shaft pitches and 120 jet intervals matched.`)
+console.log(`${compared} native pickup rows, ${steps} unchanged poses, 400 timed echoes, three tuned machines, ${roll.length} rolling speeds, 360 shaft pitches and 120 jet intervals matched.`)

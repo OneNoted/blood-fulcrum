@@ -176,6 +176,12 @@ Button sensors use offset 2 of their sensor row for the key number. Offset 6 is 
 
 Both functions validate the complete supplied prefix before writing. A mask using disconnected buttons reports code 16 and the one-based input tick in `why[1]`. A prefix beyond the deadline reports code 17.
 
+## Audio
+
+Use `listen_tick` for one workshop step with an optional grip, `listen_order(frame, 6208, card, 128, sounds, 2369)` for a work order or `listen_game(frame, 6208, card, 128, mask, sounds, 2369)` for one arcade tick. Each call advances simulation. Use only one stepping function per tick. The two judged calls update the same card fields as their silent counterparts and write zero events if a trial has already ended.
+
+The [pickup and mixer interface](acoustics.md#use-from-blood-or-webassembly) describes the sound buffer, mixer state and output format. For a scored recording, feed empty blocks after the result so the final notes play. To replay a recording without disturbing the live state, use separate frame, card and mixer buffers.
+
 ## Flight records
 
 Use `flight_tick(frame, count, output, 290)` on a [flight-enabled machine](engine.md#continuous-flight) to advance one tick and save every swept impact. Output 0 gives the record count, output 1 indicates saturation. Starting at 2, each record takes nine doubles. They hold time as a fraction of the current tick, part numbers A and B starting at 1, point X and Y, normal X and Y, normal and tangential impulses. The normal points from A towards B.

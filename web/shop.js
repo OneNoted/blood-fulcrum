@@ -34,6 +34,7 @@ function boot() {
     bindShots()
     bindPads()
     bindArcade()
+    bindAudio()
     resize()
     const draft=localDraft(), reduce=matchMedia("(prefers-reduced-motion: reduce)").matches
     const result=openDesign(draft||designOf(library[0][1][0]),{focus:true,preload:draft?0:432,run:!draft&&!reduce})

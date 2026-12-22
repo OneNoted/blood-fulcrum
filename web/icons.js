@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id)
 const glyphs = {
+    quiet:"M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5",
+    sound:"M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14",
     arcade:"M3 9h18v6l-3 5-5-4h-2l-5 4-3-5zM6 12.5h4M8 10.5v4M15 13.5h.2M18 11h.2M8 5h8M12 5v4",
     button:"M3 15h18v5H3zM6 11V8c0-5 12-5 12 0v3H6zM9 11v4m6-4v4",
     job:"M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12l2 2 5-4M8 17h8",

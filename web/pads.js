@@ -85,7 +85,7 @@ function buildPads(pad,mask,labels=[]) {
 function bindPads() {
     const arrowKeys={arrowleft:1,arrowright:2,arrowup:3,arrowdown:4,a:1,d:2,w:3,s:4}
     document.addEventListener("keydown",event=>{
-        if(event.ctrlKey||event.metaKey||event.altKey) return
+        if(event.ctrlKey||event.metaKey||event.altKey||$("soundDesk").open) return
         const key=event.key.toLowerCase(),playing=$("arcade").open&&game&&!$("cabinet").hidden
         if(!playing&&document.querySelector("dialog[open]")) return
         if(event.target.matches("input,textarea,select")&&(!playing||!["a","d","w","s","r"," "].includes(key))) return
