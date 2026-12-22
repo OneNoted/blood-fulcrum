@@ -59,3 +59,11 @@ run = "node tools/hand.mjs"
 [tasks.test-scope]
 depends = ["wasm"]
 run = "node tools/scope.mjs"
+
+[tasks.workshop]
+depends = ["wasm"]
+run = "node tools/workshop.mjs"
+
+[tasks.test-workshop]
+depends = ["workshop"]
+run = "node tools/workshop-test.mjs"

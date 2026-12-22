@@ -1,0 +1,162 @@
+const library=[
+    ["Drive trains",[
+        ["Geared feed","feed","Twin gears and a spring-loaded carriage",1,{metric:6,id:4}],
+        ["Crank press",14,"A slider driven directly by the crank",1,{metric:6,id:3}],
+        ["Spring return","return","A reversed crank under load",1,{metric:14,id:5}],
+        ["Bell crank","bell-crank","Counter-rotating compound arms",1],
+        ["Line shaft","line-shaft","One reversing pair and a direct pair",1],
+        ["Reduction gears",13,"A motor with a 2∶1 reduction",1],
+        ["Motor brake",12,"A shaft with a limited drive",1],
+        ["Eccentric",15,"A driven rotor with an offset mass",1],
+    ]],
+    ["Suspension",[
+        ["Drawbridge","drawbridge","A rolling load above a counterweight",1],
+        ["Steelyard","steelyard","An unequal pair in balance",1],
+        ["Pendulum",7,"A bob on a two-metre rod",1],
+        ["Tether",8,"A loose cable catches a wheel",1],
+        ["Oscillator",9,"A damped spring in zero gravity",1],
+        ["Hanging chain",10,"Five hinged links in series",1],
+        ["Footbridge",11,"Seven planks under a moving load",1],
+    ]],
+    ["Free motion",[
+        ["Turnstile",16,"A powered paddle and four drops",1],
+        ["Projectile",1,"A spinning disc in free fall"],
+        ["Exchange",2,"A collision between unequal masses"],
+        ["Rebound",3,"A disc on a smooth surface"],
+        ["Incline",4,"A wheel on a twenty-degree slope"],
+        ["Tower",5,"The weight of a stack"],
+        ["Break",6,"A loose triangular rack"],
+    ]],
+]
+function designOf(item) {
+    const [name,index,,link,signal]=item
+    return {name,source:typeof index==="number"?`fulcrum 1 ${index}\n`:examples[index],
+        selection:link?selected("link",link):machineSelection(),signal}
+}
+function newMachine() {
+    openDesign({name:"Untitled",source:"fulcrum 1 0\n"},{remember:true,focus:true})
+    notice("Blank bench · Choose a disc or box to begin")
+}
+function showLibrary(group) {
+    $("galleryTabs").innerHTML=library.map(([name],index)=>`<button aria-pressed="${group===index}" data-group="${index}">${name}</button>`).join("")
+    const grid=$("libraryGrid")
+    grid.replaceChildren()
+    for(const entry of library[group][1]) {
+        const doc=designOf(entry),item=document.createElement("button")
+        const built=assemble(doc.source)
+        if(built.error) throw Error(doc.name+" · "+built.error)
+        item.innerHTML=`<canvas aria-hidden="true"></canvas><strong>${entry[0]}</strong><small>${entry[2]}</small>`
+        const thumb=item.firstChild
+        const c=brush(thumb,240,112,1.5)
+        drawAssembly(c,built.start,camera(built.start,240,112,.82),built.rims,false)
+        item.onclick=()=>{
+            openDesign(doc,{remember:true,focus:true})
+            $("gallery").close("loaded")
+            $("bench").focus()
+        }
+        grid.append(item)
+    }
+    grid.scrollTop=0
+}
+function openDialog(id) {
+    const dialog=$(id)
+    const resume=ui.run
+    running(false)
+    dialog.returnValue=""
+    dialog.onclose=()=>{ if(resume&&dialog.returnValue!=="loaded") running(true) }
+    dialog.showModal()
+}
+function openPlan() {
+    $("planName").value=ui.name
+    $("source").value=ui.source
+    $("error").textContent="Use metres and degrees. The plan begins at tick zero."
+    $("error").classList.remove("warn")
+    openDialog("editor")
+}
+function safeName(name) {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"machine"
+}
+function download(text,name,type) {
+    const href=URL.createObjectURL(new Blob([text],{type}))
+    const a=document.createElement("a")
+    a.href=href
+    a.download=name
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(()=>URL.revokeObjectURL(href),1500)
+}
+function message(text,error=false) {
+    $("error").textContent=text
+    $("error").classList.toggle("warn",error)
+}
+function planCandidate() {
+    const text=$("source").value
+    const built=assemble(text)
+    if(!built.error) return {source:text,name:$("planName").value}
+    message(built.error,true)
+    if(built.row) {
+        const lines=text.split("\n")
+        const start=lines.slice(0,built.row-1).reduce((s,line)=>s+line.length+1,0)+built.column-1
+        $("source").focus()
+        $("source").setSelectionRange(start,start+(text.slice(start).match(/^\S+/)?.[0].length||1))
+    }
+}
+async function loadFile(file) {
+    if(!file) return
+    if(file.size>65536) return message(errorTypes[8],true)
+    try {
+        const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())
+        $("source").value=text
+        $("planName").value=file.name.replace(/\.(fcm|txt)$/i,"").slice(0,48)
+        if(planCandidate()) message("Ready to load. Apply to switch machines.")
+    } catch { message("Could not read the file as UTF-8.",true) }
+}
+function bindFiles() {
+    $("galleryTabs").onclick=event=>{
+        const target=event.target.closest("[data-group]")
+        if(target) showLibrary(+target.dataset.group)
+    }
+    $("library").onclick=()=>{ openDialog("gallery"); showLibrary(0) }
+    $("new").onclick=newMachine
+    $("help").onclick=()=>openDialog("manual")
+    $("plans").onclick=openPlan
+    $("import").onclick=()=>$("file").click()
+    $("file").onchange=event=>{
+        const file=event.target.files[0]
+        event.target.value=""
+        loadFile(file)
+    }
+    $("save").onclick=()=>{
+        const doc=planCandidate()
+        if(!doc) return
+        download(doc.source,safeName(doc.name)+".fcm","text/plain")
+        message("Plan file prepared. Apply to keep any edits on the bench.")
+    }
+    $("apply").onclick=()=>{
+        const doc=planCandidate()
+        if(!doc) return
+        if(doc.source===ui.source) {
+            doc.selection=ui.selection
+            doc.signal=ui.signal
+        }
+        openDesign(doc,{remember:true,focus:true})
+        $("editor").close("loaded")
+        $("bench").focus()
+    }
+    $("copy").onclick=async()=>{
+        const doc=planCandidate()
+        if(!doc) return
+        try {
+            await navigator.clipboard.writeText(doc.source)
+            message("Plan copied.")
+        } catch {
+            $("source").focus()
+            $("source").select()
+            message("Plan selected. Press Ctrl+C or ⌘C to copy.")
+        }
+    }
+    for(const button of document.querySelectorAll("[data-close]")) button.onclick=()=>button.closest("dialog").close()
+    const keys=[...tools.map(([,label,key])=>[key,label]),["← →","Previous / next"],["F","Fit drawing"],["Alt + drag","Pan"],["N","New machine"],["Ctrl + S","Plan editor"],["Delete","Remove selected"],["Esc","Select tool"]]
+    $("shortcuts").innerHTML=keys.map(([k,label])=>`<dt><kbd>${k}</kbd></dt><dd>${label}</dd>`).join("")
+}

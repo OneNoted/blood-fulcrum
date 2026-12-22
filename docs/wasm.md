@@ -39,6 +39,10 @@ For a grip, capture the front body ID and local point once on pointer down. Whil
 
 `bench_kick(p, count, body, x, y, jx, jy)` delivers an instantaneous impulse in N·s at a world point. This changes momentum without advancing the clock. The contact and joint load outputs reset until the next tick. Both grip and kick reject fixed supports. Use `mise run test-hand` to compare against an independent inertia, point response and suspension calculation.
 
+## Drawing gears
+
+`bench_wheel(p, count, fixture, out, 1158)` checks for a pair of solid tangent pitch circles on a positive gear relation. The fixture ID starts at one. The output begins with tooth count, vertex count, pitch radius, tooth angle, circular pitch and fixture ID. Read the next two doubles per vertex as body-local x and y. A zero vertex count means draw a smooth rim. The cut is a visual approximation with six points per tooth, 16–96 teeth per wheel. It has no effect on collision geometry. Offset wheels, incompatible ratios and non-tangent drives retain smooth rims.
+
 ## Scope
 
 `bench_sample(p, count, metric, id, out, 2)` writes simulation time in seconds and a calibrated reading into two doubles. Pass a frame produced by the engine. A bad request leaves the output untouched. The same metrics are available by name with the command-line `scope`.

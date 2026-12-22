@@ -1,0 +1,86 @@
+namespace fulcrum
+
+pub copy struct Wheel {
+    part: u64 = 0,
+    teeth: u64 = 0,
+    radius: f64 = 0.0,
+    angle: f64 = 0.0,
+    pitch: f64 = 0.0,
+}
+
+pub copy struct WheelPair {
+    a: Wheel = Wheel {},
+    b: Wheel = Wheel {},
+}
+
+fn rim(w: World, body: u64) -> Wheel {
+    let best = Wheel {}
+    for i in 0..w.size {
+        let p = w.parts[i]
+        if p.owner != body || !p.shape.round || norm(p.shape.at) > EPS { continue }
+        if p.shape.half.x > best.radius { best = Wheel { part: i + 1, radius: p.shape.half.x } }
+    }
+    best
+}
+
+pub fn tooth_pair(w: World, index: u64) -> WheelPair {
+    if index >= w.link_count { return WheelPair {} }
+    let j = w.links[index]
+    if j.kind != GEAR || j.ratio <= 0.0 { return WheelPair {} }
+    let a = rim(w, j.a)
+    let b = rim(w, j.b)
+    if a.part == 0 || b.part == 0 || (a.radius * j.ratio - b.radius).abs() > 0.00001 { return WheelPair {} }
+    let d = minus(w.bodies[j.b].at, w.bodies[j.a].at)
+    if (norm(d) - a.radius - b.radius).abs() > 0.001 { return WheelPair {} }
+    let axis = d.y.atan2(d.x)
+    for count in 16..97 {
+        let n = count.to_f64() * j.ratio
+        if n < 16.0 - EPS || n > 96.0 + EPS || (n - n.round()).abs() > 0.000001 { continue }
+        a.teeth = count
+        a.pitch = 2.0 * PI * a.radius / count.to_f64()
+        b.teeth = n.round().to_u64()
+        b.pitch = a.pitch
+        b.angle = ((1.0 + j.ratio) * axis - j.phase) / j.ratio + PI * (1.0 - 1.0 / n)
+        return WheelPair { a: a, b: b }
+    }
+    WheelPair {}
+}
+
+fn rim_outline(wheel: Wheel, mut out: [f64]) {
+    out[0] = wheel.teeth.to_f64()
+    out[1] = (wheel.teeth * 6).to_f64()
+    out[2] = wheel.radius
+    out[3] = wheel.angle
+    out[4] = wheel.pitch
+    out[5] = wheel.part.to_f64()
+    if wheel.teeth == 0 { return }
+    let step = 2.0 * PI / wheel.teeth.to_f64()
+    let offsets = [-0.39, -0.31, -0.16, 0.16, 0.31, 0.39]
+    let heights = [-0.23, -0.20, 0.18, 0.18, -0.20, -0.23]
+    for i in 0..wheel.teeth {
+        for j in 0..6 {
+            let angle = wheel.angle + step * (i.to_f64() + offsets[j])
+            let p = scaled(direction(angle), wheel.radius + heights[j] * wheel.pitch)
+            let k = 6 + (6 * i + j) * 2
+            out[k] = p.x
+            out[k + 1] = p.y
+        }
+    }
+}
+
+@export
+pub fn bench_wheel(data: [f64], part: u32, mut out: [f64]) -> u32 {
+    if out.len() < 1158 { return SHORT }
+    let w = World {}
+    let status = unpack(data, mut w)
+    if status != OK { return status }
+    let id = part.to_u64()
+    if id == 0 || id > w.size { return BAD_INPUT }
+    for i in 0..w.link_count {
+        let pair = tooth_pair(w, i)
+        if pair.a.part == id { rim_outline(pair.a, mut out); return OK }
+        if pair.b.part == id { rim_outline(pair.b, mut out); return OK }
+    }
+    rim_outline(Wheel {}, mut out)
+    OK
+}

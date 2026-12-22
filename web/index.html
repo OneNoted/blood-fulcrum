@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#193331">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>Fulcrum · Machine shop</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<header>
+    <div class="brand">
+        <svg viewBox="0 0 42 39" width="38" height="36" aria-hidden="true"><path fill="#ff7746" d="M1 30 18 2h7L8 30zm11 0L27 5l4 7-11 18zm12 0 9-15 9 15zM1 33h41v4H1z"/></svg>
+        <span>FULCRUM</span>
+    </div>
+    <button id="library" title="Open the machine library" aria-label="Machine library"><i data-icon="shelf"></i><span id="name">Geared feed</span><i data-icon="down"></i></button>
+    <div id="transport" role="group" aria-label="Simulation controls">
+        <button id="reset" data-icon="reset" title="Rewind to the design (Home)"></button>
+        <button id="previous" data-icon="previous" title="Previous recorded pose (Left)"></button>
+        <button id="play" class="orange" title="Run or pause (Space)"><i data-icon="play"></i><span>Run</span></button>
+        <button id="step" data-icon="step" title="Advance one tick (Right)"></button>
+        <label id="speed" title="Playback speed"><select id="rate" aria-label="Playback speed"><option value="0.125">⅛×</option><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select><i data-icon="down"></i></label>
+    </div>
+    <div id="actions">
+        <button id="new" data-icon="plus" title="New machine (N)"></button>
+        <button id="plans" title="Edit, import or save a plan (Ctrl+S)"><i data-icon="file"></i><span>Plan</span></button>
+        <button id="help" data-icon="help" title="How to use Fulcrum (?)"></button>
+    </div>
+</header>
+<main>
+    <nav id="tools" aria-label="Construction tools"></nav>
+    <section id="workspace" aria-label="Drawing and tests">
+        <div id="board">
+            <canvas id="bench" tabindex="0" aria-label="Interactive machine drawing. Select a tool and draw here. Use the parts list for keyboard selection."></canvas>
+            <div class="top left strip">
+                <button id="undo" data-icon="undo" title="Undo design change (Ctrl+Z)"></button>
+                <button id="redo" data-icon="redo" title="Redo design change (Ctrl+Shift+Z)"></button>
+                <b></b>
+                <button id="snap" title="Snap to centres, edges and grid (Shift to invert)" aria-pressed="true"><i data-icon="snap"></i><span>Snap</span></button>
+                <button id="view" title="Drawing layers"><i data-icon="layers"></i><span>View</span><i data-icon="down"></i></button>
+            </div>
+            <div id="layers" class="popup" hidden></div>
+            <div class="top right" id="clockrow">
+                <output id="clock"><i></i><span>0.00 s</span></output>
+                <button id="inspect" data-icon="inspect" title="Open inspector"></button>
+            </div>
+            <div id="hint" role="status"></div>
+            <div class="bottom left" id="scale"></div>
+            <div class="bottom right strip">
+                <button id="zoomout" data-icon="minus" title="Zoom out (−)"></button>
+                <button id="zoomlevel" title="Reset zoom">100%</button>
+                <button id="zoomin" data-icon="plus" title="Zoom in (+)"></button>
+                <b></b>
+                <button id="fit" data-icon="fit" title="Fit machine (F)"></button>
+            </div>
+            <div id="notice" role="status" hidden></div>
+        </div>
+        <section id="scope" aria-label="Signal recorder">
+            <div id="meter">
+                <button id="signal" title="Choose a measurement"><span></span><i data-icon="down"></i></button>
+                <output id="value"></output>
+                <div><button id="export" title="Export saved measurement as CSV"><i data-icon="download"></i> CSV</button><span id="subject"></span></div>
+            </div>
+            <canvas id="graph" tabindex="0" role="slider" aria-label="Review recorded motion" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+            <form id="channels" class="popup" hidden>
+                <label>Measure<select id="target"></select></label>
+                <label>Signal<select id="metric"></select></label>
+                <button class="green" type="submit">Show trace</button>
+            </form>
+            <button id="hideScope" data-icon="down" title="Hide or show the recorder"></button>
+        </section>
+    </section>
+    <aside id="panel" aria-label="Machine inspector">
+        <div id="tabs">
+            <button id="properties" aria-pressed="true">Inspector</button>
+            <button id="parts" aria-pressed="false">Parts <span id="total"></span></button>
+            <button id="closePanel" data-icon="close" title="Close inspector"></button>
+        </div>
+        <div id="panelContent"></div>
+        <div id="bottomPanel"><button id="world"><i data-icon="settings"></i><span>Environment</span><i data-icon="right"></i></button></div>
+    </aside>
+</main>
+<footer><span id="tip"></span><span id="pos"></span><span id="units">SI &nbsp;·&nbsp; 120 Hz</span></footer>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+    <div class="heading"><h2 id="galleryTitle">Machine library</h2><button data-close data-icon="close" title="Close library"></button></div>
+    <div id="galleryTabs"></div>
+    <div id="libraryGrid"></div>
+</dialog>
+<dialog id="editor" aria-labelledby="planTitle">
+    <div class="heading"><h2 id="planTitle">Machine plan</h2><button data-close data-icon="close" title="Close plan editor"></button></div>
+    <div class="content">
+        <label>Name<input id="planName" maxlength="48" autocomplete="off"></label>
+        <label>Plan instructions<textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></label>
+        <output id="error" role="status"></output>
+        <div id="files"><button id="import"><i data-icon="folder"></i> Open file</button><button id="copy"><i data-icon="copy"></i> Copy</button><button id="save"><i data-icon="download"></i> Save .fcm</button><button id="apply" class="green">Apply</button></div>
+        <input type="file" id="file" accept=".fcm,.txt,text/plain" hidden>
+    </div>
+</dialog>
+<dialog id="manual" aria-labelledby="manualTitle">
+    <div class="heading"><h2 id="manualTitle">At the bench</h2><button data-close data-icon="close" title="Close guide"></button></div>
+    <div class="content">
+        <h3>Run a test</h3>
+        <p>Press <kbd>Space</kbd> to start or pause. With Select, drag a moving object to pull on it. Grab the rim to turn a wheel. Push gives an instant impulse in the direction you draw.</p>
+        <p>Click the trace to rewind and play from that point. The recorder keeps eight seconds. Click the signal name to choose what to measure. CSV saves the displayed samples.</p>
+        <h3>Build a machine</h3>
+        <p>Choose <strong>+</strong> for an empty bench. Draw a box or a disc. Add a fixed support with Ground. A pin on a single body joins it to the frame. Where two bodies overlap it joins them together. A motor adds a drive to that pin.</p>
+        <p>Drag between bodies to add a rod, cable or spring. An empty endpoint attaches to the frame. Drag from a moving body along a line for a slide. Use Gear between two moving bodies, then adjust the ratio in the inspector.</p>
+        <p>Use <kbd>Home</kbd> to return to the design and move parts. White handles resize a selected shape. The orange handle rotates its body. A design change begins a fresh recording. To attach a second shape, select a body, choose Box or Disc and enable <strong>Join</strong>. Undo and redo retain the previous designs.</p>
+        <h3>Keep your work</h3>
+        <p>Open Plan to rename, edit or save a design. The file records the initial mechanism. Pulls and pushes belong to the test. A local draft is kept when storage is available. Save a file before switching devices.</p>
+        <h3>Shortcuts</h3>
+        <dl id="shortcuts"></dl>
+        <h3>Bench limits</h3>
+        <p>Use metres, kilograms and seconds. Positive angles turn counterclockwise. The solver advances 120 ticks per second. Thin parts can slip through each other at high speeds. The bench holds 48 bodies, 80 shapes and 48 links.</p>
+    </div>
+</dialog>
+<div id="failure" hidden></div>
+<script>@@GAME@@</script>
+</body>
+</html>

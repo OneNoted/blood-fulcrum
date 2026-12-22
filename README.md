@@ -2,6 +2,14 @@
 
 A two-dimensional rigid body engine and mechanics workshop written in Blood. Roll a wheel down a ramp, knock apart a rack of balls or measure the impulse on a tilted beam. Run repeatable experiments at 120 Hz and export the flight of each part.
 
+## Open the interactive workshop
+
+![A geared feed driving a spring-loaded carriage beside the live motor gauge and motion recorder](docs/bench.png)
+
+After the [initial setup](#build), use `mise run workshop` with Node.js 22 or newer. Open `build/fulcrum.html` directly in a browser. The page works offline as a single file.
+
+Click the machine name for the library or **+** to draw a new assembly. Drag a running part to pull it, change a drive in the inspector or scrub back through the live trace. **Plan** opens portable text designs. See [the bench guide](docs/workshop.md) for construction, controls, measurements and file exchange.
+
 ## Build
 
 Install [mise](https://mise.jdx.dev/) and review [mise.toml](mise.toml). The first install builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter.
