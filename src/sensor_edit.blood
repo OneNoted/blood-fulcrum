@@ -8,12 +8,14 @@ pub fn add_sensor(mut w: World, s: Sensor) -> u64 {
 }
 
 fn remove_sensor(mut w: World, index: u64) {
+    prune_inputs(mut w, index + 1)
     for i in index + 1..w.sensor_count { w.sensors[i - 1] = w.sensors[i] }
     w.sensor_count -= 1
     w.sensors[w.sensor_count] = Sensor {}
 }
 
 fn prune_targets(mut w: World, id: u64, link: bool) {
+    prune_outputs(mut w, id, link)
     let n = w.sensor_count
     for i in 0..n {
         let k = n - 1 - i

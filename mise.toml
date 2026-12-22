@@ -71,3 +71,7 @@ run = "node tools/workshop-test.mjs"
 [tasks.test-instruments]
 depends = ["wasm"]
 run = "node tools/instrument-test.mjs"
+
+[tasks.test-relays]
+depends = ["wasm"]
+run = "node tools/relay-test.mjs"

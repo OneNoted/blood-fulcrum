@@ -12,6 +12,7 @@ fn usage() -> str {
     s.push("\n  Body ID        x, y, vx, vy, speed, angle, spin, motion")
     s.push("\n  Link ID        load, torque, length, error, rate, power")
     s.push("\n  Sensor ID      reading, active, trips, held, peak")
+    s.push("\n  Relay ID       output, rises, applied")
     s.push("\n  fulcrum dyno NAME PIN TICKS SPEED TORQUE ... [--json|--csv]")
     s.push("\n  Use @FILE as the machine name to measure a plan.")
     s.push("\n  Repeat triples for consecutive phases in ticks, rad/s and N·m.")

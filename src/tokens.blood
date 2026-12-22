@@ -34,6 +34,13 @@ const EDIT_BEAM: u64 = 30
 const EDIT_LIMIT: u64 = 31
 const EDIT_TIMER: u64 = 32
 const DISCARD: u64 = 33
+const PUT_SWITCH: u64 = 34
+const PUT_THRUST: u64 = 35
+const PUT_KICKER: u64 = 36
+const EDIT_SWITCH: u64 = 37
+const EDIT_THRUST: u64 = 38
+const EDIT_KICKER: u64 = 39
+const UNWIRE: u64 = 40
 
 copy struct Instruction {
     op: u64 = 0,
@@ -86,6 +93,13 @@ fn opcode(s: [u8]) -> u64 {
     if same_word(s, b"editlimit") { return EDIT_LIMIT }
     if same_word(s, b"edittimer") { return EDIT_TIMER }
     if same_word(s, b"discard") { return DISCARD }
+    if same_word(s, b"relay") { return PUT_SWITCH }
+    if same_word(s, b"jet") { return PUT_THRUST }
+    if same_word(s, b"kick") { return PUT_KICKER }
+    if same_word(s, b"editrelay") { return EDIT_SWITCH }
+    if same_word(s, b"editjet") { return EDIT_THRUST }
+    if same_word(s, b"editkick") { return EDIT_KICKER }
+    if same_word(s, b"unwire") { return UNWIRE }
     0
 }
 
@@ -124,6 +138,13 @@ fn arity(op: u64) -> u64 {
         EDIT_LIMIT => 4,
         EDIT_TIMER => 4,
         DISCARD => 1,
+        PUT_SWITCH => 8,
+        PUT_THRUST => 8,
+        PUT_KICKER => 8,
+        EDIT_SWITCH => 9,
+        EDIT_THRUST => 9,
+        EDIT_KICKER => 9,
+        UNWIRE => 1,
         _ => 0,
     }
 }

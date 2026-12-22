@@ -132,6 +132,7 @@ fn separate(mut w: World, c: Solver) {
 }
 
 pub fn tick(mut w: World, mut c: Solver) {
+    if w.relay_count > 0 { apply_outputs(mut w) }
     if w.sensor_count > 0 {
         for i in 1..w.count + 1 { c.before[i] = w.bodies[i].at }
     }
@@ -161,6 +162,7 @@ pub fn tick(mut w: World, mut c: Solver) {
     }
     w.tick += 1
     if w.sensor_count > 0 { sample_sensors(mut w, c) }
+    if w.relay_count > 0 { evaluate_circuit(mut w) }
 }
 
 pub fn advance(mut w: World, mut c: Solver, ticks: u64) {

@@ -1,0 +1,45 @@
+namespace fulcrum
+
+const RELAY_BASE: u64 = 5824
+const RELAY_STRIDE: u64 = 16
+
+fn write_relay(r: Relay, k: u64, mut data: [f64]) {
+    data[k] = r.kind.to_f64()
+    data[k + 1] = r.source.to_f64()
+    data[k + 2] = r.target.to_f64()
+    data[k + 3] = r.mode.to_f64()
+    data[k + 4] = r.arg.to_f64()
+    data[k + 5] = r.a.x
+    data[k + 6] = r.a.y
+    data[k + 7] = r.b.x
+    data[k + 8] = r.b.y
+    data[k + 9] = bit(r.on)
+    data[k + 10] = r.since.to_f64()
+    data[k + 11] = r.rises.to_f64()
+    data[k + 12] = r.applied.to_f64()
+}
+
+fn restore_relays(data: [f64], mut w: World) -> u32 {
+    if !natural(data[FRAME_WORDS + 1], MAX_RELAYS) { return BAD_STATE }
+    let count = data[FRAME_WORDS + 1].to_u64()
+    for i in 0..count {
+        let k = RELAY_BASE + i * RELAY_STRIDE
+        if !finite_row(data, k, 13) || !natural(data[k], KICKER) || !natural(data[k + 1], w.sensor_count) ||
+           !natural(data[k + 2], MAX_BODIES.max(MAX_LINKS)) || !natural(data[k + 3], INVERT) ||
+           !natural(data[k + 4], 100000) || !natural(data[k + 9], 1) { return BAD_STATE }
+        for j in 10..13 { if !natural(data[k + j], w.tick) { return BAD_STATE } }
+        let r = Relay {
+            kind: data[k].to_u64(), source: data[k + 1].to_u64(), target: data[k + 2].to_u64(),
+            mode: data[k + 3].to_u64(), arg: data[k + 4].to_u64(),
+            a: xy(data[k + 5], data[k + 6]), b: xy(data[k + 7], data[k + 8]),
+            on: data[k + 9] == 1.0, since: data[k + 10].to_u64(),
+            rises: data[k + 11].to_u64(), applied: data[k + 12].to_u64(),
+        }
+        if !relay_limits(r) || !relay_target(w, r, 0) { return BAD_STATE }
+        if (r.since == 0) != (r.rises == 0) || (r.on && r.since == 0) { return BAD_STATE }
+        if r.kind == KICKER && r.applied > r.rises { return BAD_STATE }
+        w.relays[i] = r
+        w.relay_count += 1
+    }
+    OK
+}

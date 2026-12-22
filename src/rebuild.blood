@@ -44,6 +44,9 @@ fn recalculate(mut w: World, id: u64) -> bool {
     for i in 0..w.link_count {
         if !valid_link(w, w.links[i]) { return false }
     }
+    for i in 0..w.relay_count {
+        if !relay_target(w, w.relays[i], i + 1) { return false }
+    }
     true
 }
 

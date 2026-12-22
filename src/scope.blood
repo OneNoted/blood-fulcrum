@@ -43,7 +43,7 @@ pub fn bench_sample(data: [f64], metric: u32, subject: u32, mut out: [f64]) -> u
     if data.len() < FRAME_WORDS || out.len() < 2 { return SHORT }
     if (data[0] != 1.0 && data[0] != 2.0) || !natural(data[1], 100000000) ||
        !natural(data[2], MAX_BODIES) || !natural(data[4], MAX_LINKS) { return BAD_STATE }
-    if metric == 0u32 || metric > 24u32 { return BAD_INPUT }
+    if metric == 0u32 || metric > 27u32 { return BAD_INPUT }
     let id = subject.to_u64()
     let value = 0.0
     if metric < FIRST_BODY {
@@ -64,9 +64,16 @@ pub fn bench_sample(data: [f64], metric: u32, subject: u32, mut out: [f64]) -> u
     } else {
         if data[0] != 2.0 || id == 0 { return BAD_INPUT }
         if data.len() < AUTOMATION_WORDS { return SHORT }
-        if !natural(data[FRAME_WORDS], MAX_SENSORS) { return BAD_STATE }
-        if id > data[FRAME_WORDS].to_u64() { return BAD_INPUT }
-        value = sensor_signal(data, SENSOR_BASE + (id - 1) * SENSOR_STRIDE, metric)
+        if metric <= 24u32 {
+            if !natural(data[FRAME_WORDS], MAX_SENSORS) { return BAD_STATE }
+            if id > data[FRAME_WORDS].to_u64() { return BAD_INPUT }
+            value = sensor_signal(data, SENSOR_BASE + (id - 1) * SENSOR_STRIDE, metric)
+        } else {
+            if !natural(data[FRAME_WORDS + 1], MAX_RELAYS) { return BAD_STATE }
+            if id > data[FRAME_WORDS + 1].to_u64() { return BAD_INPUT }
+            let k = RELAY_BASE + (id - 1) * RELAY_STRIDE
+            value = match metric { 25u32 => data[k + 9], 26u32 => data[k + 11], _ => data[k + 12] }
+        }
     }
     if !within(value, 1.0e60) { return BAD_STATE }
     out[0] = data[1] * DT

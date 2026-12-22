@@ -1,0 +1,5 @@
+fulcrum 1 14
+spring 0 3 4 3 2 3 2.2 45 4
+limit 5 38 18
+timer 240 240 6
+relay 1 1 4 2 3.5 90 0 85

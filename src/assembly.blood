@@ -70,6 +70,7 @@ fn install(mut w: World, ins: Instruction) -> u64 {
         w.gravity = g
         return 0
     }
+    if ins.op >= PUT_SWITCH { return configure_relay(mut w, ins) }
     if ins.op >= PUT_ZONE { return configure_sensor(mut w, ins) }
     if ins.op >= POSE { return revise(mut w, ins) }
     if ins.op >= DISC && ins.op <= ADD_BOX { return build_part(mut w, ins) }

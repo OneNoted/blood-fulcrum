@@ -91,8 +91,39 @@ To change an instrument in place prefix the instruction with `edit` and insert i
 
 Try `mise run run -- scope @examples/reader.fcm trips 1 150 3` to trace objects crossing the first beam of a [two-gate counter](../examples/reader.fcm). The three lane speeds give crossing ticks 48, 90 and 120. Use `reading` for the live input, `active` for a zero or one, `held` for total seconds high, or `peak` for the largest input. The JSON snapshot includes the last trip, last falling edge and uninterrupted high duration in ticks.
 
+## Relay circuits
+
+A relay turns a sensor measurement into a motor setting or an applied force. The program runs entirely inside the physics engine. Each tick starts with the previous relay outputs, updates the mechanism, samples the sensors and computes the outputs for the next tick. All outputs start low.
+
+```text
+relay SENSOR PIN MODE ARG LOW_SPEED LOW_LIMIT HIGH_SPEED HIGH_LIMIT
+jet SENSOR BODY MODE ARG LOCAL_X LOCAL_Y FORCE_X FORCE_Y
+kick SENSOR BODY MODE ARG LOCAL_X LOCAL_Y IMPULSE_X IMPULSE_Y
+```
+
+- `relay` switches a pin between two drive settings in rad/s and N·m. Zero torque allows free rotation. Use zero speed and positive torque to brake. Only one relay can drive a pin. Manual drive settings remain in the design for use after disconnection.
+- `jet` applies a force in newtons during each tick the output is high. `kick` delivers a single impulse in N·s on each rising edge. Specify the point of application in body-local metres relative to the centre of mass. The point rotates with the body. The force or impulse direction uses world axes. Use `0 0` as the mounting point to avoid adding spin.
+- There are 24 relay slots. Use `editrelay`, `editjet` or `editkick` with the relay ID before the usual arguments to replace its settings. `unwire ID` removes a relay. Removing either input or the actuator also removes the wire.
+
+| Mode | ARG | Output |
+| --- | --- | --- |
+| 1 Follow | 0 | High while the sensor is active |
+| 2 Toggle | 0 | High after an odd number of trips |
+| 3 Pulse | Duration in ticks | High for the given duration after each trip. A new trip restarts the pulse. |
+| 4 Latch | Reset sensor ID | Set by the first sensor, held until the second is active. Reset wins. |
+| 5 Both | Second sensor ID | High when both are active |
+| 6 Either | Second sensor ID | High when one or both are active |
+| 7 Count | Trip threshold | High from the threshold trip onward |
+| 8 Delay | Duration in ticks | High once the sensor has been continuously active for the given duration |
+| 9 Invert | 0 | High while the sensor is off |
+
+Durations and trip thresholds are whole numbers from 1 to 100000. The sensor and relay lists have independent IDs. For example `kick 2 1 1 0 0 0 6 0` applies 6 N·s to body 1 on the tick after sensor 2 goes high. `scope` takes the relay ID for `output` (the next control state), `rises` and `applied` (actual kicks or ticks driven high). A kicker ignores additional trips until the output first goes low.
+
 ## Examples
 
+- [Shuttle](../examples/shuttle.fcm) uses two beam-triggered kickers to reverse a one-kilogram carriage.
+- [Indexer](../examples/indexer.fcm) alternates a drive and a brake for a quarter-second pulse each second.
+- [Cutout](../examples/cutout.fcm) brakes a loaded crank when its spring force reaches a limit. A clock releases the latch.
 - [Geared feed](../examples/feed.fcm) couples two discs to a connecting rod, a guided slide and a return spring.
 - [Bell crank](../examples/bell-crank.fcm) uses two copies of a compound lever, adjusted end weights and an opposing gear pair.
 - [Steelyard](../examples/steelyard.fcm) balances unequal weights. Double the smaller density and observe the tilt.

@@ -26,6 +26,9 @@ fn channel(name: str) -> u32 {
         "trips" => 22u32,
         "held" => 23u32,
         "peak" => 24u32,
+        "output" => 25u32,
+        "rises" => 26u32,
+        "applied" => 27u32,
         _ => 0u32,
     }
 }

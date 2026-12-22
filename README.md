@@ -78,6 +78,16 @@ mise run run -- scope @examples/reader.fcm trips 1 150 3
 
 The [reader](examples/reader.fcm) counts three lanes with finite optical beams and an occupancy zone. Its first beam trips at 0.4, 0.75 and 1 second. A load switch can also watch any link and a timer produces periodic pulses. See [instruments](docs/plans.md#instruments) for thresholds, polarity and timing. Run `mise run test-instruments` for independent event and motion checks.
 
+### Wire a closed loop
+
+```sh
+mise run run -- run examples/shuttle.fcm 361
+mise run run -- scope @examples/indexer.fcm spin 2 360 4
+mise run run -- scope @examples/cutout.fcm output 1 480 6
+```
+
+The [shuttle](examples/shuttle.fcm) reverses when it crosses either beam. The [indexer](examples/indexer.fcm) follows a timer. The [cutout](examples/cutout.fcm) uses a load switch and a reset latch. [Relay circuits](docs/plans.md#relay-circuits) can switch motors, fire kickers and apply sustained forces without a host program. `mise run test-relays` compares their motion and timing with independent predictions.
+
 ## Trace a signal
 
 ```sh

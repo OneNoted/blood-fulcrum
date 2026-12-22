@@ -31,6 +31,8 @@ fn write_automation(w: World, mut data: [f64]) {
     if w.sensor_count == 0 { return }
     data[0] = 2.0
     data[FRAME_WORDS] = w.sensor_count.to_f64()
+    data[FRAME_WORDS + 1] = w.relay_count.to_f64()
+    for i in 0..w.relay_count { write_relay(w.relays[i], RELAY_BASE + RELAY_STRIDE * i, mut data) }
     for i in 0..w.sensor_count { write_sensor(w.sensors[i], SENSOR_BASE + SENSOR_STRIDE * i, mut data) }
 }
 
@@ -63,7 +65,7 @@ fn read_automation(data: [f64], mut w: World) -> u32 {
     for i in 0..w.sensor_count {
         if !read_sensor(data, SENSOR_BASE + i * SENSOR_STRIDE, mut w, i) { return BAD_STATE }
     }
-    OK
+    restore_relays(data, mut w)
 }
 
 fn sensor_signal(data: [f64], k: u64, metric: u32) -> f64 {

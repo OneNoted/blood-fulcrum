@@ -88,6 +88,10 @@ Offset 5232 holds sensor count. Up to 24 records of 24 doubles start at 5248. In
 
 Scope metrics 20–24 take the sensor ID and read `reading`, `active`, `trips`, `held` (seconds) or `peak`. A single beam pulse lasts one tick. Use the cumulative trip count with a slower sample rate.
 
+### Relay state
+
+Offset 5233 holds the relay count. Up to 24 records of 16 doubles start at 5824. Each contains the output type (1 motor, 2 jet, 3 kicker), sensor ID, actuator ID, mode, argument, four settings, high flag, last transition tick, rising edge count, application count and reserved space. See [the circuit table](plans.md#relay-circuits) for each setting. Metrics 25, 26 and 27 are `output`, `rises` and `applied` with a relay ID. A high flag describes what happens at the start of the next tick. The link reaction and applied count describe the tick just completed.
+
 ## Layout
 
 A basic machine uses 5232 doubles. Use `automation_words()` for instrumented machines. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.

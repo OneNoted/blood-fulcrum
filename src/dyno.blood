@@ -26,6 +26,7 @@ fn dyno_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails 
     if pin_id == 0 || pin_id > w.link_count || w.links[pin_id - 1].kind != PIN {
         fail Invalid { why: "choose a pin on this machine" }
     }
+    if controlled(w, pin_id) { fail Invalid { why: "disconnect the relay before driving this pin manually" } }
     let schedule: Vec<Setting> = []
     let duration = 0u64
     let format = ""

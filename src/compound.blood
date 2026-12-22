@@ -6,6 +6,11 @@ fn shift_origin(mut w: World, id: u64, local: V) {
             w.parts[k].shape.at = minus(w.parts[k].shape.at, local)
         }
     }
+    for k in 0..w.relay_count {
+        if w.relays[k].kind != SWITCH && w.relays[k].target == id {
+            w.relays[k].a = minus(w.relays[k].a, local)
+        }
+    }
     for k in 0..w.link_count {
         if w.links[k].a == id { w.links[k].a_local = minus(w.links[k].a_local, local) }
         if w.links[k].b == id { w.links[k].b_local = minus(w.links[k].b_local, local) }
