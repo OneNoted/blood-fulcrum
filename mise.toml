@@ -27,3 +27,6 @@ run = "python3 tools/world.py"
 
 [tasks.test-links]
 run = "python3 tools/linkage.py"
+
+[tasks.test-drives]
+run = "python3 tools/drives.py"

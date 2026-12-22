@@ -1,0 +1,42 @@
+namespace fulcrum
+
+fn shift_origin(mut w: World, id: u64, local: V) {
+    for k in 0..w.size {
+        if w.parts[k].owner == id {
+            w.parts[k].shape.at = minus(w.parts[k].shape.at, local)
+        }
+    }
+    for k in 0..w.link_count {
+        if w.links[k].a == id { w.links[k].a_local = minus(w.links[k].a_local, local) }
+        if w.links[k].b == id { w.links[k].b_local = minus(w.links[k].b_local, local) }
+    }
+}
+
+fn add_mass(mut w: World, id: u64, shape: Shape, density: f64) {
+    let b = w.bodies[id]
+    let m = properties(shape, density)
+    let old_mass = 1.0 / b.inv_mass
+    let mass = old_mass + m.mass
+    let d = minus(shape.at, b.at)
+    let centre = plus(b.at, scaled(d, m.mass / mass))
+    let inertia = 1.0 / b.inv_inertia + m.inertia + dot(d, d) * old_mass * m.mass / mass
+    shift_origin(mut w, id, to_local(b, centre))
+    w.bodies[id].at = centre
+    w.bodies[id].v = speed_at(b, centre)
+    w.bodies[id].inv_mass = 1.0 / mass
+    w.bodies[id].inv_inertia = 1.0 / inertia
+}
+
+pub fn attach(mut w: World, id: u64, s: Shape, density: f64, surface: Surface) -> bool {
+    if id == 0 || id > w.count || w.size == MAX_PARTS || density < 0.0 { return false }
+    if s.half.x <= 0.0 || s.half.y <= 0.0 { return false }
+    if (w.bodies[id].inv_mass == 0.0) != (density == 0.0) { return false }
+    if density > 0.0 { add_mass(mut w, id, s, density) }
+    let b = w.bodies[id]
+    let local = Shape {
+        at: to_local(b, s.at), half: s.half, round: s.round, axis: unturn(direction(b.angle), s.axis),
+    }
+    w.parts[w.size] = Part { owner: id, shape: local, density: density, surface: surface }
+    w.size += 1
+    true
+}

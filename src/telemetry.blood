@@ -38,6 +38,10 @@ fn table_text(w: World, c: Solver) -> str {
         let link = w.links[i]
         let load = load_at(w, c, i)
         out.push("\nLink ${i + 1}   ${link.a} to ${link.b}   ${reading(load.error)} m   ${reading(norm(load.force))} N")
+        if link.torque > 0.0 || link.kind == GEAR || link.kind == SLIDE {
+            out.push("   ${reading(load.torque)} N·m")
+        }
+        if link.kind == SLIDE || link.kind == GEAR { out.push("   ${reading(load.angle_error)} rad") }
     }
     let sum = totals(w)
     out.push("\nKinetic ${reading(sum.kinetic)} J    potential ${reading(sum.potential)} J")

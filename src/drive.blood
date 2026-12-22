@@ -1,0 +1,100 @@
+namespace fulcrum
+
+const SLIDE: u64 = 5
+const GEAR: u64 = 6
+
+pub fn drive(mut w: World, id: u64, speed: f64, torque: f64) -> bool {
+    if id == 0 || id > w.link_count || torque < 0.0 { return false }
+    if w.links[id - 1].kind != PIN { return false }
+    w.links[id - 1].speed = speed
+    w.links[id - 1].torque = torque
+    true
+}
+
+pub fn guide(mut w: World, a: u64, b: u64, at: V, axis: V) -> u64 {
+    let length = norm(axis)
+    if !allowed(w, a, b) || length < EPS { return 0 }
+    let left = w.bodies[a]
+    let right = w.bodies[b]
+    insert_link(mut w, Link {
+        kind: SLIDE, a: a, b: b, phase: right.angle - left.angle,
+        axis: unturn(direction(left.angle), scaled(axis, 1.0 / length)),
+        a_local: to_local(left, at), b_local: to_local(right, at),
+    })
+}
+
+pub fn gear(mut w: World, a: u64, b: u64, ratio: f64) -> u64 {
+    if !allowed(w, a, b) || ratio.abs() < EPS { return 0 }
+    if w.bodies[a].inv_inertia == 0.0 || w.bodies[b].inv_inertia == 0.0 { return 0 }
+    insert_link(mut w, Link {
+        kind: GEAR, a: a, b: b, ratio: ratio, phase: w.bodies[a].angle + ratio * w.bodies[b].angle,
+    })
+}
+
+fn angular_error(a: Body, b: Body, link: Link) -> f64 {
+    if link.kind == GEAR { return a.angle + link.ratio * b.angle - link.phase }
+    if link.kind == SLIDE { return b.angle - a.angle - link.phase }
+    0.0
+}
+
+fn drive_motor(mut a: Body, mut b: Body, link: Link, mut j: JointStep) {
+    let cap = link.torque * DT
+    let acceleration = link.speed - (b.spin - a.spin)
+    let push = acceleration / (a.inv_inertia + b.inv_inertia)
+    let torque = (j.twist + push).clamp(-cap, cap)
+    a.spin -= a.inv_inertia * (torque - j.twist)
+    b.spin += b.inv_inertia * (torque - j.twist)
+    j.twist = torque
+}
+
+fn mesh_velocity(mut a: Body, mut b: Body, link: Link, mut j: JointStep) {
+    let ratio = link.ratio
+    let load = -(a.spin + ratio * b.spin) * j.inverse
+    a.spin += a.inv_inertia * load
+    b.spin += b.inv_inertia * load * ratio
+    j.twist += load * ratio
+}
+
+fn mesh_position(mut a: Body, mut b: Body, link: Link) {
+    let ratio = link.ratio
+    let load = -angular_error(a, b, link) / (a.inv_inertia + sq(ratio) * b.inv_inertia)
+    a.angle += a.inv_inertia * load
+    b.angle += b.inv_inertia * load * ratio
+}
+
+fn slide_axis(a: Body, link: Link) -> V { perp(turn(direction(a.angle), link.axis)) }
+
+fn slide_matrix(a: Body, b: Body, link: Link, mut j: JointStep) {
+    let n = slide_axis(a, link)
+    j.axis = n
+    let u = minus(j.q, a.at)
+    let v = minus(j.q, b.at)
+    let m = mobility(a, b, u, v, n)
+    let angular = a.inv_inertia + b.inv_inertia
+    let coupling = a.inv_inertia * wedge(u, n) + b.inv_inertia * wedge(v, n)
+    let determinant = m * angular - sq(coupling)
+    j.xx = angular / determinant
+    j.yy = m / determinant
+    j.xy = -coupling / determinant
+}
+
+fn slide_velocity(mut a: Body, mut b: Body, mut j: JointStep) {
+    let speed = point_speed(a, b, j.q, j.axis)
+    let components = decompose(j, xy(-speed, a.spin - b.spin))
+    let load = scaled(j.axis, components.x)
+    reaction(mut a, mut b, j.q, j.q, load)
+    a.spin -= components.y * a.inv_inertia
+    b.spin += components.y * b.inv_inertia
+    j.total = plus(j.total, load)
+    j.twist += components.y
+}
+
+fn slide_position(mut a: Body, mut b: Body, link: Link, j: JointStep) {
+    let lateral = dot(minus(j.p, j.q), j.axis)
+    let components = decompose(j, xy(lateral, -angular_error(a, b, link)))
+    let load = scaled(j.axis, components.x)
+    displace(mut a, a.at, j.q, scaled(load, -1.0))
+    displace(mut b, b.at, j.q, load)
+    a.angle -= components.y * a.inv_inertia
+    b.angle += components.y * b.inv_inertia
+}

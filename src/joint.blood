@@ -5,6 +5,7 @@ copy struct JointStep {
     q: V = V {},
     axis: V = V {},
     total: V = V {},
+    twist: f64 = 0.0,
     drag: f64 = 0.0,
     bias: f64 = 0.0,
     inverse: f64 = 0.0,
@@ -36,6 +37,10 @@ fn joint_frame(a: Body, b: Body, link: Link) -> JointStep {
     let j = JointStep { p: p, q: q }
     if link.kind == PIN {
         pin_matrix(a, b, u, v, mut j)
+    } else if link.kind == SLIDE {
+        slide_matrix(a, b, link, mut j)
+    } else if link.kind == GEAR {
+        j.inverse = 1.0 / (a.inv_inertia + sq(link.ratio) * b.inv_inertia)
     } else {
         let d = minus(q, p)
         let length = norm(d)
@@ -88,9 +93,17 @@ fn solve_links(mut w: World, mut c: Solver) -> f64 {
         let a = w.bodies[link.a]
         let b = w.bodies[link.b]
         let relative = minus(speed_at(b, j.q), speed_at(a, j.p))
-        let load = joint_impulse(link, j, relative)
-        reaction(mut a, mut b, j.p, j.q, load)
-        c.joints[i].total = plus(j.total, load)
+        if link.kind == GEAR { mesh_velocity(mut a, mut b, link, mut j) }
+        else if link.kind == SLIDE { slide_velocity(mut a, mut b, mut j) }
+        else {
+            let load = joint_impulse(link, j, relative)
+            reaction(mut a, mut b, j.p, j.q, load)
+            j.total = plus(j.total, load)
+            if link.torque > 0.0 { drive_motor(mut a, mut b, link, mut j) }
+        }
+        error = error.max((a.spin - w.bodies[link.a].spin).abs())
+        error = error.max((b.spin - w.bodies[link.b].spin).abs())
+        c.joints[i] = j
         w.bodies[link.a] = a
         w.bodies[link.b] = b
         let now = minus(speed_at(b, j.q), speed_at(a, j.p))
@@ -100,7 +113,9 @@ fn solve_links(mut w: World, mut c: Solver) -> f64 {
 }
 
 fn close_link(mut a: Body, mut b: Body, link: Link) {
+    if link.kind == GEAR { mesh_position(mut a, mut b, link); return }
     let j = joint_frame(a, b, link)
+    if link.kind == SLIDE { slide_position(mut a, mut b, link, j); return }
     let delta = minus(j.q, j.p)
     let load = V {}
     if link.kind == PIN {

@@ -46,6 +46,22 @@ The solver interleaves contact and joint impulses. Pin corrections invert a two-
 
 Call `load_at(w, c, id - 1)` after a step. The force on B is the accumulated impulse divided by the fixed timestep. For a pin the error is the distance between the anchor points. For a rod or a spring it is extension, signed for compression. A cable reports positive stretch only.
 
+## Compound bodies
+
+Use `attach(mut w, id, shape, density, surface)` to add another world-space shape to an existing body. All shapes must be fixed or all must have positive density. The function returns false on failure and keeps the machine intact. New parts can have their own surface material. A solid owns every one of its shapes and never collides with itself.
+
+For a moving body, attach recalculates mass and inertia about the new common centre by the parallel axis theorem. It moves the local shape offsets and link anchors so they stay in place. The outer shape's velocity field is preserved. Joining parts is an assembly operation. Overlapping material contributes once for each shape.
+
+## Powered motion
+
+Turn a pin into a motor with `drive(mut w, link_id, speed, torque)`. Speed is the target angular velocity of B relative to A in rad/s. The accumulated angular impulse per step cannot exceed the torque limit times the timestep in either direction. A zero speed applies a brake. A zero torque leaves the pin free.
+
+`gear(mut w, a, b, ratio)` keeps angle A plus the ratio times angle B constant. Use 2 for a small input driving an output at half speed in the opposite direction, or −2 to turn the same way. Each wheel needs its own bearing. The gear transfers torque without imposing a centre distance.
+
+`guide(mut w, a, b, point, axis)` lets the point on B translate along the specified world direction. The rail turns with A, the initial relative angle is fixed and there are no end stops. Use zero for A to make a stationary guide.
+
+`load_at` reports the axial torque on B in N·m in addition to the linear force. A slide’s error is the signed lateral deviation. A gear has zero translational error. The `angle_error` field measures the remaining phase or angle error in radians.
+
 ## Limits
 
 There is room for 48 bodies, 80 fixtures, 48 links and 144 simultaneous contact pairs. The first pairs in fixture order are solved. The remainder count appears in `c.omitted`. Detecting a contact is discrete. A fast object can tunnel through thin geometry between samples. Keep displacements small compared with the narrowest part. There is no implicit floor or world boundary.

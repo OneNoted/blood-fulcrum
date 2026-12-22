@@ -15,6 +15,11 @@ pub copy struct Link {
     rest: f64 = 0.0,
     stiffness: f64 = 0.0,
     damping: f64 = 0.0,
+    speed: f64 = 0.0,
+    torque: f64 = 0.0,
+    ratio: f64 = 0.0,
+    phase: f64 = 0.0,
+    axis: V = V {},
 }
 
 pub copy struct Load {
@@ -23,6 +28,8 @@ pub copy struct Load {
     right: V,
     error: f64,
     force: V,
+    torque: f64,
+    angle_error: f64,
 }
 
 fn allowed(w: World, a: u64, b: u64) -> bool {
@@ -73,7 +80,11 @@ pub fn load_at(w: World, c: Solver, index: u64) -> Load {
     let p = to_world(w.bodies[j.a], j.a_local)
     let q = to_world(w.bodies[j.b], j.b_local)
     let error = norm(minus(q, p)) - j.rest
+    if j.kind == SLIDE { error = dot(minus(q, p), slide_axis(w.bodies[j.a], j)) }
+    if j.kind == GEAR { error = 0.0 }
     Load {
+        torque: c.joints[index].twist / DT,
+        angle_error: angular_error(w.bodies[j.a], w.bodies[j.b], j),
         kind: j.kind, left: p, right: q, force: scaled(c.joints[index].total, 1.0 / DT),
         error: if j.kind == CABLE { error.max(0.0) } else { error },
     }

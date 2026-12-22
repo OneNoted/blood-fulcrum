@@ -1,0 +1,66 @@
+namespace fulcrum
+
+fn motor_bench() -> World {
+    let w = World {}
+    let p = xy(0.0, 3.0)
+    place(mut w, box_shape(p, 2.0, 1.0, 0.0), 3.0, Surface {})
+    let hinge = pin(mut w, 0, 1, p)
+    drive(mut w, hinge, 4.0, 5.0)
+    w
+}
+
+fn reducer() -> World {
+    let w = World {}
+    let p = xy(-1.3, 3.0)
+    let q = xy(0.95, 3.0)
+    place(mut w, disc(p, 0.75), 2.5, Surface {})
+    place(mut w, disc(q, 1.5), 1.0, Surface {})
+    let hinge = pin(mut w, 0, 1, p)
+    pin(mut w, 0, 2, q)
+    gear(mut w, 1, 2, 2.0)
+    drive(mut w, hinge, 5.0, 20.0)
+    w
+}
+
+fn piston_press() -> World {
+    let w = World { gravity: V {} }
+    let shaft = xy(-2.0, 3.0)
+    let crank = plus(shaft, xy(0.8, 0.0))
+    let ram = plus(crank, xy(3.2, 0.0))
+    place(mut w, disc(shaft, 1.0), 2.4, Surface {})
+    place(mut w, box_shape(scaled(plus(crank, ram), 0.5), 3.44, 0.24, 0.0), 1.5, Surface {})
+    place(mut w, box_shape(ram, 1.1, 1.25, 0.0), 1.5, Surface {})
+    let hinge = pin(mut w, 0, 1, shaft)
+    drive(mut w, hinge, 3.0, 90.0)
+    pin(mut w, 1, 2, crank)
+    pin(mut w, 2, 3, ram)
+    guide(mut w, 0, 3, ram, xy(1.0, 0.0))
+    w
+}
+
+fn eccentric() -> World {
+    let w = World {}
+    let hub = xy(-0.2, 3.3)
+    let rim = plus(hub, xy(1.35, 0.0))
+    let id = place(mut w, disc(hub, 0.62), 3.0, Surface {})
+    let hinge = pin(mut w, 0, id, hub)
+    attach(mut w, id, box_shape(plus(hub, xy(0.6, 0.0)), 1.5, 0.3, 0.0), 2.0, Surface {})
+    attach(mut w, id, disc(rim, 0.42), 5.0, Surface {})
+    drive(mut w, hinge, -4.0, 68.0)
+    w
+}
+
+fn turnstile() -> World {
+    let w = World {}
+    table(mut w)
+    let hub = xy(0.0, 2.1)
+    let arm = material(0.33, 0.5)
+    let id = place(mut w, box_shape(hub, 3.6, 0.22, 0.0), 2.0, arm)
+    attach(mut w, id, box_shape(hub, 3.6, 0.22, PI * 0.5), 2.0, arm)
+    let joint = pin(mut w, 0, id, hub)
+    drive(mut w, joint, -2.0, 110.0)
+    for i in 0..4 {
+        place(mut w, disc(xy(-1.2, 4.0 + 0.74 * i.to_f64()), 0.32), 1.8, arm)
+    }
+    w
+}

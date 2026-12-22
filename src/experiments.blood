@@ -79,6 +79,11 @@ fn experiment(name: str) -> World fails { Invalid } {
         "spring" => oscillator(),
         "chain" => hanging_chain(),
         "bridge" => footbridge(),
+        "drive" => motor_bench(),
+        "gears" => reducer(),
+        "press" => piston_press(),
+        "eccentric" => eccentric(),
+        "turnstile" => turnstile(),
         _ => fail Invalid { why: "unknown experiment, use --help for the list" },
     }
 }
