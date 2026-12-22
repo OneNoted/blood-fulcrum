@@ -12,7 +12,23 @@ The geared feed is already set up. The orange pinion turns the larger wheel in t
 4. Drag the orange cursor on the plot to an earlier instant. The next Run starts a new branch of the recording. CSV downloads time and value for each sample currently on the plot.
 5. Click the machine name at the top to open the library. Every thumbnail is drawn from its plan.
 
-The recorder keeps the last eight seconds at four-tick intervals, plus the current pose. The left arrow moves to the previous recorded pose. The right arrow moves forward in the recording or advances one physics tick at its end. Home always returns to the original design. An instantaneous push updates the sample at its tick.
+The recorder keeps the last eight seconds at four-tick intervals, plus the current pose and ticks with swept impacts. The left arrow moves to the previous recorded pose. The right arrow moves forward in the recording or advances one physics tick at its end. Home always returns to the original design. An instantaneous push updates the sample at its tick.
+
+## Aim a disc
+
+Open **High speed → Bank shot** in the library and press **A**. The first shot passes through a narrow gate on the far right. Try reaching it with fewer contacts.
+
+![A launch preview showing a five-contact path through a one-way beam](bank.png)
+
+Click or drag on the board to point the orange velocity arrow. Every metre between the disc centre and the pointer sets 5 m/s, up to 100 m/s. Use the Launch table fields to fine-tune speed, angle and spin. On a small screen, tap the speed readout to see these controls.
+
+The dotted path predicts up to two seconds of play. Small rings are 0.1 s apart. Numbered discs show the centre at each rebound, orange points mark the contacts and the translucent disc shows the preview endpoint. Nearby labels can be omitted. The preview uses a copy of the complete machine including gravity, spinning surfaces, sensors and relay outputs. It stops early at the 256-point limit or a saturated tick.
+
+Press Space or click **Launch** to save the settings in the plan and run. Escape cancels the preview. Launching enables [continuous flight](engine.md#continuous-flight). The Environment panel can also switch flight on and off. Flight follows free discs against fixed surfaces and each other. Choose an unlinked, moving disc with no extra shapes.
+
+Click the impact count on the drawing. The log shows up to 32 recent collisions in reverse time order. Click a row to pause on its tick. A ring shows the contact point. The CSV button here saves every impact in the last eight seconds up to the playhead. The separate CSV under the graph saves just the selected signal. Rewinding and running again replaces the later history.
+
+Try **Peg board** to land a disc in the centre pocket, **Carom** to strike a triangular cluster or **Echo** for a passage with multiple impacts per tick. Run `mise run test-shots` for trajectory, replay, download and touch checks.
 
 ## Build a rotor
 
@@ -68,7 +84,7 @@ You can also run the exported design with `mise run run -- run my-machine.fcm 12
 | B, C, G | Box, disc, ground |
 | P, M, R, S, L, I, K | Pin, motor, rod, spring, cable, slide, gear |
 | F, −, + | Fit the current machine, zoom out, zoom in |
-| O, N, Ctrl+S or ⌘S | Work orders, new machine, open plan editor |
+| A | Aim a free disc in the workshop |\n| O, N, Ctrl+S or ⌘S | Work orders, new machine, open plan editor |
 | Ctrl+Z, Ctrl+Shift+Z | Undo and redo, also available with ⌘ |
 | Delete, Escape, ? | Remove the selected component, return to Select, open help |
 

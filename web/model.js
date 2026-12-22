@@ -3,6 +3,7 @@ const ui={
     selection:{kind:"world",id:0}, tab:"properties", tool:"select", join:0, snap:true,
     run:false, speed:1, carry:0, last:0, drag:null, hover:null, dirty:true,
     layers:{grid:true,labels:true,trails:false,contacts:false,velocity:false,forces:false},
+    impacts:[], aim:null, marker:null,
     events:[], samples:[], cursor:0, signal:{metric:4,id:0},
     undo:[], redo:[], scope:true, noticeTimer:0,
 }
@@ -49,16 +50,18 @@ function record() {
     const list=ui.samples
     if(ui.cursor<list.length-1) {
         list.length=ui.cursor+1
+        ui.impacts=ui.impacts.filter(ev=>ev[0]<=state[1])
         if(ui.events.length) ui.events=ui.events.filter(ev=>ev[0]<=state[1])
     }
     const latest=list.at(-1)?.frame[1]
-    if(latest===state[1]||(latest%4&&latest<state[1]&&state[1]-latest<=4)) list.pop()
+    if(latest===state[1]||(latest%4&&!list.at(-1)?.frame[5237]&&latest<state[1]&&state[1]-latest<=4)) list.pop()
     list.push({frame:state.slice(),trial:ui.order?card.slice():null,reading:capture(state,ui.signal)})
     while(list.length>1&&state[1]-list[0].frame[1]>960) list.shift()
     ui.cursor=list.length-1
 }
 function review(cursor) {
     running(false)
+    ui.marker=null
     ui.cursor=clamp(cursor,0,ui.samples.length-1)
     state.set(ui.samples[ui.cursor].frame)
     if(ui.order) card.set(ui.samples[ui.cursor].trial)
@@ -69,20 +72,22 @@ function runFor(ticks) {
     let todo=ticks
     while(todo>0) {
         if(ui.order&&card[112]) { running(false); break }
-        const n=state[5232]?1:Math.min(todo,4-state[1]%4)
+        const n=state[5232]||state[5234]?1:Math.min(todo,4-state[1]%4)
         const grip=ui.drag?.type==="pull"&&ui.drag.end?ui.drag:null
         if(ui.cursor<ui.samples.length-1) {
             ui.samples.length=ui.cursor+1
             ui.events=ui.events.filter(ev=>ev[0]<=state[1])
+            ui.impacts=ui.impacts.filter(ev=>ev[0]<=state[1])
         }
+        ui.marker=null
         if(tickWorld(n,grip)) {
             running(false)
             notice("Simulation stopped. Rewind and lower the speed or load.")
             break
         }
-        if(state[5232]) {
-            captureEvents()
-            if(!state[1]||state[1]%4===0||n===todo||ui.order&&card[112]) record()
+        if(state[5232]||state[5234]) {
+            if(state[5232]) captureEvents()
+            if(!state[1]||state[1]%4===0||state[5237]||n===todo||ui.order&&card[112]) record()
         } else record()
         if(ui.order&&card[112]) { finishAttempt(); break }
         todo-=n
@@ -102,12 +107,15 @@ function rewind() {
     if(ui.order) { card.set(ui.order.initial); ui.order.dismissed=false }
     ui.samples=[]
     ui.events=[]
+    ui.impacts=[]
+    ui.marker=null
     ui.cursor=0
     record()
     ui.dirty=true
     syncControls()
 }
 function advanceFrame() {
+    if(aiming()&&!launchShot(false)) return
     running(false)
     if(ui.cursor<ui.samples.length-1) review(ui.cursor+1)
     else runFor(1)
@@ -123,6 +131,8 @@ function openDesign(doc,{remember=false,fit=true,focus=false,preload=0,run=false
     }
     clearTimeout(ui.noticeTimer)
     $("notice").hidden=true
+    if(ui.tab==="aim"||ui.tab==="impacts") ui.tab="properties"
+    ui.aim=null
     loadAssignment(built.order,doc)
     ui.source=doc.source
     ui.name=doc.name.trim().slice(0,48)||"Untitled"

@@ -1,0 +1,27 @@
+#flightBar { display:flex; position:absolute; z-index:2; left:50%; top:17px; transform:translateX(-50%); background:var(--ink,#193331); border:1px solid #193331; box-shadow:0 2px 3px #1f38321c; padding:2px; border-radius:6px; gap:3px }
+#flightBar button { min-height:30px; height:30px; font-size:12px; color:#fff9dd; padding:0 11px; white-space:nowrap }
+#flightBar #flightTool { color:#193331; background:#ff8b55; font-weight:700 }
+#flightBar #flightData { font:600 11px var(--mono) }
+#flightBar #flightData:hover { background:#29534d }
+#flightBar #flightData.warn { background:#b64221 }
+#aimTools { display:grid; gap:16px; margin:15px 0 20px }
+#aimTools>div { display:flex; gap:9px }
+#aimTools select { min-width:0; flex:1 }
+#aimTools label { display:grid; gap:5px; font-size:12px }
+#aimTools label span { display:grid; gap:9px; grid-template-columns:1fr 72px 32px; align-items:center }
+#aimTools input[type=range] { width:100%; min-width:20px; padding:0; height:18px; accent-color:#0b7969 }
+#aimTools input[type=number] { width:100%; font:600 13px var(--mono); appearance:textfield; padding:0 5px; text-align:right; min-width:0; height:31px }
+#aimTools small { color:#5a645e; font-size:11px }
+.impactHead { display:flex; justify-content:space-between; align-items:center; gap:5px; font:11px var(--mono); margin:12px 0 }
+.impactHead b { font-size:13px }
+.impactItem { font:11px var(--mono); display:flex; align-items:center; justify-content:space-between; padding:9px 3px; border-top:1px solid var(--rule); width:100%; gap:4px; white-space:nowrap; border-radius:0 }
+.impactItem[aria-pressed=true] { background:#c9e6d9 }
+.impactItem b { width:18px; line-height:18px; text-align:center; background:#193331; color:#fcfbf2; border-radius:50% }
+#previewResult { margin-top:21px }
+@media (max-width:1190px) {
+    #flightBar { top:60px }
+}
+@media (max-width:600px), (max-height:510px) {
+    #flightBar { top:49px; padding:1px }
+    #flightBar button { min-height:26px; height:26px; padding:0 8px }
+}

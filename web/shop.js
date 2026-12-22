@@ -18,6 +18,7 @@ function paint() {
     drawBench()
     drawGraph()
     updateInspector()
+    updateFlight()
     if(ui.order) updateAssignment()
     $("clock").querySelector("span").textContent=(state[1]/120).toFixed(2)+" s"
     $("previous").disabled=!ui.cursor
@@ -30,6 +31,7 @@ function boot() {
     bindGraph()
     bindFiles()
     bindJobs()
+    bindShots()
     resize()
     const draft=localDraft(), reduce=matchMedia("(prefers-reduced-motion: reduce)").matches
     const result=openDesign(draft||designOf(library[0][1][0]),{focus:true,preload:draft?0:432,run:!draft&&!reduce})

@@ -54,6 +54,16 @@ Gravity changes speed by half a step before flight and half a step after. Within
 
 `mise run test-flight` compares the solver to straight lines across reflected copies of a table, two-body momentum equations and a narrow channel with known impact times.
 
+## Forecast a launch
+
+`forecast(w, id, velocity, spin, steps)` runs the entire machine in a copy with flight on. Pick a body for which `free_disc(w, id)` is true. Read `samples[0..count]` of the resulting `Trajectory` when `valid` is true. Impact rows carry a nonzero part number. Check `full` and `stalled` before using the endpoint. The [preview format](wasm.md#trajectory-preview) lists bounds and units.
+
+```sh
+mise run run -- aim @examples/bank.fcm 1 -14.67 16.8 0 120
+```
+
+This CSV uses seconds. The rows with a nonzero part number show five contacts before the end of the first second.
+
 ## Diagnostics
 
 After `tick(mut w, mut c)` the solver holds the contacts from the last velocity solve, prior to positional correction. `c.tested` counts narrow-phase calls. `c.contacts[0..c.count]` identifies the two bodies and fixtures, impulses and pre-correction depths. A normal pointing from A towards B means that a positive impulse moves B along that normal. Call `detect(w, mut c)` to query the current pose without stepping. This replaces the last contact list.

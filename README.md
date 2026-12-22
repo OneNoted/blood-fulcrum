@@ -10,6 +10,8 @@ After the [initial setup](#build), use `mise run workshop` with Node.js 22 or ne
 
 Click the machine name for the library or **+** to draw a new assembly. Drag a running part to pull it, change a drive in the inspector or scrub back through the live trace. **Plan** opens portable text designs. See [the bench guide](docs/workshop.md) for construction, controls, measurements and file exchange.
 
+Choose **High speed → Bank shot** in the library and press **A**. Aim a disc, [preview its rebounds](docs/workshop.md#aim-a-disc) and inspect the impact times after launch.
+
 Press **O** for the [job board](docs/orders.md). Build a bumper, swing a pendulum or automate a hoist. You can turn any instrumented machine into a new puzzle and share it as a single file.
 
 Press **D** to draw a sensor and wire it to a motor, jet or kicker. Open **Automation** in the library for working examples. The [wiring guide](docs/workshop.md#wire-a-machine) walks through a reversible carriage and a spring-loaded cutout.

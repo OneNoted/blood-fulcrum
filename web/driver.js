@@ -2,7 +2,7 @@ const e = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(e
 const count=e.automation_words()
 const alloc=n=>e.blood_alloc(n,8)
 const runningFrame=alloc(8*count), spareFrame=alloc(8*count)
-const planStore=alloc(65536), errors=alloc(12), result=alloc(1158*8)
+const planStore=alloc(65536), errors=alloc(12), result=alloc(1796*8)
 const cardSize=e.order_words()
 const scorePtr=alloc(8*cardSize),scratchScore=alloc(8*cardSize),reference=alloc(65536)
 const card=new Float64Array(e.memory.buffer,scorePtr,cardSize)
@@ -12,7 +12,7 @@ const state=new Float64Array(e.memory.buffer,runningFrame,count)
 const scratch=new Float64Array(e.memory.buffer,spareFrame,count)
 const textBuffer=new Uint8Array(e.memory.buffer,planStore,65536)
 const diagnostic=new Uint32Array(e.memory.buffer,errors,3)
-const work=new Float64Array(e.memory.buffer,result,1158)
+const work=new Float64Array(e.memory.buffer,result,1796)
 const errorTypes=["","Start with one ‘fulcrum 1 BASE’ header, using 0 to 16.","Unknown instruction.","Wrong number of values.","Expected a decimal number.","Value outside the working range.","Check the selected bodies, materials or joints.","The machine is at capacity.","Limit the plan to 65,536 bytes.",
     "Check the deadline, budget, targets, stock and build marker.","Check each goal and guard sensor.","That part is locked or unavailable in this order.",
     "Over budget. Remove a part or choose cheaper stock.","Check the part size and power limits.","The supplied machine or work order has changed."]
@@ -56,6 +56,7 @@ function fitBox(frame) {
 }
 function tickWorld(ticks,pull) {
     if(ui.order) return e.advance_order(runningFrame,count,scorePtr,cardSize,ticks)
+    if(state[5234]) return flightStep(pull)
     if(!pull) return e.run_ticks(runningFrame,count,ticks)
     return e.drag_ticks(runningFrame,count,ticks,pull.id,pull.lx,pull.ly,pull.end.x,pull.end.y)
 }

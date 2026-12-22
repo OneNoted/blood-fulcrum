@@ -196,6 +196,7 @@ function drawBench() {
     drawMotion(c,state,view)
     callouts(c,state,view)
     if(ui.hover?.selection&&ui.tool==="select"&&!ui.drag) highlight(c,state,view,ui.hover.selection,true)
-    if(ui.tab!=="job") highlight(c,state,view,ui.selection,false)
+    if(ui.tab!=="job"&&!aiming()&&ui.tab!=="impacts") highlight(c,state,view,ui.selection,false)
+    if(!ui.order) drawShot(c)
     drawGesture(c)
 }

@@ -128,7 +128,7 @@ await inGame(async app=>{
     await press("#library")
     await saveShot("library")
     let examples=0
-    for(const [group,count] of [8,7,7,4].entries()) {
+    for(const [group,count] of [8,7,7,4,4].entries()) {
         for(let i=0;i<count;i++) {
             if(examples) await press("#library")
             await press('[data-group="'+group+'"]')

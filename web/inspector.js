@@ -21,6 +21,7 @@ function bodyPanel(id) {
     return titleBlock(glyph,name+" "+pair(id),`Body ${pair(owner)} · ${n>1?n+" shapes":fixed?"fixed":"moving"}`,"green")
         +pairReadings(["Centre X","x","m"],["Centre Y","y","m"])
         +(fixed?"":pairReadings(["Mass","mass","kg"],["Speed","speed","m/s"]))
+        +(!ui.order&&round&&!fixed&&e.can_aim(runningFrame,count,owner)?'<div class="commands">'+action("aim","Aim + preview","push","green")+'</div>':"")
         +group("Position",field("x","Centre X",f[b],"m"),field("y","Centre Y",f[b+1],"m"),field("angle","Angle",f[b+2]*DEG,"°",5,-100000,100000))
         +group("Shape",...size,...material,field("bounce","Bounce",f[p+9],"",.05,0,1),field("grip","Grip",f[p+10],"",.05,0,5))
         +(fixed?"":group("Launch",field("vx","Speed X",f[b+3],"m/s"),field("vy","Speed Y",f[b+4],"m/s"),field("spin","Spin",f[b+5],"rad/s")))
@@ -60,6 +61,7 @@ function worldPanel() {
     return titleBlock("settings","Environment",state[2]+" bodies · "+state[4]+" links","green")
         +pairReadings(["Kinetic","kinetic","J"],["Elastic","elastic","J"])
         +pairReadings(["Potential","potential","J"],["Contacts","contacts",""])
+        +(!ui.order?flightControl():"")
         +group("Gravity",field("gx","Gravity X",ui.start[5],"m/s²"),field("gy","Gravity Y",ui.start[6],"m/s²"))
         +`<div class="commands">${action("earth","Earth")}${action("zero","Zero gravity")}</div>`
         +'<p class="note">Position and speed use metres and seconds. Positive angles turn counterclockwise. Frame 0 is fixed.</p>'
@@ -90,6 +92,11 @@ function renderPanel() {
     $("parts").setAttribute("aria-pressed",String(list))
     $("total").textContent=state[3]+state[4]
     const panels={part:bodyPanel,link:linkPanel,sensor:sensorPanel,relay:relayPanel,world:worldPanel}
+    if(ui.tab==="aim"||ui.tab==="impacts") {
+        renderShotPanel(box)
+        ui.dirty=true
+        return
+    }
     const html=job?assignmentPanel():list?partsPanel():circuit?circuitPanel():panels[kind](id)
     box.innerHTML=list||circuit||job?html:'<form id="fields">'+html+'<button id="submit" class="green" type="submit" hidden>Apply changes</button></form>'
     box.scrollTop=0
@@ -130,6 +137,7 @@ function applyFields(event) {
     else $("submit").hidden=true
 }
 function editAction(op) {
+    if(!ui.order&&shotAction(op)) return
     if(ui.order&&orderAction(op)) return
     if(circuitAction(op)) return
     const {id,kind}=ui.selection
@@ -162,8 +170,8 @@ function bindInspector() {
         if(target.dataset.kind) selectItem(selected(target.dataset.kind,+target.dataset.id))
         if(target.dataset.op) editAction(target.dataset.op)
     }
-    $("properties").onclick=()=>{ui.tab="properties";renderPanel()}
-    $("parts").onclick=()=>{ui.tab="parts";renderPanel()}
+    $("properties").onclick=()=>{ui.tab="properties";renderPanel();updateHint()}
+    $("parts").onclick=()=>{ui.tab="parts";renderPanel();updateHint()}
     $("circuit").onclick=showCircuit
     $("closePanel").onclick=()=>$("panel").classList.remove("open")
     $("inspect").onclick=()=>{$("panel").classList.toggle("open");ui.dirty=true}
@@ -213,7 +221,7 @@ function gauge(canvas,speed,target) {
     c.fillText(max,cx+radius,cy+15)
 }
 function updateInspector() {
-    if(ui.tab==="parts"||ui.tab==="job") return
+    if(ui.tab==="parts"||ui.tab==="job"||ui.tab==="impacts"||ui.tab==="aim") return
     if(ui.tab==="circuit") return updateCircuit()
     const {kind,id}=ui.selection
     const values={}

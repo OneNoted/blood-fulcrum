@@ -158,6 +158,14 @@ Use `flight_tick(frame, count, output, 290)` on a [flight-enabled machine](engin
 
 The extended frame itself stores the flight flag at 5234, cumulative impact and saturation counts at 5235 and 5236 and this tick’s record count at 5237. Its final impact, if any, is at 5238 through 5246. Offset 5247 is the saturation flag for this tick. Batching with `run_ticks` keeps the totals and the final tick’s measurements. No extra storage is required on frames without flight.
 
+To pull a body during flight, call `flight_pull(frame, count, body, localX, localY, targetX, targetY, output, 290)`. It advances one tick with the same grip as `drag_ticks` and produces the full impact record. Body zero releases the grip.
+
+## Trajectory preview
+
+`can_aim(frame, count, body)` returns 1 for an eligible body, 0 otherwise. `aim_path(frame, count, body, vx, vy, spin, steps, result, 1796)` forecasts between 1 and 240 ticks from the supplied pose. It overrides that disc’s velocity and enables continuous flight in a copy. Each component and spin must be between −100 and 100.
+
+The first four doubles give point count, impact count, truncation flag and saturation flag. Up to 256 rows of seven doubles follow. Each row gives elapsed time in ticks, centre X and Y, struck part number, contact X and Y and normal impulse. A part number of zero indicates a pose sample. The first pose, every other tick and the endpoint are included, with impacts inserted in order. A truncated track ends at its last complete record.
+
 ## Sweep queries
 
 `sweep_shapes(input, 16, result, 10)` takes two consecutive rows of eight doubles. Each contains the disc flag, centre X and Y, width or radius, height, angle in radians, and travel X and Y. Set the disc flag to 1 for a circle or 0 for a box. Height and angle are ignored on circles. Values must be finite and at most 100000 in magnitude. Used dimensions must be at least 0.0001 m.

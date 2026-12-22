@@ -33,11 +33,17 @@ const library=[
         ["Cutout","cutout","A latched spring load switch",1,{metric:20,id:1}],
         ["Lane reader","reader","Count three lanes through two gates",0,{metric:22,id:1}],
     ]],
+    ["High speed",[
+        ["Bank shot","bank","Find a line through the right gate",0,{metric:6,id:1}],
+        ["Peg board","peg","Land a disc in the centre pocket",0,{metric:7,id:1}],
+        ["Carom","carom","Split six neighbours with one strike",0,{metric:10,id:1}],
+        ["Echo","echo","Four hundred contacts every second",0,{metric:22,id:1}],
+    ]],
 ]
 function designOf(item) {
     const [name,index,,link,signal]=item
     return {name,source:typeof index==="number"?`fulcrum 1 ${index}\n`:examples[index],
-        selection:["shuttle","cutout","indexer","reader"].includes(index)?selected("sensor",1):link?selected("link",link):machineSelection(),signal}
+        selection:["bank","peg","carom","echo"].includes(index)?selected("part",1):["shuttle","cutout","indexer","reader"].includes(index)?selected("sensor",1):link?selected("link",link):machineSelection(),signal}
 }
 function newMachine() {
     openDesign({name:"Untitled",source:"fulcrum 1 0\n"},{remember:true,focus:true})

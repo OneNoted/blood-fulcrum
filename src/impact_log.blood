@@ -14,13 +14,21 @@ fn write_impact(hit: Impact, k: u64, mut out: [f64]) {
 
 @export
 pub fn flight_tick(mut data: [f64], mut out: [f64]) -> u32 {
+    flight_pull(mut data, 0u32, 0.0, 0.0, 0.0, 0.0, mut out)
+}
+
+@export
+pub fn flight_pull(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut out: [f64]) -> u32 {
     if out.len() < 2 + 9 * MAX_IMPACTS { return SHORT }
+    if !within(lx, 500.0) || !within(ly, 500.0) || !within(x, 10000.0) || !within(y, 10000.0) { return BAD_INPUT }
     let w = World {}
     let status = unpack(data, mut w)
     if status != OK { return status }
     if !w.flight { return BAD_INPUT }
     let c = Solver {}
-    tick(mut w, mut c)
+    if body == 0u32 {
+        tick(mut w, mut c)
+    } else if !pull(mut w, mut c, body.to_u64(), xy(lx, ly), xy(x, y), 1) { return BAD_INPUT }
     if !valid_run(w) { return BAD_STATE }
     out[0] = c.air.count.to_f64()
     out[1] = bit(c.air.stalled)

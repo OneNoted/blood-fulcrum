@@ -1,0 +1,171 @@
+import {strict as assert} from "node:assert"
+import {readFileSync} from "node:fs"
+import {e,alloc,floats,native,near} from "./engine.mjs"
+import {build,ptr,extended,state,step,mirror,other} from "./instruments.mjs"
+import {inGame} from "./browser.mjs"
+import {gestures} from "./gestures.mjs"
+
+const result=alloc(1796*8),data=floats(result,1796)
+const rows=s=>s.trim().split("\n").slice(1).map(s=>s.split(",").map(Number))
+const csv=(cmd,name,n)=>native(cmd,"@examples/"+name+".fcm",n)
+const examples=["bank","peg","carom","echo"]
+let points=0,turns=0
+for(const table of examples) {
+    const file="examples/"+table+".fcm",plan=readFileSync(file,"utf8")
+    build(plan)
+    const saved=state.slice()
+    assert.equal(e.can_aim(ptr,extended,1),1)
+    const [vx,vy,spin]=state.slice(19,22)
+    const steps=table==="echo"?30:240
+    const predicted=rows(native("aim","@"+file,1,vx,vy,spin,steps))
+    assert.equal(e.aim_path(ptr,extended,1,vx,vy,spin,steps,result,1796),0)
+    assert.deepEqual(state,saved)
+    assert.equal(data[0],predicted.length)
+    assert.equal(data[2]+data[3],0)
+    const contacts=rows(csv("impacts",table,steps)).filter(row=>row[3]===1||row[4]===1)
+    assert.equal(data[1],contacts.length)
+    for(let i=0;i<predicted.length;i++) {
+        const [seconds,x,y,id,cx,cy,push]=predicted[i]
+        for(const [k,v] of [seconds*120,x,y,id,cx,cy,push].entries()) near(data[4+7*i+k],v,table)
+        if(id) {
+            const next=contacts.shift()
+            for(const [k,v] of [[1,seconds],[5,cx],[6,cy],[9,push]]) near(next[k],v)
+            near(next[3]===1?next[4]:next[3],id)
+            near(Math.hypot(x-cx,y-cy),saved[402])
+            turns++
+        } else {
+            step(Math.round(seconds*120)-state[1])
+            near(state[16],x)
+            near(state[17],y)
+            points++
+        }
+    }
+    assert.equal(contacts.length,0)
+    other.set(saved)
+    state.set(saved)
+    for(let i=0;i<50;i++) {
+        const grip=[1,.01,0,Math.sin(.1*i),1.2]
+        assert.equal(e.flight_pull(ptr,extended,...grip,result,290),0)
+        assert.equal(e.drag_ticks(mirror,extended,1,...grip),0)
+        assert.deepEqual(other,state)
+    }
+}
+console.log(`${points} forecast positions, ${turns} impact samples and 200 grip frames reproduced.`)
+
+await inGame(async app=>{
+    const {evaluate,key,navigate}=app
+    const {read,value,pulse,ticks,view,press,put,point,drag,draw,tap,current,plan,startDownloads,download,saveShot}=gestures(app)
+    const load=async n=>{
+        await press("#library")
+        await press('[data-group="4"]')
+        await press("#libraryGrid button:nth-child("+n+")")
+    }
+    const op=action=>press("[data-op="+action+"]")
+    await pulse()
+    await startDownloads()
+    await load(1)
+    const original=await plan()
+    await op("aim")
+    assert.equal(await current(),0)
+    assert.match(await read("#previewResult"),/5 impacts/)
+    assert.equal(await plan(),original)
+    await saveShot("bank-aim")
+    await press("#flightTool")
+    await ticks(1000)
+    await press("#play")
+    assert.equal(await read("#hitCount"),"5 total")
+    assert.equal(await current(),120)
+    await saveShot("bank-impact")
+    await op("hitsCSV")
+    const actual=rows(await download("bank-shot-impacts.csv")),expected=rows(csv("impacts","bank",120))
+    assert.equal(actual.length,expected.length)
+    for(let i=0;i<actual.length;i++) expected[i].forEach((v,k)=>near(actual[i][k],v))
+    await press('[data-impact="0"]')
+    assert.equal(await current(),9)
+    assert.equal(await read("#hitCount"),"1 total")
+    await press("#play")
+    await ticks(1000)
+    await press("#play")
+    assert.equal(await current(),129)
+    assert.equal(await evaluate('document.querySelectorAll("[data-impact]").length'),rows(csv("impacts","bank",129)).length)
+    await press("#undo")
+    assert.equal(await plan(),original)
+    await key("a")
+    await pulse()
+    await put("#aim-angle",0)
+    await put("#set-speed",15)
+    await put("#aim-spin",4)
+    await put("#horizon",240)
+    await pulse()
+    assert.match(await read("#previewResult"),/Preview · 2 s/)
+    await press("#step")
+    assert.equal(await current(),1)
+    assert.match(await plan(),/velocity 1 15 0 4/)
+    await navigate()
+    await pulse()
+    assert.match(await plan(),/velocity 1 15 0 4/)
+    await load(4)
+    await press("#flightTool")
+    await put("#horizon",240)
+    assert.match(await read("#previewResult"),/256 points/)
+    await op("launch")
+    await ticks(1000)
+    await press("#play")
+    assert.equal(await read("#hitCount"),"400 total")
+    await op("hitsCSV")
+    const echo=rows(await download("echo-impacts.csv"))
+    assert.equal(echo.length,400)
+    echo.forEach((v,i)=>near(v[1],(i+.5)/400))
+    await load(3)
+    await press("#flightTool")
+    await put("#discId",3)
+    assert.equal(await value("#discId"),"3")
+    await op("cancelAim")
+    await load(2)
+    await press("#flightTool")
+    await drag(await point("#bench",.24,.4),await point("#bench",.63,.69))
+    assert(+await value("#aim-angle")<0)
+    await saveShot("peg-aim")
+    await key("Escape")
+    await pulse()
+    assert.equal(await read("#flightTool"),"Aim")
+    await press("#new")
+    await op("flight")
+    await draw("disc",0,0,.4,0)
+    await op("aim")
+    await drag(await point("#bench",.25,.25),await point("#bench",.77,.5))
+    assert(Math.abs(+await value("#aim-angle"))<.2)
+    await op("launch")
+    await ticks(100)
+    await press("#play")
+    assert.match(await plan(),/flight 1/)
+    await press("#world")
+    await op("flight")
+    assert.match(await plan(),/flight 0/)
+    assert(await evaluate('document.querySelector("#flightBar").hidden'))
+    await load(1)
+    await press("#flightTool")
+    for(const [w,h] of [[1440,900],[1191,672],[1060,640],[900,645],[810,940],[640,432],[375,768],[320,568]]) {
+        await view(w,h)
+        const ok=await evaluate(`(()=>{
+            const r=id=>document.getElementById(id).getBoundingClientRect()
+            const hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
+            const f=r("flightBar"),p=r("board")
+            return !hit(f,r("clockrow"))&&!hit(f,r("view"))&&f.left>p.left&&f.right<p.right&&f.bottom<p.bottom
+        })()`)
+        assert(ok,"aim controls "+w+"×"+h)
+    }
+    await view(375,768)
+    const aim=await point("#bench",.54,.6)
+    await tap("touchStart",[aim])
+    await tap("touchEnd",[])
+    await pulse()
+    await saveShot("bank-mobile")
+    await press("#flightData")
+    assert(await evaluate('document.getElementById("panel").classList.contains("open")'))
+    await op("launch")
+    await ticks(500)
+    await press("#play")
+    assert.equal(await current(),60)
+    console.log("Browser checked five-contact aim and replay, impact times and CSV, 400 echoes, undo, new plans, keyboard, touch and eight screen sizes.")
+},{manualClock:true})
