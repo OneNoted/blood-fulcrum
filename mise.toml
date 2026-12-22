@@ -55,3 +55,7 @@ run = "node tools/revisions.mjs"
 [tasks.test-hand]
 depends = ["wasm"]
 run = "node tools/hand.mjs"
+
+[tasks.test-scope]
+depends = ["wasm"]
+run = "node tools/scope.mjs"

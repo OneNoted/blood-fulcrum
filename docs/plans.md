@@ -72,6 +72,7 @@ When the centre of mass changes, the original world locations of the other fixtu
 
 ## Examples
 
+- [Geared feed](../examples/feed.fcm) couples two discs to a connecting rod, a guided slide and a return spring.
 - [Bell crank](../examples/bell-crank.fcm) uses two copies of a compound lever, adjusted end weights and an opposing gear pair.
 - [Steelyard](../examples/steelyard.fcm) balances unequal weights. Double the smaller density and observe the tilt.
 - [Line shaft](../examples/line-shaft.fcm) combines reversing and non-reversing gear ratios.

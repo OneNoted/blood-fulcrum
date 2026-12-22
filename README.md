@@ -61,6 +61,18 @@ Try `mise run run -- demo press 130` to inspect a slider near the end of its ret
 
 See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 
+## Trace a signal
+
+```sh
+mise run run -- scope @examples/feed.fcm x 4 720 4 > slide.csv
+mise run run -- scope drive power 1 240 8
+mise run run -- scope pendulum energy 0 360 12
+```
+
+Pick a machine, measurement, subject ID, run length and optional sampling stride. Length and stride count physics ticks. The CSV includes tick zero and the exact final tick even if the last interval is short. Use ID 0 to measure the whole machine, or supply the number of a body or link. See [measurements and units](docs/wasm.md#scope). For motor work over a whole cycle use the dynamometer below.
+
+The [geared feed](examples/feed.fcm) drives a slider against a spring. The smaller disc turns twice for each stroke out and back. Use `mise run test-scope` to compare the carriage trace with the crank and rod geometry.
+
 ## Put a drive on the dynamometer
 
 ```sh

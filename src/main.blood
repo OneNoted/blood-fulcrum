@@ -7,6 +7,10 @@ fn usage() -> str {
     s.push("\n  Free parts     throw, exchange, bounce, ramp, tower, rack")
     s.push("\n  Suspension     pendulum, cable, spring, chain, bridge")
     s.push("\n  Drives         drive, gears, press, eccentric, turnstile")
+    s.push("\n  fulcrum scope NAME METRIC ID TICKS [STRIDE]    record a CSV trace")
+    s.push("\n  Machine 0      kinetic, potential, elastic, energy, contacts")
+    s.push("\n  Body ID        x, y, vx, vy, speed, angle, spin, motion")
+    s.push("\n  Link ID        load, torque, length, error, rate, power")
     s.push("\n  fulcrum dyno NAME PIN TICKS SPEED TORQUE ... [--json|--csv]")
     s.push("\n  Use @FILE as the machine name to measure a plan.")
     s.push("\n  Repeat triples for consecutive phases in ticks, rad/s and N·m.")
@@ -58,6 +62,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { In
     let cmd = std.sys.Env.arg(0) ?? "--help"
     if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
     if cmd == "dyno" { return dyno_command()? }
+    if cmd == "scope" { return scope_command()? }
     if (cmd == "demo" || cmd == "run") && std.sys.Env.arg(4) is std.Option.None {
         let name = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
         let w = if cmd == "demo" { experiment(name)? } else { plan_file(name)? }

@@ -39,6 +39,26 @@ For a grip, capture the front body ID and local point once on pointer down. Whil
 
 `bench_kick(p, count, body, x, y, jx, jy)` delivers an instantaneous impulse in N·s at a world point. This changes momentum without advancing the clock. The contact and joint load outputs reset until the next tick. Both grip and kick reject fixed supports. Use `mise run test-hand` to compare against an independent inertia, point response and suspension calculation.
 
+## Scope
+
+`bench_sample(p, count, metric, id, out, 2)` writes simulation time in seconds and a calibrated reading into two doubles. Pass a frame produced by the engine. A bad request leaves the output untouched. The same metrics are available by name with the command-line `scope`.
+
+| Number | Metric | Subject | Reading |
+| --- | --- | --- | --- |
+| 1–4 | kinetic, potential, elastic, energy | 0 | Kinetic, gravitational, spring or total mechanical energy in J |
+| 5 | contacts | 0 | Contact pairs this tick |
+| 6–7 | x, y | Body | Centre position in m |
+| 8–9 | vx, vy | Body | Centre velocity in m/s |
+| 10 | speed | Body | Magnitude of the centre velocity in m/s |
+| 11–12 | angle, spin | Body | Angle in rad or angular velocity in rad/s |
+| 13 | motion | Body | Translation and rotation energy in J |
+| 14–15 | load, torque | Link | Reaction force magnitude in N or signed torque on the second body in N·m |
+| 16–17 | length, error | Link | Anchor separation or linear constraint error in m |
+| 18 | rate | Link | Spin of B minus spin of A in rad/s |
+| 19 | power | Pin | Instantaneous torque times relative spin in W |
+
+Load and torque are the impulse over the preceding tick divided by its duration. At tick zero no impulse has been applied. The power reading uses the speed at the end of the tick. The dynamometer integrates using the mean speed over each tick. For the meaning of error on each joint see [mechanics](engine.md).
+
 ## Machine plans
 
 Pass a [plan](plans.md) to `blueprint(bytes, byteCount, p, count, diagnostics, 3)`. Supply three writable unsigned 32-bit integers for the diagnostic. Success returns 0, zeros the diagnostic and installs the entire machine. A short frame or diagnostic returns 1 without writing. An invalid plan returns 2, leaves the original machine intact and fills the diagnostic with the one-based line, one-based byte column and reason.
