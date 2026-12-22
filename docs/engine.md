@@ -28,6 +28,22 @@ The two normal forces on a contact patch are coupled. The solver tries the solut
 
 Repeated velocity passes transmit forces through groups of touching bodies. The usual limit is 26 passes, with early exit when changes in the velocity solve fall below 5 × 10⁻⁷. Gear trains use up to 60 passes and a 10⁻¹² tolerance to resolve torque near the end of a braking phase. Position correction acts separately on penetrations beyond 0.4 mm and leaves velocities alone. These approximations can leave a small amount of sag under heavy loads.
 
+## Predict an impact
+
+`sweep(a, da, b, db)` takes two shapes and two displacement vectors in metres. The interval is closed at both ends. Each shape translates by a fraction of its displacement while its orientation stays fixed. The resulting `Sweep` gives the first contact fraction from zero to one. Check `hit` before using the fraction. Initial touching counts as a hit at zero. `overlap` marks an initial penetration deeper than the contact tolerance.
+
+The point is in world coordinates. For a face-to-face patch it is the midpoint between the two sites. The normal points from the first shape toward the second. When the shapes already overlap, the point lies between their surfaces. A disc crossing a box tests straight faces and round corner arcs. Two boxes use the common time interval of four projected spans.
+
+`cast(w, id, motion)` tries every part of body `id` against the rest of the machine at rest, skipping the body itself and directly connected neighbours. The first pair in fixture order wins ties. On a hit, `moving` and `target` are one-based part numbers and `body` identifies the other body. No joints are solved and no poses are changed.
+
+```sh
+mise run run -- sweep disc -6 0 .5 12 2 disc 5.5 0 1 -8 2 --json
+mise run run -- cast exchange 1 8 0
+mise run test-sweeps
+```
+
+The two moving discs first touch at (0.5, 1) halfway through the interval. The second command moves the first body of the exchange experiment eight metres east, holding the other one still. Contact occurs at 37.5% of the path.
+
 ## Diagnostics
 
 After `tick(mut w, mut c)` the solver holds the contacts from the last velocity solve, prior to positional correction. `c.tested` counts narrow-phase calls. `c.contacts[0..c.count]` identifies the two bodies and fixtures, impulses and pre-correction depths. A normal pointing from A towards B means that a positive impulse moves B along that normal. Call `detect(w, mut c)` to query the current pose without stepping. This replaces the last contact list.

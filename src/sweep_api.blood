@@ -1,0 +1,74 @@
+namespace fulcrum
+
+fn describe_cast(c: Sweep, json: bool) -> str {
+    if json { return std.json.encode(c) }
+    if !c.hit { return "Path clear" }
+    let kind = if c.overlap { "Initial overlap" } else { "Contact" }
+    let pair = if c.body == 0 { "" } else { "   part ${c.moving} meets part ${c.target} on body ${c.body}" }
+    "$kind at ${reading(c.fraction * 100.0)}%   point (${reading(c.point.x)}, ${reading(c.point.y)}) m   normal (${reading(c.normal.x)}, ${reading(c.normal.y)})$pair"
+}
+
+fn sweep_command() -> str needs { std.sys.Env } fails { Invalid } {
+    let a = shape_arg(1)?
+    let da = xy(scalar(a.next)?, scalar(a.next + 1)?)
+    let b = shape_arg(a.next + 2)?
+    let db = xy(scalar(b.next)?, scalar(b.next + 1)?)
+    describe_cast(sweep(a.geometry, da, b.geometry, db), as_json(b.next + 2)?)
+}
+
+fn cast_command() -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let name = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    let w = machine_input(name)?
+    let id = std.text.parse_u64(std.sys.Env.arg(2) ?? "") ?? fail Invalid { why: "expected a body number" }
+    if id == 0 || id > w.count { fail Invalid { why: "unknown body $id" } }
+    describe_cast(cast(w, id, xy(scalar(3)?, scalar(4)?)), as_json(5)?)
+}
+
+fn write_sweep(c: Sweep, mut out: [f64]) {
+    out[0] = bit(c.hit)
+    out[1] = c.fraction
+    out[2] = bit(c.overlap)
+    out[3] = c.point.x
+    out[4] = c.point.y
+    out[5] = c.normal.x
+    out[6] = c.normal.y
+    out[7] = c.moving.to_f64()
+    out[8] = c.target.to_f64()
+    out[9] = c.body.to_f64()
+}
+
+fn cast_geometry(input: [f64], k: u64) -> Shape {
+    let at = xy(input[k + 1], input[k + 2])
+    if input[k] == 1.0 { return disc(at, input[k + 3]) }
+    box_shape(at, input[k + 3], input[k + 4], input[k + 5])
+}
+
+@export
+pub fn sweep_shapes(input: [f64], mut out: [f64]) -> u32 {
+    if input.len() < 16 || out.len() < 10 { return SHORT }
+    for k in 0..16 {
+        if !within(input[k], 100000.0) { return BAD_INPUT }
+    }
+    for i in 0..2 {
+        let k = 8 * i
+        if !natural(input[k], 1) || input[k + 3] < 0.0001 ||
+           (input[k] == 0.0 && input[k + 4] < 0.0001) { return BAD_INPUT }
+    }
+    let da = xy(input[6], input[7])
+    let db = xy(input[14], input[15])
+    write_sweep(sweep(cast_geometry(input, 0), da, cast_geometry(input, 8), db), mut out)
+    OK
+}
+
+@export
+pub fn cast_body(data: [f64], id: u32, dx: f64, dy: f64, mut out: [f64]) -> u32 {
+    if out.len() < 10 { return SHORT }
+    let w = World {}
+    let status = unpack(data, mut w)
+    if status != OK { return status }
+    if id == 0u32 || id.to_u64() > w.count || !within(dx, 100000.0) || !within(dy, 100000.0) {
+        return BAD_INPUT
+    }
+    write_sweep(cast(w, id.to_u64(), xy(dx, dy)), mut out)
+    OK
+}

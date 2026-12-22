@@ -85,6 +85,8 @@ Try `mise run run -- demo bridge 175` to see the load on each pin. The JSON snap
 
 Try `mise run run -- demo press 130` to inspect a slider near the end of its return stroke. Use `mise run test-drives` to measure the crank path, motor acceleration, gear ratio and compound moment of inertia.
 
+Use `mise run run -- cast exchange 1 8 0` to measure how far the first disc can travel with the second held still. The [sweep command](docs/engine.md#predict-an-impact) accepts two independent paths and finds first contact even when they end well apart.
+
 See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 
 ## Count crossings and detect loads

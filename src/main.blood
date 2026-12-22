@@ -19,6 +19,8 @@ fn usage() -> str {
     s.push("\n  fulcrum dyno NAME PIN TICKS SPEED TORQUE ... [--json|--csv]")
     s.push("\n  Use @FILE as the machine name to measure a plan.")
     s.push("\n  Repeat triples for consecutive phases in ticks, rad/s and N·m.")
+    s.push("\n  fulcrum sweep SHAPE DX DY SHAPE DX DY [--json]    find first contact in translation")
+    s.push("\n  fulcrum cast NAME BODY_ID DX DY [--json]    test one assembly against the machine")
     s.push("\n  fulcrum contact SHAPE SHAPE [--json]     measure contact points and penetration")
     s.push("\n  fulcrum mass SHAPE DENSITY [--json]      find area, mass and moment of inertia")
     s.push("\n  fulcrum strike BODY BODY BOUNCE GRIP [--json]    solve an instantaneous impact")
@@ -77,6 +79,8 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { In
         let n = step_count(std.sys.Env.arg(2) ?? "")?
         return simulate(mut w, n, std.sys.Env.arg(3) ?? "")?
     }
+    if cmd == "cast" { return cast_command()? }
+    if cmd == "sweep" { return sweep_command()? }
     if cmd == "strike" { return strike_command()? }
     if cmd == "mass" {
         let a = shape_arg(1)?

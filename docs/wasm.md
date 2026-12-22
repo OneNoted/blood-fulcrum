@@ -151,3 +151,9 @@ A basic machine uses 5232 doubles. Use `automation_words()` for instrumented mac
 A link kind is 1 for pin, 2 for rod, 3 for cable, 4 for spring, 5 for guide and 6 for gears. The part axis is the direction of local positive x. Rotating it by a quarter turn gives local y. The disc radius fills both half extents. Read [the mechanics guide](engine.md) for signs, units, constraint behaviour and limits.
 
 Use `mise run differential` with Node.js 22 or newer to compare body states, constraint diagnostics and split runs against the native CLI.
+
+## Sweep queries
+
+`sweep_shapes(input, 16, result, 10)` takes two consecutive rows of eight doubles. Each contains the disc flag, centre X and Y, width or radius, height, angle in radians, and travel X and Y. Set the disc flag to 1 for a circle or 0 for a box. Height and angle are ignored on circles. Values must be finite and at most 100000 in magnitude. Used dimensions must be at least 0.0001 m.
+
+`cast_body(frame, length, id, dx, dy, result, 10)` sweeps one body through a loaded machine without advancing the clock. Both calls return ordinary status codes. The ten output doubles are hit flag, fraction, initial overlap flag, contact X and Y, normal X and Y, moving part, struck part and struck body. The last three fields are one-based for a body cast, zero on a miss or on a shape query. Read the [sweep conventions](engine.md#predict-an-impact) before handling initial overlaps.

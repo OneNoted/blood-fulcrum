@@ -1,0 +1,65 @@
+namespace fulcrum
+
+test "opposing discs meet halfway through a long flight in the world frame" {
+    let a = disc(xy(-6.0, 0.0), 0.5)
+    let b = disc(xy(5.5, 0.0), 1.0)
+    let c = sweep(a, xy(12.0, 2.0), b, xy(-8.0, 2.0))
+    assert c.hit && !c.overlap && close(c.fraction, 0.5)
+    assert near(c.point, xy(0.5, 1.0)) && near(c.normal, xy(1.0, 0.0))
+    assert !sweep(a, xy(12.0, 2.0), b, xy(12.0, 2.0)).hit
+}
+
+test "a sweep includes the closed time interval and distinguishes initial overlap" {
+    let a = disc(V {}, 1.0)
+    let b = disc(xy(3.0, 0.0), 1.0)
+    let last = sweep(a, xy(1.0, 0.0), b, V {})
+    assert last.hit && close(last.fraction, 1.0)
+    let touch = sweep(a, xy(-1.0, 0.0), disc(xy(2.0, 0.0), 1.0), V {})
+    assert touch.hit && !touch.overlap && touch.fraction == 0.0
+    let inside = sweep(a, V {}, box_shape(V {}, 3.0, 3.0, 0.4), V {})
+    assert inside.hit && inside.overlap && inside.fraction == 0.0
+}
+
+test "a diagonal cut around a box corner follows the arc instead of the bounding square" {
+    let a = disc(xy(3.0, 3.0), 0.5)
+    let b = box_shape(V {}, 2.0, 2.0, 0.0)
+    assert !sweep(a, xy(-1.6, -1.6), b, V {}).hit
+    let c = sweep(a, xy(-4.0, -4.0), b, V {})
+    assert c.hit && close(c.fraction, (2.0 - 0.5 / 2.0.sqrt()) / 4.0)
+    assert near(c.point, xy(1.0, 1.0)) && near(c.normal, direction(-0.75 * PI))
+    let swapped = sweep(b, V {}, a, xy(-4.0, -4.0))
+    assert near(swapped.normal, scaled(c.normal, -1.0)) && near(swapped.point, c.point)
+}
+
+test "a tangent just clips a rounded corner with no inward speed" {
+    let a = disc(xy(-1000.0, 1.5), 0.5)
+    let b = box_shape(V {}, 2.0, 2.0, 0.0)
+    let hit = sweep(a, xy(2000.0, 0.0), b, V {})
+    assert hit.hit && near(hit.point, xy(-1.0, 1.0))
+    a.at.y += 0.000001
+    assert !sweep(a, xy(2000.0, 0.0), b, V {}).hit
+}
+
+test "thin rotated faces can cross and separate in a single frame" {
+    let u = direction(0.3)
+    let a = box_shape(scaled(u, -6.0), 0.02, 0.4, 0.3)
+    let b = box_shape(V {}, 0.04, 4.0, 0.3)
+    let c = sweep(a, scaled(u, 12.0), b, V {})
+    assert c.hit && close(c.fraction, 5.97 / 12.0)
+    assert near(c.normal, u) && near(c.point, scaled(u, -0.02))
+    assert !sweep(a, scaled(perp(u), 40.0), b, V {}).hit
+}
+
+test "casting a whole assembly tests all parts, skips its joints and leaves the pose alone" {
+    let w = World {}
+    let a = place(mut w, disc(V {}, 0.5), 1.0, Surface {})
+    assert attach(mut w, a, disc(xy(0.0, 2.0), 0.5), 1.0, Surface {})
+    let bar = place(mut w, box_shape(xy(2.0, 1.0), 0.2, 4.0, 0.0), 0.0, Surface {})
+    assert pin(mut w, a, bar, V {}) == 1
+    let wall = place(mut w, disc(xy(6.0, 2.0), 0.5), 0.0, Surface {})
+    let hit = cast(w, a, xy(10.0, 0.0))
+    assert hit.hit && hit.body == wall && hit.moving == 2 && hit.target == 4
+    assert close(hit.fraction, 0.5) && near(hit.point, xy(5.5, 2.0))
+    assert near(w.bodies[a].at, xy(0.0, 1.0))
+    assert !cast(w, 0, V {}).hit && !cast(w, 5, V {}).hit
+}
