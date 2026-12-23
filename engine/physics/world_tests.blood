@@ -1,0 +1,124 @@
+namespace fulcrum
+
+test "an unobstructed trajectory includes the half-acceleration displacement" {
+    let w = World {}
+    let c = Solver {}
+    assert w.add(disc(xy(2.0, 7.0), 0.2), 3.0, Surface {})? == 1
+    w.bodies[1].v = xy(-4.0, 2.0)
+    w.bodies[1].spin = 3.0
+    let before = w.totals()
+    c.advance(mut w, 60)
+    assert w.tick == 60
+    assert near(w.bodies[1].at, xy(0.0, 8.0 - 9.81 / 8.0))
+    assert near(w.bodies[1].v, xy(-4.0, 2.0 - 9.81 / 2.0))
+    assert close(w.bodies[1].angle, 1.5)
+    let after = w.totals()
+    assert close(before.kinetic + before.potential, after.kinetic + after.potential)
+}
+
+test "world shape transforms and picking track the rotating body" {
+    let w = World {}
+    let bar = box(xy(1.0, 3.0), 4.0, 1.0, 0.6)
+    assert w.add(bar, 2.0, Surface.new(0.0, 0.25))? == 1
+    assert near(w.shape(0).axis, bar.axis)
+    w.bodies[1].angle = std.f64.PI / 2.0
+    assert w.pick(xy(1.0, 4.0)) == .Some(1)
+    assert w.pick(xy(2.0, 3.0)) is .None
+    assert w.add(disc(xy(1.0, 4.0), 0.5), 1.0, Surface {})? == 2
+    assert w.pick(xy(1.0, 4.0)) == .Some(2)
+}
+
+test "a wheel rebounds from the table and keeps horizontal momentum without friction" {
+    let w = World {}
+    let c = Solver {}
+    w.add(box(xy(0.0, -0.5), 10.0, 1.0, 0.0), 0.0, Surface.new(0.0, 0.9))?
+    w.add(disc(xy(0.0, 0.51), 0.5), 1.0, Surface.new(0.8, 0.0))?
+    w.bodies[2].v = xy(1.0, -4.0)
+    c.tick(mut w)
+    assert c.pairs.len() == 1 && c.pairs[0].patch.rows[0].push > 0.0
+    assert close(w.bodies[2].v.y, 0.8 * (4.0 + 9.81 / 120.0))
+    assert close(w.bodies[2].v.x, 1.0)
+    assert close(w.bodies[2].spin, 0.0)
+    assert near(w.bodies[1].at, xy(0.0, -0.5))
+}
+
+test "a flat box at rest stays level and does not gradually sink" {
+    let w = World {}
+    let c = Solver {}
+    w.add(box(xy(0.0, -0.5), 10.0, 1.0, 0.0), 0.0, Surface {})?
+    w.add(box(xy(-1.0, 0.5), 2.0, 1.0, 0.0), 2.0, Surface {})?
+    c.advance(mut w, 90)
+    assert close(w.bodies[2].angle, 0.0) && close(w.bodies[2].spin, 0.0)
+    assert close(w.bodies[2].v.y, 0.0)
+    assert (w.bodies[2].at.y - 0.5).abs() < 0.0015
+}
+
+test "penetration recovery separates overlapping parts without a velocity kick" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let c = Solver {}
+    w.add(disc(xy(0.0, 0.0), 1.0), 3.0, Surface {})?
+    w.add(disc(xy(1.6, 0.0), 1.0), 1.0, Surface {})?
+    c.advance(mut w, 12)
+    let a = w.bodies[1]
+    let b = w.bodies[2]
+    assert b.at.x - a.at.x >= 1.999
+    assert close(3.0 * a.at.x + b.at.x, 1.6)
+    assert w.totals().kinetic == 0.0
+}
+
+test "static pairs are skipped even when their drawings overlap" {
+    let w = World {}
+    let c = Solver {}
+    w.add(disc(xy(0.0, 0.0), 1.0), 0.0, Surface {})?
+    w.add(box(xy(0.0, 0.0), 1.0, 2.0, 0.0), 0.0, Surface {})?
+    c.tick(mut w)
+    assert c.pairs.len() == 0
+}
+
+test "shape limits and full storage leave existing fixtures intact" {
+    let w = World {}
+    assert (try w.add(disc(xy(0.0, 0.0), 0.0), 1.0, Surface {})) is .Err(_)
+    assert (try w.add(disc(xy(0.0, 0.0), 1.0), -1.0, Surface {})) is .Err(_)
+    for i in 0..MAX_BODIES {
+        assert w.add(disc(xy(i.to_f64(), 2.0), 0.3), 1.0, Surface {})? == i + 1
+    }
+    assert (try w.add(disc(xy(0.0, 0.0), 1.0), 1.0, Surface {})) is .Err(_)
+    assert (w.bodies.len() - 1) == MAX_BODIES && w.parts.len() == MAX_BODIES
+    assert w.parts[0].shape.form == .Disc(0.3) && w.parts[w.parts.len() - 1].body == MAX_BODIES
+}
+
+test "head-on elastic discs conserve momentum and energy across many steps" {
+    let w = Demo.Exchange.machine()?
+    let c = Solver {}
+    let old = w.totals()
+    c.advance(mut w, 130)
+    let now = w.totals()
+    assert near(old.linear, now.linear) && close(old.angular, now.angular)
+    assert close(old.kinetic, now.kinetic)
+    assert w.bodies[1].v.x < 0.0 && w.bodies[2].v.x > 0.0
+}
+
+test "a crowded scene reports contact capacity and keeps a deterministic prefix" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let c = Solver {}
+    for i in 0..24 { w.add(disc(xy(i.to_f64() * 0.001, 0.0), 1.0), 1.0, Surface {})? }
+    c.detect(w)
+    assert c.pairs.len() == MAX_CONTACTS
+    assert c.omitted == 24 * 23 / 2 - MAX_CONTACTS
+    assert c.pairs[0].a == 1 && c.pairs[0].b == 2
+}
+
+test "a stack distributes load to the floor without cumulative tilt or excessive sag" {
+    let w = Demo.Tower.machine()?
+    let c = Solver {}
+    c.advance(mut w, 48)
+    assert c.pairs.len() == 4 && c.omitted == 0
+    for i in 2..6 {
+        let b = w.bodies[i]
+        assert close(b.angle, 0.0) && b.v.y.abs() < 0.003
+        assert (b.at.y - (i.to_f64() - 1.5)).abs() < 0.004
+    }
+    let base = c.pairs[0].patch
+    let load = (base.rows[0].push + base.rows[1].push) / DT
+    assert (load - 8.0 * 9.81).abs() < 0.15
+}

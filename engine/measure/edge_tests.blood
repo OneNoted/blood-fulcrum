@@ -1,0 +1,26 @@
+namespace fulcrum
+
+test "a one-tick timer reports both sensor and relay transitions exactly once" {
+    let w = read_plan("fulcrum 1 12\ntimer 2 5 1\nrelay 1 1 1 0 0 0 4 20")?
+    let c = Solver {}
+    assert w.edges().is_empty()
+    c.advance(mut w, 2)
+    let up = w.edges()
+    assert up.len() == 2 && up[0].id == 1 && up[0].high
+    assert up[0].origin == .Sensor && up[1].origin == .Relay && up[1].total == 1
+    c.tick(mut w)
+    let down = w.edges()
+    assert down.len() == 2 && !down[0].high && !down[1].high
+    assert down[0].value == 0.0 && down[1].total == 1
+    c.tick(mut w)
+    assert w.edges().is_empty()
+}
+
+test "simultaneous beam crossings share a reading but preserve their count" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc -.5 1 .2 1 0 0\ndisc -.5 2 .2 1 0 0\nvelocity 1 60 0 0\nvelocity 2 60 0 0\nbeam 0 0 0 0 3 0")?
+    let c = Solver {}
+    c.tick(mut w)
+    let log = w.edges()
+    assert log.len() == 1 && log[0].value == 2.0 && log[0].total == 2
+    assert log[0].body == .Some(2)
+}

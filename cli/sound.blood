@@ -1,0 +1,98 @@
+namespace fulcrum.cli
+
+priv const RING_OUT: u64 = 48
+priv const LONGEST_SOUND: u64 = 3600
+
+priv struct Recorder {
+    mixer: fulcrum.Mixer = fulcrum.Mixer.new()
+    pcm: std.bytes.Bytes = std.bytes.Bytes.new()
+}
+
+pub fn list_sounds(
+    move w: fulcrum.World,
+    tape: fulcrum.Tape,
+    ticks: u64,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let s = fulcrum.Solver.new()
+    out.write_str("tick,time,sound,id,other,offset,hz,level,x,measure\n")?
+    for step in 0..ticks {
+        step_with(mut s, mut w, tape, step)?
+        for cue in s.listen(w) {
+            let time = (step.to_f64() + cue.offset) * fulcrum.DT
+            out.write_str("${w.tick},$time,${timbre_name(cue.timbre)},${cue.id},${cue.other},${cue.offset},${cue.hz},${cue.level},${cue.x},${cue.measure}\n")?
+        }
+    }
+}
+
+priv fn timbre_name(timbre: fulcrum.Timbre) -> str {
+    match timbre {
+        .Clack => "clack",
+        .Roll => "roll",
+        .Whir => "whir",
+        .Hiss => "hiss",
+        .Chime => "chime",
+        .Click => "click",
+        .Note => "note",
+    }
+}
+
+pub fn render_machine(
+    move w: fulcrum.World,
+    tape: fulcrum.Tape,
+    ticks: u64,
+    path: str,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    if ticks == 0 || ticks > LONGEST_SOUND { fail refuse("choose 1 to $LONGEST_SOUND ticks of sound") }
+    check_new_wav(path)?
+    let s = fulcrum.Solver.new()
+    let recorder = Recorder {}
+    for step in 0..ticks {
+        step_with(mut s, mut w, tape, step)?
+        recorder.add(s.listen(w))?
+    }
+    recorder.save(path, mut out)?
+}
+
+pub fn render_game(
+    move game: fulcrum.Game,
+    path: str,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let fulcrum.Game { job, tape } = move game
+    if tape.keys.is_empty() { fail refuse("give a game that holds a recording, or a .keys file") }
+    check_new_wav(path)?
+    let attempt = job.start()
+    let recorder = Recorder {}
+    for keys in tape.keys {
+        if !attempt.is_running() { break }
+        attempt.press(keys) catch { _ => fail refuse("the recording presses a button that is not there") }
+        recorder.add(attempt.listen())?
+    }
+    for _ in 0..std.num.min(RING_OUT, fulcrum.LONGEST_RUN - recorder.mixer.ticks) { recorder.add([])? }
+    recorder.save(path, mut out)?
+}
+
+priv fn check_new_wav(path: str) needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    if !path.ends_with(".wav") { fail refuse("$path: expected a name ending in .wav") }
+    if std.sys.Fs.exists(path)? { fail refuse("$path: already exists") }
+}
+
+priv fn Recorder.add(mut r: Recorder, cues: Vec<fulcrum.Cue>) fails { Refused } {
+    let stereo = r.mixer.render(cues) catch { _ => fail refuse("the machine left the audible range at tick ${r.mixer.ticks + 1}") }
+    fulcrum.push_pcm(mut r.pcm, stereo)
+}
+
+priv fn Recorder.save(
+    r: Recorder,
+    path: str,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let frames = r.mixer.ticks * fulcrum.BLOCK
+    let wav = std.bytes.Bytes.with_capacity(44 + r.pcm.len())
+    fulcrum.push_wav_header(mut wav, frames)
+    wav.push_bytes(r.pcm)
+    std.sys.Fs.write_atomic(path, wav)?
+    out.write_str("Wrote $frames stereo frames at ${fulcrum.SAMPLE_RATE} Hz to $path · ${r.mixer.dropped} voices dropped\n")?
+}

@@ -1,0 +1,116 @@
+namespace fulcrum.wasm
+
+pub fn frame_of(plan: str) -> Vec<f64> fails { Rejection } {
+    let data: Vec<f64> = Vec.filled(FRAME_WORDS, 0.0)
+    let why: [u32; 3] = [0; 3]
+    build(plan, mut data, mut why)?
+    data
+}
+
+pub fn near(a: f64, b: f64) -> bool { (a - b).abs() <= 1.0e-8 }
+
+test "a frame carries everything the next tick needs" {
+    for plan in [
+        "fulcrum 1 14", "fulcrum 1 11", "fulcrum 1 16\nflight 1",
+        "fulcrum 1 12\ntimer 4 30 9\nbeam 1 -2 2.8 2 2.8 0\nrelay 1 1 2 0 0 3 -2 12\njet 2 1 3 5 .2 0 0 4",
+    ] {
+        let w = fulcrum.read_plan(plan)?
+        let s = fulcrum.Solver.new()
+        let data = frame_of(plan)?
+        let whole = data.clone()
+        for _ in 0..90 {
+            s.tick(mut w)
+            advance(mut data, 1)?
+        }
+        advance(mut whole, 90)?
+        assert data == whole
+        for i in 1..w.bodies.len() {
+            let row = body_row(w.bodies[i])
+            for k in 0..8 { assert row[k] == data[BODIES_AT + 8 * (i - 1) + k] }
+        }
+    }
+}
+
+test "every demo fits a frame and a machine without parts is number zero" {
+    for id in 0..17 {
+        let data: Vec<f64> = Vec.filled(CORE_WORDS + 1, 91.0)
+        load_demo(id.to_u32(), mut data)?
+        assert data[0] == 1.0 && data[1] == 0.0 && data[CORE_WORDS] == 91.0 && (data[2] == 0.0) == (id == 0)
+        let w = read_frame(data)?
+        assert w.bodies.len() - 1 == data[2].to_u64() && w.parts.len() == data[3].to_u64()
+    }
+    let short: Vec<f64> = Vec.filled(CORE_WORDS - 1, 11.0)
+    assert (try load_demo(0, mut short)) is .Err(.Short) && (try advance(mut short, 1)) is .Err(.Short) && short[0] == 11.0
+    let frame = frame_of("fulcrum 1 2")?
+    assert (try load_demo(17, mut frame)) is .Err(.Input) && (try advance(mut frame, 14_401)) is .Err(.Input)
+    assert frame[1] == 0.0
+}
+
+test "contact sites and the reaction on a powered pin are part of the frame" {
+    let data = frame_of("fulcrum 1 2")?
+    advance(mut data, 60)?
+    assert data[7] == 1.0 && data[15] == 1.0 && data[2928] == 0.0 && data[2929] == 1.0 && data[2934] > 0.0
+    data = frame_of("fulcrum 1 12")?
+    advance(mut data, 10)?
+    assert near(data[LINKS_AT + 22], 5.0) && data[15] == 0.0
+}
+
+test "a damaged frame is refused and left as it was" {
+    let plan = "fulcrum 1 14\nzone 3 0 3 4 4\ntimer 1 5 2\nrelay 2 1 1 0 0 1 2 5"
+    let damage: Vec<(u64, f64)> = [
+        (0, 3.0), (1, 1.3), (2, 49.0), (3, -1.0), (4, 100.0), (5, std.f64.NAN), (16, std.f64.INFINITY), (22, 0.0),
+        (400, 0.0), (401, 0.5), (402, -0.2), (406, 0.72), (408, -1.0), (409, 2.0), (1680, 0.0), (1681, 99.0),
+        (1682, 0.1), (1687, 1.0), (1691, -1.0), (5232, 25.0), (5248, 9.0), (5249, 7.0), (5255, 1.0), (5273, 1.0),
+        (5824, 0.0), (5825, 3.0), (5827, 12.0), (5834, 1.0),
+    ]
+    for (cell, value) in damage {
+        let data = frame_of(plan)?
+        data[cell] = value
+        let before = [x.to_bits() for x in data]
+        assert (try advance(mut data, 12)) is .Err(.State) && [x.to_bits() for x in data] == before
+    }
+}
+
+test "only instrumented plans need the longer frame" {
+    let small: Vec<f64> = Vec.filled(CORE_WORDS, 7.0)
+    let why: [u32; 3] = [9; 3]
+    assert (try build("fulcrum 1 0\ntimer 1 3 1", mut small, mut why)) is .Err(.Short) && small[0] == 7.0
+    build("fulcrum 1 3", mut small, mut why)?
+    assert small[0] == 1.0 && why[0] == 0 && why[2] == 0
+    assert (try build("fulcrum 1 2\n\n gravity 0 -.3.2\n", mut small, mut why)) is .Err(.Input) && small[2] == 2.0
+    assert why[0] == 3 && why[1] == 12 && why[2] == 4
+}
+
+test "a pressed button waits for the tick and survives in the frame" {
+    let data = frame_of("fulcrum 1 0\nbutton 4\nbutton 1")?
+    press(mut data, 9)?
+    assert data[5254] == 1.0 && data[5255] == 0.0
+    assert (try press(mut data, 7)) is .Err(.Input) && data[5254] == 1.0
+    advance(mut data, 4)?
+    assert data[5255] == 1.0 && data[5257] == 1.0 && data[5260] == 4.0
+    press(mut data, 0)?
+    advance(mut data, 1)?
+    assert data[5259] == 5.0
+}
+
+test "a kick at the rim gives the predicted spin and supports stay put" {
+    let data = frame_of("fulcrum 1 0\nbox 0 0 2 1 0 3 0 0\nbox 9 9 1 1 0 0 0 0")?
+    kick(mut data, 1, fulcrum.xy(1.0, 0.0), fulcrum.xy(0.0, 6.0))?
+    assert data[1] == 0.0 && near(data[20], 1.0) && near(data[21], 2.4) && near(data[9], 10.2)
+    assert (try kick(mut data, 2, fulcrum.xy(1.0, 0.0), fulcrum.xy(0.0, 6.0))) is .Err(.Input)
+    assert (try drag(mut data, 15, Grip.new(2, 0.0, 0.0, 5.0, 4.0)?)) is .Err(.Input)
+    assert (try Grip.new(1, 501.0, 0.0, 0.0, 0.0)) is .Err(.Input)
+}
+
+test "listening to a tick does not change it" {
+    let data = frame_of("fulcrum 1 4")?
+    let muted = data.clone()
+    let impacts: Vec<f64> = Vec.filled(290, 0.0)
+    for _ in 0..200 {
+        let (w, s) = step(mut data, Grip.new(0, 0.0, 0.0, 0.0, 0.0)?, mut impacts)?
+        assert s.listen(w).all({ cue => cue.timbre == .Roll })
+        advance(mut muted, 1)?
+    }
+    assert data == muted
+    assert (try fly(mut data, Grip.new(0, 0.0, 0.0, 0.0, 0.0)?, mut impacts)) is .Err(.Input)
+}

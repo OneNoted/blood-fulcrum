@@ -1,0 +1,97 @@
+namespace fulcrum
+
+@derive(Copy, Eq, std.Json)
+pub enum Form {
+    Disc { radius: f64 }
+    Box { half: Vec2 }
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct Shape {
+    pub at: Vec2 = xy(0.0, 0.0)
+    pub axis: Vec2 = xy(1.0, 0.0)
+    pub form: Form
+}
+
+@derive(Copy)
+pub struct Bounds {
+    pub low: Vec2
+    pub high: Vec2
+}
+
+@derive(Copy, std.Json)
+pub struct Mass {
+    pub area: f64
+    pub mass: f64
+    pub inertia: f64
+}
+
+pub fn disc(at: Vec2, radius: f64) -> Shape { Shape { at, form: .Disc(radius) } }
+
+pub fn box(at: Vec2, width: f64, height: f64, angle: f64) -> Shape {
+    Shape { at, axis: heading(angle), form: .Box(xy(width * 0.5, height * 0.5)) }
+}
+
+pub fn Shape.half(s: Shape) -> Vec2 {
+    match s.form {
+        .Disc(radius) => xy(radius, radius),
+        .Box(half) => half,
+    }
+}
+
+pub fn Shape.is_disc(s: Shape) -> bool { s.form is .Disc(_) }
+
+pub fn Shape.moved(s: Shape, by: Vec2) -> Shape { Shape { at: s.at.plus(by), ..s } }
+
+pub fn Shape.mass(s: Shape, density: f64) -> Mass {
+    let (area, gyration) = match s.form {
+        .Disc(r) => (std.f64.PI * r * r, r * r * 0.5),
+        .Box(half) => (4.0 * half.x * half.y, half.dot(half) / 3.0),
+    }
+    let mass = area * density
+    Mass { area, mass, inertia: mass * gyration }
+}
+
+pub fn Shape.bounds(s: Shape) -> Bounds {
+    let reach = match s.form {
+        .Disc(r) => xy(r, r),
+        .Box(half) => {
+            let x = s.axis.x.abs()
+            let y = s.axis.y.abs()
+            xy(x * half.x + y * half.y, y * half.x + x * half.y)
+        },
+    }
+    Bounds { low: s.at.minus(reach), high: s.at.plus(reach) }
+}
+
+pub fn Shape.covers(s: Shape, point: Vec2) -> bool {
+    let d = point.minus(s.at)
+    match s.form {
+        .Disc(r) => d.dot(d) <= sq(r + EPS),
+        .Box(half) => {
+            let local = s.axis.unturn(d)
+            local.x.abs() <= half.x + EPS && local.y.abs() <= half.y + EPS
+        },
+    }
+}
+
+pub fn Bounds.overlaps(a: Bounds, b: Bounds) -> bool {
+    a.low.x <= b.high.x + EPS && b.low.x <= a.high.x + EPS &&
+        a.low.y <= b.high.y + EPS && b.low.y <= a.high.y + EPS
+}
+
+pub fn Bounds.swept(b: Bounds, by: Vec2) -> Bounds {
+    Bounds {
+        low: b.low.plus(xy(by.x.min(0.0), by.y.min(0.0))),
+        high: b.high.plus(xy(by.x.max(0.0), by.y.max(0.0))),
+    }
+}
+
+pub fn Bounds.include(mut b: Bounds, p: Vec2) {
+    b.low = xy(b.low.x.min(p.x), b.low.y.min(p.y))
+    b.high = xy(b.high.x.max(p.x), b.high.y.max(p.y))
+}
+
+priv fn reach_along(axis: Vec2, half: Vec2, n: Vec2) -> f64 {
+    half.x * axis.dot(n).abs() + half.y * axis.cross(n).abs()
+}

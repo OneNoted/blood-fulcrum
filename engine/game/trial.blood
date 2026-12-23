@@ -1,0 +1,153 @@
+namespace fulcrum
+
+@derive(Copy, Eq)
+pub enum Outcome {
+    Delivered
+    Tripped { sensor: u64 }
+    Expired
+    Overloaded
+    Obstructed { part: u64 }
+    Strained { link: u64 }
+    OutOfPresses { presses: u64 }
+}
+
+pub struct Trial {
+    pub tick: u64 = 0
+    pub splits: Vec<u64> = []
+    pub progress: u64 = 0
+    pub outcome: Option<Outcome> = .None
+}
+
+@derive(Copy, Eq)
+pub struct Award {
+    pub stars: u64 = 0
+    pub score: u64 = 0
+}
+
+pub struct Attempt {
+    pub world: World
+    pub order: Order
+    pub trial: Trial
+    pub solver: Solver = Solver.new()
+}
+
+pub fn judge(move job: Job) -> Attempt {
+    let attempt = job.start()
+    while attempt.is_running() { attempt.tick() }
+    attempt
+}
+
+pub fn Job.start(move job: Job) -> Attempt {
+    let outcome = job.order.flaw(job.world)
+    let Job { world, order } = move job
+    Attempt { world, order, trial: Trial { outcome } }
+}
+
+pub fn Attempt.is_running(a: Attempt) -> bool { a.trial.outcome is .None }
+
+pub fn Attempt.tick(mut a: Attempt) {
+    if !a.is_running() { return }
+    a.solver.tick(mut a.world)
+    if a.solver.omitted != 0 || a.solver.stalled {
+        a.trial.tick = a.world.tick
+        a.trial.outcome = .Some(.Overloaded)
+        return
+    }
+    a.trial.observe(a.world, a.order)
+}
+
+pub fn Attempt.press(mut a: Attempt, keys: Keys) fails { Refusal } {
+    if a.order.currency is .Credits || !a.is_running() || !keys.is_part_of(a.world.wired_keys()) { fail .Setting }
+    let presses = keys.presses_after(a.world.held_keys())
+    if a.order.spent + presses > a.order.budget {
+        a.solver.tick(mut a.world)
+        a.trial.tick = a.world.tick
+        a.trial.outcome = .Some(.OutOfPresses(presses))
+        return
+    }
+    a.order.spent += presses
+    a.world.hold(keys)?
+    a.tick()
+}
+
+pub fn Attempt.play(mut a: Attempt, tape: Tape) fails { Refusal } {
+    for keys in tape.keys {
+        if !a.is_running() { return }
+        a.press(keys)?
+    }
+}
+
+pub fn Attempt.award(a: Attempt) -> Award { a.trial.award(a.order) }
+
+pub fn Trial.award(t: Trial, o: Order) -> Award {
+    if !(t.outcome is .Some(.Delivered)) { return Award {} }
+    let stars: u64 = 1
+    if o.spent <= o.par_cost { stars += 1 }
+    if t.tick <= o.par_ticks { stars += 1 }
+    Award {
+        stars,
+        score: 1000 + 500 * (o.budget - o.spent) / o.budget + 500 * (o.deadline - t.tick) / o.deadline,
+    }
+}
+
+pub fn Trial.observe(mut t: Trial, w: World, o: Order) {
+    if t.outcome is .Some(_) { return }
+    if !o.fits(w) || w.tick != t.tick + 1 || w.tick > o.deadline || t.splits.len() >= o.goals.len() || !w.is_bounded() {
+        t.outcome = .Some(.Overloaded)
+        return
+    }
+    t.tick = w.tick
+    for sensor in 0..o.supply.sensors {
+        if o.guards.contains(sensor) && w.sensors[sensor].log.on {
+            t.outcome = .Some(.Tripped(sensor))
+            return
+        }
+    }
+    let goal = o.goals[t.splits.len()]
+    t.progress = goal.progress(w, t.progress)
+    if t.progress >= goal.amount {
+        t.splits.push(t.tick)
+        t.progress = 0
+        if t.splits.len() == o.goals.len() {
+            t.outcome = .Some(.Delivered)
+            return
+        }
+    }
+    if w.tick == o.deadline { t.outcome = .Some(.Expired) }
+}
+
+priv fn Goal.progress(g: Goal, w: World, before: u64) -> u64 {
+    let input = w.sensors[g.sensor]
+    match g.task {
+        .Hold => if input.log.on { before + 1 } else { 0 },
+        .Trip => {
+            if input.log.rose != w.tick { return before }
+            before + (if input.watch is .Beam { .. } { input.log.value.to_u64() } else { 1 })
+        },
+    }
+}
+
+pub fn Order.flaw(o: Order, w: World) -> Option<Outcome> {
+    if w.tick != 0 || !o.fits(w) { return .Some(.Overloaded) }
+    for i in o.supply.parts..w.parts.len() {
+        for k in 0..i {
+            if !w.can_collide(w.parts[i].body, w.parts[k].body) { continue }
+            let .Some(hit) = w.shape(i).collide(w.shape(k)) else { continue }
+            if hit.sites[0].depth.max(hit.sites[1].depth) > 0.001 { return .Some(.Obstructed(i)) }
+        }
+    }
+    for i in o.supply.links..w.links.len() {
+        if w.is_strained(w.links[i]) { return .Some(.Strained(i)) }
+    }
+    .None
+}
+
+priv fn World.is_strained(w: World, link: Link) -> bool {
+    let gap = link.length_error(w.bodies[link.a], w.bodies[link.b])
+    match link.joint {
+        .Rod(_) => gap.abs() > 0.001,
+        .Cable(_) => gap > 0.001,
+        .Spring { .. } => gap.abs() > 4.0,
+        _ => false,
+    }
+}

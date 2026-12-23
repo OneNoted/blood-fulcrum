@@ -1,0 +1,49 @@
+namespace fulcrum
+
+pub const MAX_KEYS: u64 = 4
+
+@derive(Copy, Eq)
+pub struct Keys {
+    pub bits: u64 = 0
+}
+
+pub fn Keys.only(key: u64) -> Keys { Keys { bits: 1 << (key - 1) } }
+
+pub fn Keys.is_empty(k: Keys) -> bool { k.bits == 0 }
+
+pub fn Keys.with(k: Keys, other: Keys) -> Keys { Keys { bits: k.bits | other.bits } }
+
+pub fn Keys.holds(k: Keys, key: u64) -> bool { k.bits & Keys.only(key).bits != 0 }
+
+pub fn Keys.is_part_of(k: Keys, all: Keys) -> bool { k.bits & all.bits == k.bits }
+
+pub fn Keys.presses_after(k: Keys, before: Keys) -> u64 {
+    let presses: u64 = 0
+    for key in 1..=MAX_KEYS {
+        if k.holds(key) && !before.holds(key) { presses += 1 }
+    }
+    presses
+}
+
+pub fn World.wired_keys(w: World) -> Keys {
+    let keys = Keys {}
+    for s in w.sensors {
+        if s.watch is .Button { key, .. } { keys = keys.with(Keys.only(key)) }
+    }
+    keys
+}
+
+pub fn World.held_keys(w: World) -> Keys {
+    let keys = Keys {}
+    for s in w.sensors {
+        if s.watch is .Button { key, held: true } { keys = keys.with(Keys.only(key)) }
+    }
+    keys
+}
+
+pub fn World.hold(mut w: World, keys: Keys) fails { Refusal } {
+    if !keys.is_part_of(w.wired_keys()) { fail .Setting }
+    for s in mut w.sensors {
+        if s.watch is .Button { key, .. } { s.watch = .Button { key, held: keys.holds(key) } }
+    }
+}

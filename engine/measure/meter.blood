@@ -1,0 +1,66 @@
+namespace fulcrum
+
+@derive(Copy)
+pub struct Shaft {
+    pub speed: f64
+    pub mean: f64
+    pub target: f64
+    pub torque: f64
+    pub power: f64
+    pub limited: bool
+}
+
+@derive(Copy)
+pub struct Meter {
+    count: u64 = 0
+    spin: f64 = 0.0
+    travel: f64 = 0.0
+    error_sq: f64 = 0.0
+    supplied: f64 = 0.0
+    absorbed: f64 = 0.0
+    limited: u64 = 0
+    peak: f64 = 0.0
+}
+
+@derive(Copy, std.Json)
+pub struct Reading {
+    pub ticks: u64
+    pub final_speed: f64
+    pub turns: f64
+    pub peak_power: f64
+    pub supplied: f64
+    pub absorbed: f64
+    pub rms_error: f64
+    pub limited: u64
+}
+
+pub fn World.rate(w: World, link: u64) -> f64 { w.bodies[w.links[link].b].spin - w.bodies[w.links[link].a].spin }
+
+pub fn Solver.shaft(s: Solver, w: World, link: u64, before: f64) -> Shaft {
+    let motor = w.links[link].motor() ?? Motor {}
+    let speed = w.rate(link)
+    let mean = (before + speed) * 0.5
+    let torque = s.load(w, link).torque
+    Shaft {
+        speed, mean, target: motor.speed, torque, power: torque * mean,
+        limited: motor.is_on() && torque.abs() >= motor.torque * (1.0 - EPS),
+    }
+}
+
+pub fn Meter.observe(mut m: Meter, s: Shaft) {
+    m.count += 1
+    m.spin = s.speed
+    m.travel += s.mean * DT
+    m.peak = m.peak.max(s.power.abs())
+    m.error_sq += sq(s.speed - s.target)
+    if s.limited { m.limited += 1 }
+    if s.power > 0.0 { m.supplied += s.power * DT } else { m.absorbed -= s.power * DT }
+}
+
+pub fn Meter.reading(m: Meter) -> Reading {
+    Reading {
+        ticks: m.count, final_speed: m.spin, turns: m.travel / (2.0 * std.f64.PI), peak_power: m.peak,
+        supplied: m.supplied, absorbed: m.absorbed, limited: m.limited,
+        rms_error: if m.count == 0 { 0.0 } else { (m.error_sq / m.count.to_f64()).sqrt() },
+    }
+}

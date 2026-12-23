@@ -1,0 +1,38 @@
+namespace fulcrum
+
+test "tangent gear pitch circles receive compatible teeth and opposing phases" {
+    let w = Demo.Gears.machine()?
+    let (a, b) = w.meshed_wheels(w.links[2]) ?? fail Apart {}
+    assert a.teeth == 16 && b.teeth == 32
+    assert close(a.pitch, b.pitch)
+    assert a.angle == 0.0
+    assert close((std.f64.PI - b.angle) * b.teeth.to_f64() / std.f64.PI, 1.0)
+}
+
+test "diagonal equal wheels align the pitch point with half a tooth offset" {
+    let w = read_plan("fulcrum 1 0\ndisc 0 0 1 1 0 .4\ndisc 1.2 1.6 1 1 0 .5\npose 1 0 0 20\npose 2 1.2 1.6 70\ngear 1 2 1")?
+    let (left, right) = w.meshed_wheels(w.links[0]) ?? fail Apart {}
+    let axis = 1.6f64.atan2(1.2)
+    let a = (axis - w.bodies[1].angle - left.angle) * left.teeth.to_f64()
+    let b = (axis + std.f64.PI - w.bodies[2].angle - right.angle) * right.teeth.to_f64()
+    assert close(a + b, std.f64.PI)
+}
+
+test "loose and crossed couplings leave their rims uncut" {
+    let w = Demo.Gears.machine()?
+    w.links[2].joint = .Gear { ratio: -2.0, phase: 0.0 }
+    assert w.meshed_wheels(w.links[2]) is .None
+    w.links[2].joint = .Gear { ratio: 2.0, phase: 0.0 }
+    w.bodies[1].at.x -= 0.5
+    assert w.meshed_wheels(w.links[2]) is .None
+    assert w.meshed_wheels(w.links[1]) is .None
+}
+
+test "a tooth outline runs from root to tip and back" {
+    let w = Demo.Gears.machine()?
+    let wheel = w.wheel(1) ?? fail Apart {}
+    let outline = wheel.outline()
+    assert outline.len() == 6 * 32 && wheel.radius == 1.5
+    assert outline[0].length() < 1.5 && outline[2].length() > 1.5
+    assert Demo.Press.machine()?.wheel(0) is .None
+}

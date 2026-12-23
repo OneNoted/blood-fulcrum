@@ -1,0 +1,179 @@
+namespace fulcrum
+
+pub fn World.pose(mut w: World, body: u64, at: Vec2, angle: f64) fails { Refusal } {
+    w.owned(body)?
+    must(at.fits(100.0))?
+    w.bodies[body].at = at
+    w.bodies[body].angle = angle
+    for i in 0..w.links.len() {
+        if w.links[i].touches(body) { w.realign(i, body) }
+    }
+}
+
+priv fn World.owned(w: World, body: u64) fails { Refusal } {
+    if body == GROUND || body >= w.bodies.len() { fail .Target }
+}
+
+priv fn World.realign(mut w: World, link: u64, moved: u64) {
+    let l = w.links[link].clone()
+    let (a, b) = (w.bodies[l.a], w.bodies[l.b])
+    match l.joint {
+        .Pin(_) => {},
+        .Slide { axis, .. } => l.joint = .Slide { axis, phase: b.angle - a.angle },
+        .Gear { ratio, .. } => {
+            w.links[link].joint = .Gear { ratio, phase: a.angle + ratio * b.angle }
+            return
+        },
+        _ => return,
+    }
+    if l.a == moved { l.on_b = b.to_local(a.to_world(l.on_a)) } else { l.on_a = a.to_local(b.to_world(l.on_b)) }
+    w.links[link] = move l
+}
+
+pub fn World.duplicate(mut w: World, body: u64, at: Vec2) fails { Refusal } {
+    w.owned(body)?
+    must(at.fits(100.0))?
+    let id = w.bodies.len()
+    let copies = [Part { body: id, ..part.clone() } for part in w.parts if part.body == body]
+    if id > MAX_BODIES || w.parts.len() + copies.len() > MAX_PARTS { fail .Full }
+    w.bodies.push(Body { at, ..w.bodies[body] })
+    w.parts.append_move(move copies)
+}
+
+pub fn World.erase(mut w: World, body: u64) fails { Refusal } {
+    w.owned(body)?
+    w.sensors_without({ watch => watch.without_body(body) })?
+    w.relays = [r for relay in w.relays if relay.without_body(body) is .Some(r)]
+    let last = w.links.len()
+    for k in 1..=last {
+        if w.links[last - k].touches(body) { w.unlink(last - k)? }
+    }
+    for l in mut w.links {
+        if l.a > body { l.a -= 1 }
+        if l.b > body { l.b -= 1 }
+    }
+    w.parts.retain({ part => part.body != body })
+    for part in mut w.parts {
+        if part.body > body { part.body -= 1 }
+    }
+    let _ = w.bodies.remove(body) catch { _ => fail .Target }
+}
+
+pub fn World.unlink(mut w: World, link: u64) fails { Refusal } {
+    let _ = w.links.remove(link) catch { _ => fail .Target }
+    w.sensors_without({ watch => watch.without_link(link) })?
+    w.relays = [r for relay in w.relays if relay.without_link(link) is .Some(r)]
+}
+
+priv fn World.sensors_without(mut w: World, keep: Watch -> Option<Watch>) fails { Refusal } {
+    let last = w.sensors.len()
+    for k in 1..=last {
+        let sensor = last - k
+        match keep(w.sensors[sensor].watch) {
+            .Some(watch) => w.sensors[sensor].watch = watch,
+            .None => w.remove_sensor(sensor)?,
+        }
+    }
+}
+
+pub fn World.fill(mut w: World, body: u64, density: f64) fails { Refusal } {
+    w.owned(body)?
+    must(is_material(density))?
+    for part in mut w.parts {
+        if part.body == body { part.density = density }
+    }
+    w.weigh(body)?
+}
+
+pub fn World.reshape(mut w: World, part: u64, size: Vec2, density: f64, surface: Surface) fails { Refusal } {
+    if part >= w.parts.len() { fail .Target }
+    let half = size.scaled(0.5)
+    let form: Form = match w.parts[part].shape.form {
+        .Disc(_) => {
+            must(size.x == size.y)?
+            .Disc(half.x)
+        },
+        .Box(_) => .Box(half),
+    }
+    must(Solid { shape: Shape { form, ..w.shape(part) }, density, surface }.is_in_range())?
+    w.parts[part].shape.form = form
+    w.parts[part].density = density
+    w.parts[part].surface = surface
+    w.weigh(w.parts[part].body)?
+}
+
+pub fn World.trim(mut w: World, part: u64) fails { Refusal } {
+    if part >= w.parts.len() { fail .Target }
+    let body = w.parts[part].body
+    if [p.body for p in w.parts if p.body == body].len() == 1 {
+        w.erase(body)?
+        return
+    }
+    let _ = w.parts.remove(part) catch { _ => fail .Target }
+    w.weigh(body)?
+}
+
+pub fn World.pivot(mut w: World, link: u64, at: Vec2) fails { Refusal } {
+    if link >= w.links.len() || !w.links[link].is_pin() { fail .Target }
+    must(at.fits(100.0))?
+    w.links[link].on_a = w.bodies[w.links[link].a].to_local(at)
+    w.links[link].on_b = w.bodies[w.links[link].b].to_local(at)
+}
+
+pub fn World.regear(mut w: World, link: u64, ratio: f64) fails { Refusal } {
+    if link >= w.links.len() || !(w.links[link].joint is .Gear { .. }) { fail .Target }
+    must(is_gearing(ratio))?
+    let phase = w.bodies[w.links[link].a].angle + ratio * w.bodies[w.links[link].b].angle
+    w.links[link].joint = .Gear { ratio, phase }
+}
+
+pub fn World.retune(mut w: World, link: u64, rest: f64, stiffness: f64, damping: f64) fails { Refusal } {
+    if link >= w.links.len() { fail .Target }
+    let joint: Joint = match w.links[link].joint {
+        .Spring { .. } => .Spring { rest, stiffness, damping },
+        .Rod(_) => .Rod(rest),
+        .Cable(_) => .Cable(rest),
+        _ => fail .Target,
+    }
+    must(is_short(joint) && (joint is .Spring { .. } || (stiffness == 0.0 && damping == 0.0)))?
+    w.links[link].joint = joint
+    w.check_link(w.links[link])?
+}
+
+priv fn World.weigh(mut w: World, body: u64) fails { Refusal } {
+    let b = w.bodies[body]
+    let fixed: u64 = 0
+    let mass: f64 = 0.0
+    let moment = xy(0.0, 0.0)
+    for part in w.parts {
+        if part.body != body { continue }
+        if part.density == 0.0 {
+            fixed += 1
+            continue
+        }
+        let m = part.shape.mass(part.density).mass
+        mass += m
+        moment = moment.plus(part.shape.at.scaled(m))
+    }
+    if (fixed > 0) == (mass > 0.0) { fail .Target }
+    if fixed > 0 {
+        w.bodies[body] = Body { at: b.at, angle: b.angle }
+    } else {
+        let centre = moment.scaled(1.0 / mass)
+        let inertia: f64 = 0.0
+        for part in w.parts {
+            if part.body != body { continue }
+            let m = part.shape.mass(part.density)
+            let d = part.shape.at.minus(centre)
+            inertia += m.inertia + m.mass * d.dot(d)
+        }
+        let at = b.to_world(centre)
+        w.recentre(body, centre)
+        w.bodies[body] = Body {
+            at, angle: b.angle, spin: b.spin, v: b.speed_at(at), inv_mass: 1.0 / mass, inv_inertia: 1.0 / inertia,
+        }
+        if !w.bodies[body].is_sound() { fail .Target }
+    }
+    for link in w.links { w.check_link(link)? }
+    for i in 0..w.relays.len() { w.check_relay(w.relays[i], .Some(i))? }
+}

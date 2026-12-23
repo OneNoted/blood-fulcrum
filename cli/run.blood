@@ -1,0 +1,127 @@
+namespace fulcrum.cli
+
+@derive(std.Json)
+priv struct LinkReport {
+    joint: str
+    load: fulcrum.Load
+    error: f64
+    angle_error: f64
+}
+
+@derive(std.Json)
+priv struct Snapshot {
+    tick: u64
+    time: f64
+    bodies: Vec<fulcrum.Body>
+    links: Vec<LinkReport>
+    sensors: Vec<fulcrum.SensorLog>
+    relays: Vec<fulcrum.RelayLog>
+    flight: Option<fulcrum.FlightLog>
+    contacts: u64
+    omitted: u64
+    totals: fulcrum.Totals
+}
+
+pub fn simulate(
+    move w: fulcrum.World,
+    move tape: fulcrum.Tape,
+    ticks: u64,
+    format: Format,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let s = fulcrum.Solver.new()
+    if format is .Csv {
+        out.write_str("tick,id,x,y,angle,vx,vy,spin\n")?
+        write_bodies(w, mut out)?
+    }
+    for step in 0..ticks {
+        step_with(mut s, mut w, tape, step)?
+        if format is .Csv { write_bodies(w, mut out)? }
+    }
+    match format {
+        .Csv => {},
+        .Json => out.write_str("${std.json.encode(snapshot(w, s))}\n")?,
+        .Text => out.write_str(describe(w, s))?,
+    }
+}
+
+pub fn step_with(mut s: fulcrum.Solver, mut w: fulcrum.World, tape: fulcrum.Tape, step: u64) fails { Refused } {
+    w.hold(tape.keys.get_cloned(step) ?? fulcrum.Keys {}) catch { _ => fail refuse("the recording presses a button that is not there") }
+    s.tick(mut w)
+}
+
+priv fn write_bodies(w: fulcrum.World, mut out: std.io.StdoutWriter) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for i in 1..w.bodies.len() {
+        let b = w.bodies[i]
+        out.write_str("${w.tick},$i,${b.at.x},${b.at.y},${b.angle},${b.v.x},${b.v.y},${b.spin}\n")?
+    }
+}
+
+priv fn joint_name(joint: fulcrum.Joint) -> str {
+    match joint {
+        .Pin(_) => "pin",
+        .Rod(_) => "rod",
+        .Cable(_) => "cable",
+        .Spring { .. } => "spring",
+        .Slide { .. } => "guide",
+        .Gear { .. } => "gear",
+    }
+}
+
+priv fn snapshot(w: fulcrum.World, s: fulcrum.Solver) -> Snapshot {
+    let link = [
+        LinkReport {
+            joint: joint_name(w.links[i].joint), load: s.load(w, i),
+            error: w.length_error(i), angle_error: w.angle_error(i),
+        } for i in 0..w.links.len()
+    ]
+    Snapshot {
+        tick: w.tick, time: w.seconds(), bodies: [w.bodies[i] for i in 1..w.bodies.len()], links: move link,
+        sensors: [sensor.log.clone() for sensor in w.sensors], relays: [relay.log for relay in w.relays],
+        flight: w.flight, contacts: s.pairs.len(), omitted: s.omitted, totals: w.totals(),
+    }
+}
+
+priv fn describe(w: fulcrum.World, s: fulcrum.Solver) -> str {
+    let text = "Tick ${w.tick}   ${round(w.seconds())} s    ${s.pairs.len()} contacting pairs"
+    if w.flight is .Some(flight) {
+        text.push("   ${flight.impacts} swept impacts   ${flight.saturated} saturated ticks")
+    }
+    if s.omitted > 0 { text.push("   ${s.omitted} pairs beyond capacity") }
+    for i in 1..w.bodies.len() {
+        let b = w.bodies[i]
+        text.push("\n$i    ${point(b.at)} m    ${round(b.angle)} rad    ${motion(b)}")
+    }
+    for i in 0..w.links.len() {
+        let l = w.links[i]
+        let load = s.load(w, i)
+        text.push("\nLink ${i + 1}   ${joint_name(l.joint)} ${l.a} to ${l.b}   ${round(w.length_error(i))} m   ${round(load.force.length())} N")
+        let turns = l.joint is .Slide { .. } | .Gear { .. }
+        if turns || l.is_powered() { text.push("   ${round(load.torque)} N·m") }
+        if turns { text.push("   ${round(w.angle_error(i))} rad") }
+    }
+    for i in 0..w.sensors.len() {
+        let log = w.sensors[i].log
+        let state = if log.on { "on" } else { "off" }
+        text.push("\nSensor ${i + 1}   $state   ${round(log.value)} now   ${log.trips} trips   ${log.held} ticks high")
+    }
+    for i in 0..w.relays.len() {
+        let log = w.relays[i].log
+        let state = if log.on { "high" } else { "low" }
+        text.push("\nRelay ${i + 1}   $state   ${log.rises} rises   ${log.applied} applications")
+    }
+    let sum = w.totals()
+    text.push("\nKinetic ${round(sum.kinetic)} J    potential ${round(sum.potential)} J")
+    if !w.links.is_empty() { text.push("    spring ${round(sum.elastic)} J") }
+    text.push("\n")
+    text
+}
+
+pub fn round(value: f64) -> f64 {
+    let v = (value * 1.0e6).round() / 1.0e6
+    if v == 0.0 { 0.0 } else { v }
+}
+
+pub fn point(p: fulcrum.Vec2) -> str { "(${round(p.x)}, ${round(p.y)})" }
+
+pub fn motion(b: fulcrum.Body) -> str { "${point(b.v)} m/s    spin ${round(b.spin)} rad/s" }

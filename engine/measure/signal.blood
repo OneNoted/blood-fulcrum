@@ -1,0 +1,131 @@
+namespace fulcrum
+
+@derive(Copy, Eq)
+pub enum Subject { Machine, Body, Link, Sensor, Relay }
+
+@derive(Copy, Eq, cli.Value)
+pub enum Signal {
+    Kinetic
+    Potential
+    Elastic
+    Energy
+    Contacts
+    X
+    Y
+    Vx
+    Vy
+    Speed
+    Angle
+    Spin
+    Motion
+    Load
+    Torque
+    Length
+    Error
+    Rate
+    Power
+    Reading
+    Active
+    Trips
+    Held
+    Peak
+    Output
+    Rises
+    Applied
+}
+
+pub fn Signal.subject(s: Signal) -> Subject {
+    match s {
+        .Kinetic | .Potential | .Elastic | .Energy | .Contacts => .Machine,
+        .X | .Y | .Vx | .Vy | .Speed | .Angle | .Spin | .Motion => .Body,
+        .Load | .Torque | .Length | .Error | .Rate | .Power => .Link,
+        .Reading | .Active | .Trips | .Held | .Peak => .Sensor,
+        .Output | .Rises | .Applied => .Relay,
+    }
+}
+
+pub fn World.measure(w: World, s: Solver, signal: Signal, subject: u64) -> f64 fails { Refusal } {
+    match signal.subject() {
+        .Machine => signal.of_machine(w.totals(), s.pairs.len()),
+        .Body => {
+            if subject == GROUND { fail .Target }
+            signal.of_body(w.body(subject)?)
+        },
+        .Link => {
+            let link = one_of(subject, w.links.len())?
+            if signal is .Power && !w.links[link].is_pin() { fail .Target }
+            signal.of_link(s.load(w, link), w.length_error(link), w.rate(link))
+        },
+        .Sensor => signal.of_sensor(w.sensors[one_of(subject, w.sensors.len())?].log),
+        .Relay => signal.of_relay(w.relays[one_of(subject, w.relays.len())?].log),
+    }
+}
+
+priv fn one_of(id: u64, count: u64) -> u64 fails { Refusal } {
+    if id == 0 || id > count { fail .Target }
+    id - 1
+}
+
+pub fn World.length_error(w: World, link: u64) -> f64 {
+    let l = w.links[link]
+    l.length_error(w.bodies[l.a], w.bodies[l.b])
+}
+
+pub fn World.angle_error(w: World, link: u64) -> f64 {
+    let l = w.links[link]
+    l.angle_error(w.bodies[l.a], w.bodies[l.b])
+}
+
+pub fn Signal.of_machine(s: Signal, t: Totals, contacts: u64) -> f64 {
+    match s {
+        .Kinetic => t.kinetic,
+        .Potential => t.potential,
+        .Elastic => t.elastic,
+        .Energy => t.kinetic + t.potential + t.elastic,
+        _ => contacts.to_f64(),
+    }
+}
+
+pub fn Signal.of_body(s: Signal, b: Body) -> f64 {
+    match s {
+        .X => b.at.x,
+        .Y => b.at.y,
+        .Vx => b.v.x,
+        .Vy => b.v.y,
+        .Speed => b.v.length(),
+        .Angle => b.angle,
+        .Spin => b.spin,
+        _ => b.energy(),
+    }
+}
+
+pub fn Signal.of_link(s: Signal, load: Load, error: f64, rate: f64) -> f64 {
+    match s {
+        .Load => load.force.length(),
+        .Torque => load.torque,
+        .Length => load.right.minus(load.left).length(),
+        .Error => error,
+        .Rate => rate,
+        _ => load.torque * rate,
+    }
+}
+
+pub fn Signal.of_sensor(s: Signal, log: SensorLog) -> f64 {
+    match s {
+        .Reading => log.value,
+        .Active => bit(log.on),
+        .Trips => log.trips.to_f64(),
+        .Held => log.held.to_f64() * DT,
+        _ => log.peak,
+    }
+}
+
+pub fn Signal.of_relay(s: Signal, log: RelayLog) -> f64 {
+    match s {
+        .Output => bit(log.on),
+        .Rises => log.rises.to_f64(),
+        _ => log.applied.to_f64(),
+    }
+}
+
+pub fn bit(on: bool) -> f64 { if on { 1.0 } else { 0.0 } }

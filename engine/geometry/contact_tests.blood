@@ -1,0 +1,107 @@
+namespace fulcrum
+
+@derive(Copy)
+pub struct Apart {}
+
+pub fn close(a: f64, b: f64) -> bool { (a - b).abs() <= 1.0e-8 }
+
+pub fn near(a: Vec2, b: Vec2) -> bool { close(a.x, b.x) && close(a.y, b.y) }
+
+pub fn touch(a: Shape, b: Shape) -> Contact fails { Apart } { a.collide(b) ?? fail Apart {} }
+
+test "a quarter turn preserves dot and wedge signs and round trips through a frame" {
+    let a = xy(2.0, -3.0)
+    let b = xy(-4.0, 1.0)
+    let u = heading(std.f64.PI / 2.0)
+    assert near(u.turn(a), xy(3.0, 2.0))
+    assert near(u.unturn(u.turn(b)), b)
+    assert close(a.dot(b), -11.0) && close(a.cross(b), -10.0)
+    assert close(a.perp().dot(b), a.cross(b))
+}
+
+test "mass properties use full dimensions and moments about the shape centre" {
+    let b = box(xy(10.0, 2.0), 2.0, 3.0, 0.71).mass(2.0)
+    assert close(b.mass, 12.0) && close(b.inertia, 13.0)
+    let c = disc(xy(9.0, 5.0), 2.0).mass(3.0)
+    assert close(c.mass, 12.0 * std.f64.PI) && close(c.inertia, 24.0 * std.f64.PI)
+}
+
+test "touching and separated discs have distinct contact counts" {
+    let a = disc(xy(0.0, 0.0), 2.0)
+    let b = disc(xy(1.8, 2.4), 1.0)
+    let c = touch(a, b)?
+    assert c.count == 1 && close(c.sites[0].depth, 0.0)
+    assert near(c.normal, xy(0.6, 0.8)) && near(c.sites[0].at, xy(1.2, 1.6))
+    assert a.collide(disc(xy(1.8, 2.401), 1.0)) is .None
+}
+
+test "nested and coincident discs give finite separating directions" {
+    let a = disc(xy(-1.0, 3.0), 0.5)
+    let b = disc(a.at, 2.0)
+    let c = touch(a, b)?
+    assert c.count == 1 && near(c.normal, xy(1.0, 0.0))
+    assert close(c.sites[0].depth, 2.5)
+    assert near(c.sites[0].at, xy(-1.75, 3.0))
+}
+
+test "a rectangle corner uses distance to the vertex and not only face normals" {
+    let box = box(xy(0.0, 0.0), 2.0, 2.0, 0.0)
+    let c = touch(box, disc(xy(1.3, 1.4), 0.6))?
+    assert c.count == 1 && close(c.sites[0].depth, 0.1)
+    assert near(c.normal, xy(0.6, 0.8))
+    assert near(c.sites[0].at, xy(0.97, 0.96))
+    assert box.collide(disc(xy(1.4, 1.4), 0.5)) is .None
+}
+
+test "inside a tilted bar the shortest path is through its near face" {
+    let b = box(xy(1.0, 1.0), 9.0, 2.0, 0.67)
+    let n = b.axis.perp()
+    let c = disc(b.at.plus(n.scaled(0.7)), 0.4)
+    let h = touch(b, c)?
+    assert h.count == 1 && close(h.sites[0].depth, 0.7) && near(h.normal, n)
+    let r = touch(c, b)?
+    assert near(r.normal, n.scaled(-1.0)) && near(r.sites[0].at, h.sites[0].at)
+}
+
+test "two parallel faces clip the longer edge to the shared span" {
+    let a = box(xy(0.5, 0.0), 5.0, 2.0, 0.0)
+    let b = box(xy(2.5, 1.7), 3.0, 2.0, 0.0)
+    let h = touch(a, b)?
+    assert h.count == 2 && near(h.normal, xy(0.0, 1.0))
+    let p = h.sites[0]
+    let q = h.sites[1]
+    assert close(p.at.x.min(q.at.x), 1.0) && close(p.at.x.max(q.at.x), 3.0)
+    assert close(p.at.y, 0.85) && close(q.at.y, 0.85)
+    assert close(p.depth, 0.3) && close(q.depth, 0.3)
+}
+
+test "a rotated corner touches a level beam once" {
+    let a = box(xy(0.0, 0.0), 10.0, 2.0, 0.0)
+    let b = box(xy(2.0, 1.0 + 2.0f64.sqrt()), 2.0, 2.0, std.f64.PI / 4.0)
+    let hit = touch(a, b)?
+    assert hit.count == 1 && near(hit.sites[0].at, xy(2.0, 1.0))
+    assert close(hit.sites[0].depth, 0.0)
+    assert near(touch(b, a)?.normal, xy(0.0, -1.0))
+}
+
+test "overlapping bounding boxes can still have a separating axis" {
+    let a = box(xy(0.0, 0.0), 6.0, 0.2, std.f64.PI / 4.0)
+    let b = box(xy(0.0, 0.4), 6.0, 0.2, std.f64.PI / 4.0)
+    assert a.bounds().overlaps(b.bounds())
+    assert a.collide(b) is .None
+}
+
+test "a rotated rectangle contains a point exactly on a face" {
+    let b = box(xy(-4.0, 5.0), 2.0, 6.0, 0.7)
+    assert b.covers(b.at.plus(b.axis))
+    assert !b.covers(b.at.plus(b.axis.scaled(1.001)))
+    assert (disc(xy(0.0, 0.0), 2.0)).covers(xy(0.0, 2.0))
+}
+
+test "decimal input rejects missing digits, extra separators and unbounded magnitudes" {
+    assert decimal("-.125") == .Some(-0.125)
+    assert decimal("37.125") == .Some(37.125)
+    for text in ["", "-", ".", "-.", "3.6.1", "9e3", "100001", "0.1234567890", "x", "+1", "nan"] {
+        assert decimal(text) is .None
+    }
+}

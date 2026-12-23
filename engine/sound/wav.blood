@@ -1,0 +1,22 @@
+namespace fulcrum
+
+pub fn push_wav_header(mut out: std.bytes.Bytes, frames: u64) {
+    let size = (frames * 4).to_u32()
+    let rate = SAMPLE_RATE.to_u32()
+    out.push_str("RIFF")
+    out.push_u32_le(size + 36)
+    out.push_str("WAVEfmt ")
+    out.push_u32_le(16)
+    out.push_u16_le(1)
+    out.push_u16_le(2)
+    out.push_u32_le(rate)
+    out.push_u32_le(4 * rate)
+    out.push_u16_le(4)
+    out.push_u16_le(16)
+    out.push_str("data")
+    out.push_u32_le(size)
+}
+
+pub fn push_pcm(mut out: std.bytes.Bytes, samples: [f64]) {
+    for x in samples { out.push_u16_le((x * 32767.0).round().to_i16().to_u16()) }
+}

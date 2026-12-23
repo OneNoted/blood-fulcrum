@@ -1,0 +1,124 @@
+namespace fulcrum
+
+pub const REST_SPEED: f64 = 0.35
+
+@derive(Copy)
+pub struct Pressure {
+    pub point: Vec2 = xy(0.0, 0.0)
+    pub normal_mass: f64 = 0.0
+    pub tangent_mass: f64 = 0.0
+    pub rebound: f64 = 0.0
+    pub push: f64 = 0.0
+    pub slide: f64 = 0.0
+}
+
+pub struct Patch {
+    pub normal: Vec2
+    pub grip: f64
+    pub count: u64
+    pub rows: [Pressure; 2]
+    priv coupling: f64 = 0.0
+}
+
+pub fn Patch.new(a: Body, b: Body, hit: Contact, surface: Surface, threshold: f64) -> Patch {
+    let n = hit.normal
+    let patch = Patch { normal: n, grip: surface.grip, count: hit.count, rows: [Pressure {}; 2] }
+    for i in 0..hit.count {
+        let point = hit.sites[i].at
+        let ra = point.minus(a.at)
+        let rb = point.minus(b.at)
+        let approach = -closing_speed(a, b, point, n)
+        patch.rows[i] = Pressure {
+            point,
+            normal_mass: 1.0 / mobility(a, b, ra, rb, n),
+            tangent_mass: 1.0 / mobility(a, b, ra, rb, n.perp()),
+            rebound: if approach > threshold { surface.bounce * approach } else { 0.0 },
+        }
+    }
+    if hit.count == 2 { patch.coupling = coupling(a, b, hit.sites[0].at, hit.sites[1].at, n) }
+    patch
+}
+
+pub fn Patch.solve(mut h: Patch, mut a: Body, mut b: Body) -> f64 {
+    let change: f64 = 0.0
+    let loads = h.normal_loads(a, b)
+    for i in 0..h.count {
+        let row = h.rows[i]
+        let push = if i == 0 { loads.x } else { loads.y }
+        react(mut a, mut b, row.point, row.point, h.normal.scaled(push - row.push))
+        h.rows[i].push = push
+        change = change.max((push - row.push).abs() / row.normal_mass)
+    }
+    if h.grip == 0.0 { return change }
+    let tangent = h.normal.perp()
+    for i in 0..h.count {
+        let row = h.rows[i]
+        let slip = closing_speed(a, b, row.point, tangent)
+        let limit = h.grip * row.push
+        let slide = (row.slide - slip * row.tangent_mass).clamp(-limit, limit)
+        react(mut a, mut b, row.point, row.point, tangent.scaled(slide - row.slide))
+        h.rows[i].slide = slide
+        change = change.max((slide - row.slide).abs() / row.tangent_mass)
+    }
+    change
+}
+
+pub fn Patch.separate(h: Patch, depth: Vec2, mut a: Body, mut b: Body, from: (Body, Body)) {
+    let (u, v) = from
+    let first = h.rows[0]
+    let second = h.rows[1]
+    let x = recovery(depth.x + drift(u, a, first.point, h.normal) - drift(v, b, first.point, h.normal))
+    if h.count == 1 {
+        if x > 0.0 { h.part(mut a, mut b, from, first.point, x * first.normal_mass) }
+        return
+    }
+    let y = recovery(depth.y + drift(u, a, second.point, h.normal) - drift(v, b, second.point, h.normal))
+    if x == 0.0 && y == 0.0 { return }
+    let loads = nonadhesive(1.0 / first.normal_mass, h.coupling, 1.0 / second.normal_mass, x, y)
+    h.part(mut a, mut b, from, first.point, loads.x)
+    h.part(mut a, mut b, from, second.point, loads.y)
+}
+
+priv fn Patch.part(h: Patch, mut a: Body, mut b: Body, from: (Body, Body), point: Vec2, load: f64) {
+    a.nudge(from.0.at, point, h.normal.scaled(-load))
+    b.nudge(from.1.at, point, h.normal.scaled(load))
+}
+
+priv fn Patch.normal_loads(h: Patch, a: Body, b: Body) -> Vec2 {
+    let left = h.rows[0]
+    let p = left.rebound - closing_speed(a, b, left.point, h.normal)
+    if h.count == 1 { return xy((left.push + p * left.normal_mass).max(0.0), 0.0) }
+    let right = h.rows[1]
+    let q = right.rebound - closing_speed(a, b, right.point, h.normal)
+    let x = p + left.push / left.normal_mass + right.push * h.coupling
+    let y = q + right.push / right.normal_mass + left.push * h.coupling
+    nonadhesive(1.0 / left.normal_mass, h.coupling, 1.0 / right.normal_mass, x, y)
+}
+
+pub fn strike(mut a: Body, mut b: Body, hit: Contact, surface: Surface) -> Patch {
+    let patch = Patch.new(a, b, hit, surface, 0.0)
+    for _ in 0..8 { let _ = patch.solve(mut a, mut b) }
+    patch
+}
+
+priv fn nonadhesive(k11: f64, k12: f64, k22: f64, p: f64, q: f64) -> Vec2 {
+    if p <= 0.0 && q <= 0.0 { return xy(0.0, 0.0) }
+    let determinant = k11 * k22 - k12 * k12
+    if determinant > EPS * k11 * k22 {
+        let both = xy((k22 * p - k12 * q) / determinant, (k11 * q - k12 * p) / determinant)
+        if both.x >= 0.0 && both.y >= 0.0 { return both }
+    }
+    if p >= 0.0 && k12 * p >= q * k11 { xy(p / k11, 0.0) } else { xy(0.0, q.max(0.0) / k22) }
+}
+
+priv fn coupling(a: Body, b: Body, p: Vec2, q: Vec2, n: Vec2) -> f64 {
+    let ha = p.minus(a.at).cross(n) * q.minus(a.at).cross(n)
+    let hb = p.minus(b.at).cross(n) * q.minus(b.at).cross(n)
+    a.inv_mass + b.inv_mass + a.inv_inertia * ha + b.inv_inertia * hb
+}
+
+priv fn recovery(depth: f64) -> f64 { 0.8 * (depth - 0.0004).clamp(0.0, 0.18) }
+
+priv fn drift(from: Body, to: Body, point: Vec2, n: Vec2) -> f64 {
+    to.at.minus(from.at).dot(n) + point.minus(from.at).cross(n) * (to.angle - from.angle)
+}

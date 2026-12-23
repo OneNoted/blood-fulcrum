@@ -1,0 +1,174 @@
+namespace fulcrum.wasm
+
+pub const CORE_WORDS: u64 = 5232
+pub const FRAME_WORDS: u64 = 6208
+pub const BODIES_AT: u64 = 16
+pub const LINKS_AT: u64 = 1680
+pub const SENSORS_AT: u64 = 5248
+pub const RELAYS_AT: u64 = 5824
+priv const PARTS_AT: u64 = 400
+priv const SITES_AT: u64 = 2928
+
+@derive(Copy)
+pub enum Rejection { Short, Input, State }
+
+pub fn Rejection.code(r: Rejection) -> u32 {
+    match r { .Short => 1, .Input => 2, .State => 3 }
+}
+
+pub fn put(mut out: [f64], at: u64, row: [f64]) {
+    for i in 0..row.len() { out[at + i] = row[i] }
+}
+
+pub fn count(x: f64, most: u64) -> u64 fails { Rejection } {
+    if !(x >= 0.0 && x <= most.to_f64()) || x != x.round() { fail .State }
+    x.to_u64()
+}
+
+pub fn expect_state(ok: bool) fails { Rejection } { if !ok { fail .State } }
+
+pub fn expect_input(ok: bool) fails { Rejection } { if !ok { fail .Input } }
+
+pub fn expect_room(ok: bool) fails { Rejection } { if !ok { fail .Short } }
+
+pub fn body_row(b: fulcrum.Body) -> [f64; 8] {
+    [b.at.x, b.at.y, b.angle, b.v.x, b.v.y, b.spin, b.inv_mass, b.inv_inertia]
+}
+
+pub fn read_body(row: [f64]) -> fulcrum.Body fails { Rejection } {
+    let b = fulcrum.Body {
+        at: fulcrum.xy(row[0], row[1]), angle: row[2], v: fulcrum.xy(row[3], row[4]), spin: row[5],
+        inv_mass: row[6], inv_inertia: row[7],
+    }
+    expect_state(row.all({ x => fulcrum.within(x, 1.0e8) }) && b.is_sound())?
+    b
+}
+
+priv fn part_row(p: fulcrum.Part, posed: fulcrum.Shape) -> [f64; 15] {
+    let (s, half) = (p.shape, p.shape.half())
+    [
+        p.body.to_f64(), fulcrum.bit(s.is_disc()), half.x, half.y, s.at.x, s.at.y, s.axis.x, s.axis.y,
+        p.density, p.surface.bounce, p.surface.grip, posed.at.x, posed.at.y, posed.axis.x, posed.axis.y,
+    ]
+}
+
+priv fn read_part(row: [f64], w: fulcrum.World) -> fulcrum.Part fails { Rejection } {
+    let half = fulcrum.xy(row[2], row[3])
+    let form: fulcrum.Form = if count(row[1], 1)? == 1 {
+        expect_state(half.x == half.y)?
+        .Disc(half.x)
+    } else {
+        .Box(half)
+    }
+    let body = count(row[0], w.bodies.len() - 1)?
+    let shape = fulcrum.Shape { at: fulcrum.xy(row[4], row[5]), axis: fulcrum.xy(row[6], row[7]), form }
+    let (density, bounce, grip) = (row[8], row[9], row[10])
+    expect_state(body > 0 && half.x >= 0.001 && half.y >= 0.001 && half.fits(1.0e8) && shape.at.fits(1.0e8))?
+    expect_state(fulcrum.is_unit(shape.axis) && bounce >= 0.0 && bounce <= 1.0 && grip >= 0.0 && grip <= 1.0e8)?
+    expect_state(density >= 0.0 && density <= 1.0e8 && w.bodies[body].is_fixed() == (density == 0.0))?
+    fulcrum.Part { body, shape, density, surface: fulcrum.Surface { bounce, grip } }
+}
+
+priv fn link_row(l: fulcrum.Link) -> [f64; 16] {
+    let kind: f64 = 0.0
+    let (rest, stiffness, damping, ratio, phase): (f64, f64, f64, f64, f64) = (0.0, 0.0, 0.0, 0.0, 0.0)
+    let motor = l.motor() ?? fulcrum.Motor {}
+    let along = fulcrum.xy(0.0, 0.0)
+    match l.joint {
+        .Pin(_) => kind = 1.0,
+        .Rod(length) => { kind = 2.0; rest = length },
+        .Cable(length) => { kind = 3.0; rest = length },
+        .Spring { rest: length, stiffness: k, damping: c } => { kind = 4.0; rest = length; stiffness = k; damping = c },
+        .Slide { axis, phase: angle } => { kind = 5.0; along = axis; phase = angle },
+        .Gear { ratio: k, phase: angle } => { kind = 6.0; ratio = k; phase = angle },
+    }
+    [
+        kind, l.a.to_f64(), l.b.to_f64(), l.on_a.x, l.on_a.y, l.on_b.x, l.on_b.y, rest, stiffness, damping,
+        motor.speed, motor.torque, ratio, phase, along.x, along.y,
+    ]
+}
+
+priv fn read_link(row: [f64]) -> fulcrum.Link fails { Rejection } {
+    let joint: fulcrum.Joint = match count(row[0], 6)? {
+        1 => .Pin(fulcrum.Motor { speed: row[10], torque: row[11] }),
+        2 => .Rod(row[7]),
+        3 => .Cable(row[7]),
+        4 => .Spring { rest: row[7], stiffness: row[8], damping: row[9] },
+        5 => .Slide { axis: fulcrum.xy(row[14], row[15]), phase: row[13] },
+        6 => .Gear { ratio: row[12], phase: row[13] },
+        _ => fail .State,
+    }
+    let link = fulcrum.Link {
+        a: count(row[1], fulcrum.MAX_BODIES)?, b: count(row[2], fulcrum.MAX_BODIES)?,
+        on_a: fulcrum.xy(row[3], row[4]), on_b: fulcrum.xy(row[5], row[6]), joint,
+    }
+    for i in 0..16 { expect_state(fulcrum.within(row[i], 1.0e8) && row[i] == link_row(link)[i])? }
+    link
+}
+
+priv fn load_row(w: fulcrum.World, s: fulcrum.Solver, link: u64) -> [f64; 10] {
+    let load = s.load(w, link)
+    [
+        load.left.x, load.left.y, load.right.x, load.right.y, load.force.x, load.force.y,
+        load.torque, w.length_error(link), w.angle_error(link), w.rate(link),
+    ]
+}
+
+pub fn write_frame(w: fulcrum.World, s: fulcrum.Solver, mut data: [f64]) {
+    for k in 0..std.num.min(data.len(), FRAME_WORDS) {
+        if k < CORE_WORDS || data.len() >= FRAME_WORDS { data[k] = 0.0 }
+    }
+    let sum = w.totals()
+    let sites = write_sites(s, mut data)
+    put(mut data, 0, [
+        1.0, w.tick.to_f64(), (w.bodies.len() - 1).to_f64(), w.parts.len().to_f64(), w.links.len().to_f64(),
+        w.gravity.x, w.gravity.y, s.pairs.len().to_f64(), s.omitted.to_f64(),
+        sum.kinetic, sum.potential, sum.elastic, sum.linear.x, sum.linear.y, sum.angular, sites.to_f64(),
+    ])
+    for i in 1..w.bodies.len() { put(mut data, BODIES_AT + 8 * (i - 1), body_row(w.bodies[i])) }
+    for i in 0..w.parts.len() { put(mut data, PARTS_AT + 16 * i, part_row(w.parts[i], w.shape(i))) }
+    for i in 0..w.links.len() {
+        put(mut data, LINKS_AT + 26 * i, link_row(w.links[i]))
+        put(mut data, LINKS_AT + 26 * i + 16, load_row(w, s, i))
+    }
+    if data.len() >= FRAME_WORDS && needs_circuit(w) { write_circuit(w, s, mut data) }
+}
+
+pub fn needs_circuit(w: fulcrum.World) -> bool { !w.sensors.is_empty() || w.flight is .Some(_) }
+
+priv fn write_sites(s: fulcrum.Solver, mut data: [f64]) -> u64 {
+    let sites: u64 = 0
+    for pair in s.pairs {
+        for i in 0..pair.patch.count {
+            let row = pair.patch.rows[i]
+            let n = pair.patch.normal
+            put(mut data, SITES_AT + 8 * sites, [
+                pair.left.to_f64(), pair.right.to_f64(), n.x, n.y, row.point.x, row.point.y, row.push, row.slide,
+            ])
+            sites += 1
+        }
+    }
+    sites
+}
+
+pub fn read_frame(data: [f64]) -> fulcrum.World fails { Rejection } {
+    expect_room(data.len() >= CORE_WORDS)?
+    expect_state(data[0] == 1.0 || data[0] == 2.0)?
+    let w = fulcrum.World { tick: count(data[1], 100_000_000)?, gravity: fulcrum.xy(data[5], data[6]) }
+    expect_state(w.gravity.fits(1.0e4))?
+    for i in 0..count(data[2], fulcrum.MAX_BODIES)? {
+        let at = BODIES_AT + 8 * i
+        w.bodies.push(read_body(data[at..at + 8])?)
+    }
+    for i in 0..count(data[3], fulcrum.MAX_PARTS)? {
+        let at = PARTS_AT + 16 * i
+        w.parts.push(read_part(data[at..at + 16], w)?)
+    }
+    for body in 1..w.bodies.len() { expect_state(w.parts.any({ p => p.body == body }))? }
+    for i in 0..count(data[4], fulcrum.MAX_LINKS)? {
+        let at = LINKS_AT + 26 * i
+        let _ = w.connect(read_link(data[at..at + 16])?) catch { _ => fail .State }
+    }
+    if data[0] == 2.0 { read_circuit(data, mut w)? }
+    w
+}

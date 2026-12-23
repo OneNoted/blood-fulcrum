@@ -1,0 +1,232 @@
+namespace fulcrum
+
+pub const LONGEST_RUN: u64 = 14_400
+pub const MAX_GOALS: u64 = 8
+
+@derive(Copy, Eq)
+pub enum Currency { Credits, Presses }
+
+@derive(Copy, Eq)
+pub enum Task { Trip, Hold }
+
+@derive(Copy)
+pub struct Goal {
+    pub task: Task
+    pub sensor: u64
+    pub amount: u64
+}
+
+pub struct Supply {
+    pub bodies: u64
+    pub parts: u64
+    pub links: u64
+    pub sensors: u64
+    pub relays: u64
+    pub powered: Vec<u64> = []
+}
+
+pub struct Order {
+    pub currency: Currency
+    pub deadline: u64
+    pub budget: u64
+    pub par_cost: u64
+    pub par_ticks: u64
+    pub spent: u64 = 0
+    pub supply: Supply
+    pub stock: Vec<Item> = []
+    pub guards: Vec<u64> = []
+    pub goals: Vec<Goal> = []
+    pub terms_at: u64 = 0
+    pub build_at: u64 = 0
+}
+
+pub struct Job {
+    pub world: World
+    pub order: Order
+}
+
+pub fn Supply.of(w: World) -> Supply {
+    Supply {
+        bodies: w.bodies.len(), parts: w.parts.len(), links: w.links.len(),
+        sensors: w.sensors.len(), relays: w.relays.len(),
+        powered: [i for i in 0..w.links.len() if w.links[i].is_powered()],
+    }
+}
+
+pub fn Link.is_powered(l: Link) -> bool { l.motor() is .Some(motor) && motor.is_on() }
+
+pub fn Order.has_sound_terms(o: Order) -> bool {
+    o.deadline > 0 && o.deadline <= LONGEST_RUN && o.budget > 0 && o.budget <= 1000 &&
+        o.par_cost <= o.budget && o.par_ticks > 0 && o.par_ticks <= o.deadline
+}
+
+pub fn Order.fits(o: Order, w: World) -> bool {
+    o.has_sound_terms() && !o.goals.is_empty() && o.goals.len() <= MAX_GOALS && o.spent <= o.budget &&
+        o.supply.bodies <= w.bodies.len() && o.supply.parts <= w.parts.len() &&
+        o.supply.links <= w.links.len() && o.supply.sensors <= w.sensors.len() &&
+        o.supply.relays <= w.relays.len()
+}
+
+pub fn read_order(source: str) -> Job fails { Fault } {
+    let r = Reader.new(source)?
+    let job = r.job("order", .Credits)?
+    while true {
+        let verb = r.next_verb() ?? fail r.here(.Terms)
+        match verb {
+            "allow" => r.stock(mut job.order.stock)?,
+            "build" => {
+                r.end()?
+                if job.order.goals.is_empty() || job.order.stock.is_empty() { fail r.refuse(.Terms) }
+                job.order.build_at = r.next_line_start()
+                r.solution(mut job)?
+                break
+            },
+            _ => r.condition(verb, mut job.order, .Terms)?,
+        }
+    }
+    job
+}
+
+pub fn Reader.job(mut r: Reader, title: str, currency: Currency) -> Job fails { Fault } {
+    let problem: Problem = match currency { .Credits => .Terms, .Presses => .Rules }
+    let world = r.header()?
+    while true {
+        let verb = r.next_verb() ?? fail r.here(problem)
+        if verb == title { break }
+        r.build(verb, mut world)?
+    }
+    let version = r.whole(problem)?
+    let order = Order {
+        currency, deadline: r.whole(problem)?, budget: r.whole(problem)?, par_cost: r.whole(problem)?,
+        par_ticks: r.whole(problem)?, supply: Supply.of(world), terms_at: r.verb_start(),
+    }
+    r.end()?
+    if version != 1 || !order.has_sound_terms() { fail r.refuse(problem) }
+    Job { world, order }
+}
+
+pub fn Reader.condition(mut r: Reader, verb: str, mut o: Order, unknown: Problem) fails { Fault } {
+    if verb != "trip" && verb != "hold" && verb != "avoid" { fail r.refuse(unknown) }
+    let id = r.whole(.Goal)?
+    let amount = if verb == "avoid" { 1 } else { r.whole(.Goal)? }
+    r.end()?
+    if id == 0 || id > o.supply.sensors || o.guards.contains(id - 1) { fail r.refuse(.Goal) }
+    if verb == "avoid" {
+        if o.goals.any({ g => g.sensor == id - 1 }) { fail r.refuse(.Goal) }
+        o.guards.push(id - 1)
+        return
+    }
+    let task: Task = if verb == "hold" { .Hold } else { .Trip }
+    let longest = if task is .Hold { o.deadline } else { LONGEST_RUN }
+    if amount == 0 || amount > longest || o.goals.len() == MAX_GOALS { fail r.refuse(.Goal) }
+    o.goals.push(Goal { task, sensor: id - 1, amount })
+}
+
+priv fn Reader.stock(mut r: Reader, mut stock: Vec<Item>) fails { Fault } {
+    let named: u64 = 0
+    while r.next_word() is .Some(word) {
+        stock.push(Item.parse(word) catch { _ => fail r.here(.Locked) })
+        named += 1
+    }
+    if named == 0 { fail r.here(.Locked) }
+}
+
+priv fn Reader.solution(mut r: Reader, mut job: Job) fails { Fault } {
+    while r.next_verb() is .Some(verb) {
+        let step = r.instruction(verb)?
+        job.build(move step) catch { problem => fail r.refuse(problem) }
+    }
+}
+
+pub fn Job.extend(mut job: Job, source: str) fails { Fault } {
+    let r = Reader.new(source)?
+    if job.world.tick != 0 || !job.order.has_sound_terms() { fail r.refuse(.Terms) }
+    let draft = job.clone()
+    r.solution(mut draft)?
+    job = move draft
+}
+
+pub fn Job.build(mut job: Job, move step: Instruction) fails { Problem } {
+    if !job.order.permits(job.world, step) { fail .Locked }
+    job.world.apply(move step) catch { refusal => fail Problem.of(refusal) }
+    job.order.spent = job.order.cost(job.world)?
+    if job.order.spent > job.order.budget { fail .Budget }
+}
+
+priv fn Order.permits(o: Order, w: World, step: Instruction) -> bool {
+    let s = o.supply
+    match step {
+        .Place(solid) => Item.of_shape(solid.shape, solid.density) is .Some(item) && o.stock.contains(item),
+        .Join { joint, .. } => o.stock.contains(Item.of_joint(joint)),
+        .Guide { .. } => o.stock.contains(.Guide),
+        .Gear { .. } => o.stock.contains(.Gear),
+        .Drive { link, .. } => o.stock.contains(.Drive) && link < w.links.len() && !s.powered.contains(link),
+        .AddSensor(watch) => Item.of_watch(watch) is .Some(item) && o.stock.contains(item),
+        .AddRelay(relay) => o.stock.contains(Item.of_action(relay.action)),
+        .Pose { body, .. } | .Erase(body) | .Density { body, .. } => is_added(body, s.bodies, w.bodies.len()),
+        .Reshape { part, .. } => is_added(part, s.parts, w.parts.len()),
+        .Unlink(link) | .Pivot { link, .. } | .Ratio { link, .. } | .Tension { link, .. } =>
+            is_added(link, s.links, w.links.len()),
+        .EditSensor { sensor, .. } | .Discard(sensor) => is_added(sensor, s.sensors, w.sensors.len()),
+        .EditRelay { index, .. } | .Unwire(index) => is_added(index, s.relays, w.relays.len()),
+        .Flight(_) | .Gravity(_) | .Attach { .. } | .Throw { .. } | .Duplicate { .. } | .Trim(_) => false,
+    }
+}
+
+priv fn is_added(index: u64, supplied: u64, total: u64) -> bool { index >= supplied && index < total }
+
+priv fn Order.cost(o: Order, w: World) -> u64 fails { Problem } {
+    let cost: u64 = 0
+    for i in o.supply.parts..w.parts.len() {
+        let part = w.parts[i]
+        let half = part.shape.half()
+        if half.x > 4.0 || half.y > 4.0 { fail .Oversized }
+        cost += o.charge(Item.of_shape(part.shape, part.density) ?? fail .Locked)?
+    }
+    for i in 0..w.links.len() {
+        let link = w.links[i]
+        if i >= o.supply.links {
+            if link.joint is .Spring { stiffness, damping, .. } && (stiffness > 250.0 || damping > 50.0) {
+                fail .Oversized
+            }
+            cost += o.charge(Item.of_joint(link.joint))?
+        }
+        if link.motor() is .Some(motor) && motor.is_on() && !o.supply.powered.contains(i) {
+            if !motor.is_small() { fail .Oversized }
+            cost += Item.Drive.price()
+        }
+    }
+    for i in o.supply.sensors..w.sensors.len() {
+        cost += o.charge(Item.of_watch(w.sensors[i].watch) ?? fail .Locked)?
+    }
+    for i in o.supply.relays..w.relays.len() {
+        let action = w.relays[i].action
+        if !action.is_small() { fail .Oversized }
+        cost += o.charge(Item.of_action(action))?
+    }
+    cost
+}
+
+priv fn Order.charge(o: Order, item: Item) -> u64 fails { Problem } {
+    if !o.stock.contains(item) { fail .Locked }
+    item.price()
+}
+
+priv fn Motor.is_small(m: Motor) -> bool { within(m.speed, 12.0) && m.torque <= 100.0 }
+
+priv fn Action.is_small(a: Action) -> bool {
+    match a {
+        .Drive { off, on, .. } => off.is_small() && on.is_small(),
+        .Jet { mount, force, .. } => mount.length() <= 3.0 && force.length() <= 50.0,
+        .Kick { mount, impulse, .. } => mount.length() <= 3.0 && impulse.length() <= 12.0,
+    }
+}
+
+pub fn read_same_order(template: str, entry: str) -> Job fails { Fault } {
+    let original = read_order(template)?
+    let job = read_order(entry)?
+    if !same_words(template[..original.order.build_at], entry[..job.order.build_at]) {
+        fail Fault { line: 1, column: 1, problem: .Changed }
+    }
+    job
+}

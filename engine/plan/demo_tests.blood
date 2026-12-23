@@ -1,0 +1,213 @@
+namespace fulcrum
+
+priv const G: f64 = 9.81
+
+priv fn is_near(a: f64, b: f64, tolerance: f64) -> bool { (a - b).abs() <= tolerance }
+
+test "a thrown disc follows the parabola and keeps its spin" {
+    let w = Demo.Throw.machine()?
+    let s = Solver.new()
+    for _ in 0..204 {
+        s.tick(mut w)
+        let (t, b) = (w.seconds(), w.bodies[1])
+        assert near(b.at, xy(-4.0 + 4.0 * t, 3.0 + 6.0 * t - G * t * t / 2.0)) && close(b.angle, -2.0 * t)
+        assert near(b.v, xy(4.0, 6.0 - G * t)) && b.spin == -2.0
+    }
+}
+
+test "two elastic discs swap momentum at half a second" {
+    let w = Demo.Exchange.machine()?
+    let s = Solver.new()
+    for tick in 1..=154 {
+        s.tick(mut w)
+        let (t, a, b) = (w.seconds(), w.bodies[1], w.bodies[2])
+        let met = tick > 60
+        assert close(a.at.x, if met { 2.0 - 4.0 * t } else { -2.0 + 4.0 * t }) && close(b.at.x, if met { 2.0 * t } else { 2.0 - 2.0 * t })
+        assert close(a.v.x + 2.0 * b.v.x, 0.0) && close(a.v.x * a.v.x + 2.0 * b.v.x * b.v.x, 24.0)
+    }
+}
+
+test "every rebound returns seven tenths of the landing speed" {
+    let w = Demo.Bounce.machine()?
+    let s = Solver.new()
+    let (falling, rebounds): (f64, u64) = (0.0, 0)
+    for _ in 0..400 {
+        s.tick(mut w)
+        let ball = w.bodies[2]
+        assert close(ball.at.x, -4.0 + 2.0 * w.seconds())
+        if ball.v.y > 0.0 && falling <= 0.0 {
+            assert close(ball.v.y, -0.7 * (falling - G * DT))
+            rebounds += 1
+        }
+        falling = ball.v.y
+    }
+    assert rebounds >= 3
+}
+
+test "a wheel rolls down the ramp without slipping at two thirds of the free acceleration" {
+    let w = Demo.Ramp.machine()?
+    let s = Solver.new()
+    let slope = heading(-std.f64.PI / 9.0)
+    let pull = -2.0 * G * slope.y / 3.0
+    for _ in 0..234 {
+        s.tick(mut w)
+        let (t, wheel) = (w.seconds(), w.bodies[2])
+        let (at, v) = (slope.unturn(wheel.at.minus(xy(0.0, 3.0))), slope.unturn(wheel.v))
+        assert is_near(at.y, 0.66, 0.001) && is_near(at.x + 5.0, pull * t * t / 2.0, 0.012)
+        assert is_near(v.x, pull * t, 0.002) && is_near(-0.5 * wheel.spin, v.x, 0.002)
+    }
+}
+
+test "a rack scatters without moving its centre of mass off course" {
+    let w = Demo.Rack.machine()?
+    let s = Solver.new()
+    let start = w.totals()
+    for _ in 0..162 {
+        s.tick(mut w)
+        let now = w.totals()
+        assert near(now.linear, start.linear) && now.kinetic <= start.kinetic + 1.0e-6
+    }
+}
+
+test "a pendulum keeps the period of its length and amplitude" {
+    let w = Demo.Pendulum.machine()?
+    let s = Solver.new()
+    let crossings: Vec<f64> = []
+    let before = w.bodies[1].at.x
+    for _ in 0..600 {
+        s.tick(mut w)
+        let at = w.bodies[1].at
+        assert close(at.minus(xy(0.0, 4.0)).length(), 2.0)
+        if before * at.x < 0.0 { crossings.push(w.seconds() - DT + DT * before / (before - at.x)) }
+        before = at.x
+    }
+    let swing = std.f64.PI / 30.0
+    let period = 2.0 * std.f64.PI * (2.0f64 / G).sqrt() * (1.0 + swing * swing / 16.0)
+    assert crossings.len() == 4
+    assert is_near(crossings[2] - crossings[0], period, 0.012) && is_near(crossings[3] - crossings[1], period, 0.012)
+}
+
+test "a damped spring follows the exponential solution" {
+    let w = Demo.Spring.machine()?
+    let s = Solver.new()
+    let omega = (16.0f64 - 0.16).sqrt()
+    for _ in 0..360 {
+        s.tick(mut w)
+        let t = w.seconds()
+        let x = 1.0 + (-0.4 * t).exp() * ((omega * t).cos() + 0.4 / omega * (omega * t).sin())
+        assert w.bodies[1].at.minus(xy(x, 2.0)).length() < 0.019
+    }
+}
+
+test "a slack cable lets its wheel fall and then holds it" {
+    let w = Demo.Cable.machine()?
+    let s = Solver.new()
+    for tick in 1..=260 {
+        s.tick(mut w)
+        let (t, at) = (w.seconds(), w.bodies[1].at)
+        assert at.minus(xy(-1.0, 5.0)).length() <= 3.500001
+        if tick < 80 { assert near(at, xy(1.0, 4.5 - 0.5 * G * t * t)) }
+    }
+    assert w.bodies[1].at.x < -1.0
+}
+
+test "chains, planks and cranks stay joined while they move" {
+    let limits: Vec<(Demo, u64, f64)> = [(.Chain, 110, 0.009), (.Bridge, 196, 0.018), (.Press, 267, 0.002)]
+    for (demo, ticks, gap) in limits {
+        let w = demo.machine()?
+        let s = Solver.new()
+        for _ in 0..ticks {
+            s.tick(mut w)
+            for link in 0..w.links.len() { assert w.length_error(link).abs() < gap }
+        }
+    }
+}
+
+test "a crank and its connecting rod place the ram" {
+    let w = Demo.Press.machine()?
+    let s = Solver.new()
+    let (nearest, farthest) = (std.f64.INFINITY, -std.f64.INFINITY)
+    for _ in 0..267 {
+        s.tick(mut w)
+        let (crank, ram) = (heading(w.bodies[1].angle), w.bodies[3])
+        let reach = (3.2 * 3.2 - 0.64 * crank.y * crank.y).sqrt()
+        assert is_near(ram.at.x, -2.0 + 0.8 * crank.x + reach, 0.002) && close(ram.at.y, 3.0) && close(ram.angle, 0.0)
+        nearest = nearest.min(ram.at.x)
+        farthest = farthest.max(ram.at.x)
+    }
+    assert farthest - nearest > 1.599
+}
+
+test "a geared motor feels the inertia of both wheels" {
+    let w = Demo.Gears.machine()?
+    let s = Solver.new()
+    let reflected = std.f64.PI * (std.f64.pow(0.75, 4.0) * 2.5 / 2.0 + std.f64.pow(1.5, 4.0) / 8.0)
+    for tick in 1..=155 {
+        s.tick(mut w)
+        let (small, large) = (w.bodies[1], w.bodies[2])
+        assert is_near(small.spin, (20.0 / reflected * tick.to_f64() * DT).min(5.0), 1.0e-6)
+        assert close(small.angle, -2.0 * large.angle) && close(small.spin, -2.0 * large.spin)
+    }
+}
+
+test "an eccentric rotor turns about its shaft and not its mass centre" {
+    let w = Demo.Eccentric.machine()?
+    let s = Solver.new()
+    let (hub, bar, rim): (f64, f64, f64) = (std.f64.PI * 0.62 * 0.62 * 3.0, 0.9, std.f64.PI * 0.42 * 0.42 * 5.0)
+    assert close(1.0 / w.bodies[1].inv_mass, hub + bar + rim)
+    let offset = (bar * 0.6 + rim * 1.35) / (hub + bar + rim)
+    for _ in 0..198 {
+        s.tick(mut w)
+        let b = w.bodies[1]
+        assert b.at.minus(heading(b.angle).scaled(offset)).minus(xy(-0.2, 3.3)).length() < 0.0001 && b.spin.abs() <= 4.0001
+    }
+    assert s.load(w, 0).torque.abs() <= 68.0
+}
+
+test "a turnstile stays on its hub and throws a ball aside" {
+    let w = Demo.Turnstile.machine()?
+    let s = Solver.new()
+    let farthest: f64 = 0.0
+    for _ in 0..185 {
+        s.tick(mut w)
+        assert w.bodies[2].at.minus(xy(0.0, 2.1)).length() < 0.001
+        farthest = farthest.max(w.bodies[3].at.x)
+    }
+    assert farthest > 3.0
+}
+
+@overflow(wrap)
+priv fn fingerprint(w: World) -> u64 {
+    let hash: u64 = 0xcbf2_9ce4_8422_2325
+    for b in w.bodies {
+        for x in [b.at.x, b.at.y, b.angle, b.v.x, b.v.y, b.spin] { hash = (hash ^ x.to_bits()) * 0x0000_0100_0000_01b3 }
+    }
+    hash
+}
+
+test "every demo ends in the same bits everywhere" {
+    let expected: [u64; 16] = [
+        0x996c4961f5828557, 0x2b3e4700421a1a7f, 0xd481f56faa996279, 0xd178b1d17411be01,
+        0xd2e5fdd585b32098, 0x6d1b8371caaa0f37, 0xe7c2b4b3ec8311bb, 0xe31aab2fcf999e70,
+        0x2847b9b55cf5b72f, 0xe5970beae34f2740, 0x8152abde02181491, 0x5d7e532ffe4ee0a9,
+        0x8c51405b3b49cad6, 0x2fa18ae041e0e76e, 0x20023e861bcf25fa, 0x0649447fe0734833,
+    ]
+    for i in 0..DEMOS.len() {
+        let w = DEMOS[i].machine()?
+        let s = Solver.new()
+        s.advance(mut w, 600)
+        assert fingerprint(w) == expected[i]
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn tick_without_allocating(mut s: Solver, mut w: World) { s.tick(mut w) }
+
+test "a warm solver allocates nothing" {
+    for demo in [Demo.Tower, Demo.Bridge, Demo.Press, Demo.Turnstile] {
+        let w = demo.machine()?
+        let s = Solver.new()
+        s.advance(mut w, 200)
+        for _ in 0..50 { tick_without_allocating(mut s, mut w) }
+    }
+}

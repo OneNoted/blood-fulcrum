@@ -1,0 +1,114 @@
+namespace fulcrum
+
+@derive(Copy, std.Json)
+pub struct Sweep {
+    pub fraction: f64
+    pub overlap: bool
+    pub point: Vec2
+    pub normal: Vec2
+}
+
+@derive(Copy)
+priv struct Interval {
+    enter: f64 = 0.0
+    leave: f64 = 1.0
+}
+
+pub fn Shape.sweep(a: Shape, da: Vec2, b: Shape, db: Vec2) -> Option<Sweep> {
+    if a.collide(b) is .Some(hit) { return .Some(first_contact(hit, 0.0)) }
+    let t = first_touch(a, b, db.minus(da)).min(1.0)
+    let hit = a.moved(da.scaled(t)).collide(b.moved(db.scaled(t)))?
+    .Some(first_contact(hit, t))
+}
+
+priv fn first_contact(hit: Contact, fraction: f64) -> Sweep {
+    let site = hit.sites[0]
+    if hit.count == 2 {
+        site.at = site.at.plus(hit.sites[1].at).scaled(0.5)
+        site.depth = site.depth.max(hit.sites[1].depth)
+    }
+    Sweep { fraction, overlap: fraction == 0.0 && site.depth > EPS, point: site.at, normal: hit.normal }
+}
+
+priv fn first_touch(a: Shape, b: Shape, delta: Vec2) -> f64 {
+    let at = b.at.minus(a.at)
+    match (a.form, b.form) {
+        (.Disc(r), .Disc(q)) => enter_disc(at, delta, r + q),
+        (.Box(half), .Disc(r)) => enter_rounded(a.axis, half, r, at, delta),
+        (.Disc(r), .Box(half)) => enter_rounded(b.axis, half, r, at.reversed(), delta.reversed()),
+        (.Box(p), .Box(q)) => {
+            let range = Interval {}
+            for n in [a.axis, a.axis.perp(), b.axis, b.axis.perp()] {
+                let reach = reach_along(a.axis, p, n) + reach_along(b.axis, q, n)
+                if !clip_slab(mut range, at.dot(n), delta.dot(n), reach) { return std.f64.INFINITY }
+            }
+            range.enter
+        },
+    }
+}
+
+priv fn clip_slab(mut range: Interval, offset: f64, distance: f64, half: f64) -> bool {
+    if distance.abs() < EPS { return offset.abs() <= half + EPS }
+    let a = (-half - offset) / distance
+    let b = (half - offset) / distance
+    range.enter = range.enter.max(a.min(b))
+    range.leave = range.leave.min(a.max(b))
+    range.enter <= range.leave + 1.0e-14
+}
+
+priv fn enter_box(at: Vec2, delta: Vec2, half: Vec2) -> f64 {
+    let range = Interval {}
+    if clip_slab(mut range, at.x, delta.x, half.x) && clip_slab(mut range, at.y, delta.y, half.y) {
+        range.enter
+    } else {
+        std.f64.INFINITY
+    }
+}
+
+priv fn enter_disc(at: Vec2, delta: Vec2, radius: f64) -> f64 {
+    let distance = delta.length()
+    if distance < EPS { return std.f64.INFINITY }
+    let u = delta.scaled(1.0 / distance)
+    let along = -at.dot(u)
+    let side = at.cross(u).abs()
+    if along < 0.0 || side > radius + EPS { return std.f64.INFINITY }
+    let offset = ((radius - side).max(0.0) * (radius + side)).sqrt()
+    ((along - offset) / distance).max(0.0)
+}
+
+priv fn enter_rounded(axis: Vec2, half: Vec2, r: f64, at: Vec2, delta: Vec2) -> f64 {
+    let p = axis.unturn(at)
+    let v = axis.unturn(delta)
+    let t = enter_box(p, v, xy(half.x + r, half.y)).min(enter_box(p, v, xy(half.x, half.y + r)))
+    for corner in [half, xy(-half.x, half.y), xy(half.x, -half.y), half.reversed()] {
+        t = t.min(enter_disc(p.minus(corner), v, r))
+    }
+    t
+}
+
+pub struct Cast {
+    pub part: u64
+    pub target: u64
+    pub body: u64
+    pub sweep: Sweep
+}
+
+pub fn World.cast(w: World, body: u64, by: Vec2) -> Option<Cast> fails { Refusal } {
+    if body == GROUND || body >= w.bodies.len() { fail .Target }
+    if !by.fits(1.0e5) { fail .Setting }
+    let best: Option<Cast> = .None
+    let soonest = std.f64.INFINITY
+    for part in 0..w.parts.len() {
+        if w.parts[part].body != body { continue }
+        let shape = w.shape(part)
+        for target in 0..w.parts.len() {
+            let other = w.parts[target].body
+            if other == body || w.are_linked(body, other) { continue }
+            if shape.sweep(by, w.shape(target), xy(0.0, 0.0)) is .Some(sweep) && sweep.fraction < soonest {
+                soonest = sweep.fraction
+                best = .Some(Cast { part, target, body: other, sweep })
+            }
+        }
+    }
+    best
+}

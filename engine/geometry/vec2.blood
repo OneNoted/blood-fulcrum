@@ -1,0 +1,46 @@
+namespace fulcrum
+
+pub const EPS: f64 = 1.0e-10
+
+@derive(Copy, Eq, std.Json)
+pub struct Vec2 {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+}
+
+pub fn xy(x: f64, y: f64) -> Vec2 { Vec2 { x, y } }
+
+pub fn heading(angle: f64) -> Vec2 {
+    let (sin, cos) = angle.sin_cos()
+    xy(cos, sin)
+}
+
+pub fn Vec2.plus(a: Vec2, b: Vec2) -> Vec2 { xy(a.x + b.x, a.y + b.y) }
+
+pub fn Vec2.minus(a: Vec2, b: Vec2) -> Vec2 { xy(a.x - b.x, a.y - b.y) }
+
+pub fn Vec2.scaled(v: Vec2, k: f64) -> Vec2 { xy(v.x * k, v.y * k) }
+
+pub fn Vec2.reversed(v: Vec2) -> Vec2 { v.scaled(-1.0) }
+
+pub fn Vec2.dot(a: Vec2, b: Vec2) -> f64 { a.x * b.x + a.y * b.y }
+
+pub fn Vec2.cross(a: Vec2, b: Vec2) -> f64 { a.x * b.y - a.y * b.x }
+
+pub fn Vec2.perp(v: Vec2) -> Vec2 { xy(-v.y, v.x) }
+
+pub fn Vec2.length(v: Vec2) -> f64 { v.dot(v).sqrt() }
+
+pub fn Vec2.turn(axis: Vec2, v: Vec2) -> Vec2 {
+    xy(axis.x * v.x - axis.y * v.y, axis.y * v.x + axis.x * v.y)
+}
+
+pub fn Vec2.unturn(axis: Vec2, v: Vec2) -> Vec2 { xy(axis.dot(v), axis.cross(v)) }
+
+pub fn Vec2.fits(v: Vec2, limit: f64) -> bool { within(v.x, limit) && within(v.y, limit) }
+
+pub fn within(x: f64, limit: f64) -> bool { x >= -limit && x <= limit }
+
+priv fn sign(x: f64) -> f64 { if x < 0.0 { -1.0 } else { 1.0 } }
+
+priv fn sq(x: f64) -> f64 { x * x }

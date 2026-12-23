@@ -1,0 +1,98 @@
+namespace fulcrum.cli
+
+pub struct Refused {
+    pub why: str
+}
+
+@derive(Copy, Eq)
+pub enum Format { Text, Json, Csv }
+
+priv fn format_of(json: bool, csv: bool) -> Format { if json { .Json } else if csv { .Csv } else { .Text } }
+
+pub fn refuse(move why: str) -> Refused { Refused { why } }
+
+pub fn explain(place: str, source: str, fault: fulcrum.Fault) -> Refused {
+    let lines = source.lines()
+    let why = "$place: ${fault.problem.text()}"
+    if fault.line <= lines.len() {
+        why.push("\n  ${lines[fault.line - 1].replace("\t", " ")}\n  ")
+        for _ in 1..fault.column { why.push(" ") }
+        why.push("^")
+    }
+    refuse(move why)
+}
+
+priv fn explain_file(path: str, source: str, fault: fulcrum.Fault) -> Refused {
+    explain("$path:${fault.line}:${fault.column}", source, fault)
+}
+
+priv fn open_source(path: str) -> str needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    let bytes = std.sys.Fs.read_regular_bounded(path, fulcrum.LONGEST_FILE) catch {
+        std.sys.IoError { kind: .Invalid, .. } => fail refuse("$path: expected a file of at most ${fulcrum.LONGEST_FILE} bytes"),
+        other => fail other,
+    }
+    bytes.to_str() catch { _ => fail refuse("$path: not a text file") }
+}
+
+pub fn open_machine(name: str) -> fulcrum.World needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    if (try fulcrum.Demo.parse(name)) is .Ok(demo) {
+        return demo.machine() catch { _ => fail refuse("$name: the demo does not fit together") }
+    }
+    if !std.sys.Fs.exists(name)? { fail refuse("$name: no such plan or demo, see --help") }
+    let source = open_source(name)?
+    fulcrum.read_plan(source) catch { fault => fail explain_file(name, source, fault) }
+}
+
+pub fn open_tape(path: str, w: fulcrum.World) -> fulcrum.Tape needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    let source = open_source(path)?
+    fulcrum.read_tape(source, w) catch { fault => fail explain_file(path, source, fault) }
+}
+
+pub fn open_optional_tape(
+    path: Option<str>,
+    w: fulcrum.World,
+) -> fulcrum.Tape needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    if path is .Some(name) { open_tape(name, w)? } else { fulcrum.Tape {} }
+}
+
+pub fn open_order(
+    path: str,
+    build: Option<str>,
+) -> fulcrum.Job needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    let source = open_source(path)?
+    let job = fulcrum.read_order(source) catch { fault => fail explain_file(path, source, fault) }
+    if build is .Some(name) {
+        let extra = open_source(name)?
+        job.extend(extra) catch { fault => fail explain_file(name, extra, fault) }
+    }
+    job
+}
+
+pub fn open_same_order(path: str, entry: str) -> fulcrum.Job needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    let (template, source) = (open_source(path)?, open_source(entry)?)
+    fulcrum.read_same_order(template, source) catch { fault => fail differs(entry, fault) }
+}
+
+pub fn open_game(path: str, keys: Option<str>) -> fulcrum.Game needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    let source = open_source(path)?
+    let game = fulcrum.read_game(source) catch { fault => fail explain_file(path, source, fault) }
+    if keys is .Some(name) {
+        game.tape = open_tape(name, game.job.world)?
+        if game.tape.len() > game.job.order.deadline { fail refuse("$name: the recording runs past the deadline") }
+    }
+    game
+}
+
+pub fn open_same_game(path: str, entry: str) -> fulcrum.Game needs { std.sys.Fs } fails { Refused, std.sys.IoError } {
+    let (template, source) = (open_source(path)?, open_source(entry)?)
+    fulcrum.read_same_game(template, source) catch { fault => fail differs(entry, fault) }
+}
+
+priv fn differs(entry: str, fault: fulcrum.Fault) -> Refused {
+    refuse("$entry: comparison failed on line ${fault.line}: ${fault.problem.text()}")
+}
+
+pub fn run_length(ticks: u64) -> u64 fails { Refused } {
+    if ticks > fulcrum.LONGEST_RUN { fail refuse("at most ${fulcrum.LONGEST_RUN} ticks per run") }
+    ticks
+}

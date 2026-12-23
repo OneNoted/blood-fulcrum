@@ -1,0 +1,150 @@
+namespace fulcrum
+
+pub struct Solid {
+    pub shape: Shape
+    pub density: f64
+    pub surface: Surface
+}
+
+pub enum Instruction {
+    Flight { on: bool }
+    Gravity { by: Vec2 }
+    Place { solid: Solid }
+    Attach { body: u64, solid: Solid }
+    Throw { body: u64, v: Vec2, spin: f64 }
+    Join { a: u64, b: u64, p: Vec2, q: Vec2, joint: Joint }
+    Guide { a: u64, b: u64, at: Vec2, along: Vec2 }
+    Gear { a: u64, b: u64, ratio: f64 }
+    Drive { link: u64, motor: Motor }
+    Pose { body: u64, at: Vec2, angle: f64 }
+    Duplicate { body: u64, at: Vec2 }
+    Erase { body: u64 }
+    Density { body: u64, density: f64 }
+    Reshape { part: u64, size: Vec2, density: f64, surface: Surface }
+    Trim { part: u64 }
+    Unlink { link: u64 }
+    Pivot { link: u64, at: Vec2 }
+    Ratio { link: u64, ratio: f64 }
+    Tension { link: u64, rest: f64, stiffness: f64, damping: f64 }
+    AddSensor { watch: Watch }
+    EditSensor { sensor: u64, watch: Watch }
+    Discard { sensor: u64 }
+    AddRelay { relay: Relay }
+    EditRelay { index: u64, relay: Relay }
+    Unwire { index: u64 }
+}
+
+pub fn Reader.instruction(mut r: Reader, verb: str) -> Instruction fails { Fault } {
+    let step: Instruction = match verb {
+        "flight" => .Flight(r.flag()?),
+        "gravity" => .Gravity(r.vector()?),
+        "disc" | "box" => .Place(r.solid(verb)?),
+        "adddisc" | "addbox" => .Attach { body: r.id()?, solid: r.solid(verb[3..])? },
+        "velocity" => .Throw { body: r.id()?, v: r.vector()?, spin: r.number()? },
+        "pin" => {
+            let (a, b, at) = (r.id()?, r.id()?, r.vector()?)
+            .Join { a, b, p: at, q: at, joint: .Pin(Motor {}) }
+        },
+        "rod" | "cable" | "spring" => {
+            let (a, b, p, q) = (r.id()?, r.id()?, r.vector()?, r.vector()?)
+            .Join { a, b, p, q, joint: r.tie(verb)? }
+        },
+        "guide" => .Guide { a: r.id()?, b: r.id()?, at: r.vector()?, along: r.vector()? },
+        "gear" => .Gear { a: r.id()?, b: r.id()?, ratio: r.number()? },
+        "drive" => .Drive { link: r.index()?, motor: r.motor()? },
+        "pose" => .Pose { body: r.id()?, at: r.vector()?, angle: r.degrees()? },
+        "duplicate" => .Duplicate { body: r.id()?, at: r.vector()? },
+        "erase" => .Erase(r.id()?),
+        "density" => .Density { body: r.id()?, density: r.number()? },
+        "reshape" => .Reshape {
+            part: r.index()?, size: r.vector()?, density: r.number()?, surface: r.surface()?,
+        },
+        "trim" => .Trim(r.index()?),
+        "unlink" => .Unlink(r.index()?),
+        "pivot" => .Pivot { link: r.index()?, at: r.vector()? },
+        "ratio" => .Ratio { link: r.index()?, ratio: r.number()? },
+        "tension" => .Tension {
+            link: r.index()?, rest: r.number()?, stiffness: r.number()?, damping: r.number()?,
+        },
+        "zone" | "beam" | "limit" | "timer" | "button" => .AddSensor(r.watch(verb)?),
+        "editzone" | "editbeam" | "editlimit" | "edittimer" | "editbutton" =>
+            .EditSensor { sensor: r.index()?, watch: r.watch(verb[4..])? },
+        "discard" => .Discard(r.index()?),
+        "relay" | "jet" | "kick" => .AddRelay(r.relay(verb)?),
+        "editrelay" | "editjet" | "editkick" => .EditRelay { index: r.index()?, relay: r.relay(verb[4..])? },
+        "unwire" => .Unwire(r.index()?),
+        "fulcrum" => fail r.refuse(.Header),
+        _ => fail r.refuse(.Verb),
+    }
+    r.end()?
+    step
+}
+
+priv fn Reader.flag(mut r: Reader) -> bool fails { Fault } {
+    match r.whole(.Setting)? {
+        0 => false,
+        1 => true,
+        _ => fail r.refuse(.Setting),
+    }
+}
+
+priv fn Reader.surface(mut r: Reader) -> Surface fails { Fault } {
+    Surface { bounce: r.number()?, grip: r.number()? }
+}
+
+priv fn Reader.solid(mut r: Reader, form: str) -> Solid fails { Fault } {
+    Solid { shape: r.shape(form)?, density: r.number()?, surface: r.surface()? }
+}
+
+priv fn Reader.motor(mut r: Reader) -> Motor fails { Fault } { Motor { speed: r.number()?, torque: r.number()? } }
+
+priv fn Reader.tie(mut r: Reader, verb: str) -> Joint fails { Fault } {
+    let length = r.number()?
+    match verb {
+        "rod" => .Rod(length),
+        "cable" => .Cable(length),
+        _ => .Spring { rest: length, stiffness: r.number()?, damping: r.number()? },
+    }
+}
+
+priv fn Reader.watch(mut r: Reader, verb: str) -> Watch fails { Fault } {
+    match verb {
+        "zone" => .Zone { body: r.optional_body()?, at: r.vector()?, size: r.vector()? },
+        "beam" => {
+            let (body, from, to, sign) = (r.optional_body()?, r.vector()?, r.vector()?, r.number()?)
+            let .Some(side) = Side.from_sign(sign) else { fail r.refuse(.Setting) }
+            .Beam { body, from, to, side }
+        },
+        "limit" => .Limit { link: r.index()?, high: r.number()?, low: r.number()? },
+        "timer" => .Timer { first: r.whole(.Setting)?, period: r.whole(.Setting)?, width: r.whole(.Setting)? },
+        _ => .Button { key: r.whole(.Setting)?, held: false },
+    }
+}
+
+priv fn Reader.optional_body(mut r: Reader) -> Option<u64> fails { Fault } {
+    let id = r.id()?
+    if id == GROUND { .None } else { .Some(id) }
+}
+
+priv fn Reader.relay(mut r: Reader, verb: str) -> Relay fails { Fault } {
+    let source = r.index()?
+    let target = r.id()?
+    let (mode, arg) = (r.whole(.Setting)?, r.whole(.Setting)?)
+    let .Some(trigger) = Trigger.from_code(mode, arg) else { fail r.refuse(.Setting) }
+    let (first, second) = (r.vector()?, r.vector()?)
+    let .Some(action) = Action.new(verb, target, first, second) else { fail r.refuse(.Target) }
+    Relay { source, trigger, action }
+}
+
+pub fn Action.new(verb: str, target: u64, first: Vec2, second: Vec2) -> Option<Action> {
+    if target == 0 { return .None }
+    .Some(match verb {
+        "jet" => .Jet { body: target, mount: first, force: second },
+        "kick" => .Kick { body: target, mount: first, impulse: second },
+        _ => .Drive {
+            pin: target - 1,
+            off: Motor { speed: first.x, torque: first.y },
+            on: Motor { speed: second.x, torque: second.y },
+        },
+    })
+}

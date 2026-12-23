@@ -1,0 +1,213 @@
+namespace fulcrum
+
+pub const MAX_SENSORS: u64 = 24
+pub const LONGEST_TIMER: u64 = 100_000
+
+@derive(Copy, Eq)
+pub enum Side { Either, Left, Right }
+
+pub fn Side.from_sign(sign: f64) -> Option<Side> {
+    if sign == 0.0 { .Some(.Either) } else if sign == 1.0 { .Some(.Left) } else if sign == -1.0 { .Some(.Right) } else { .None }
+}
+
+pub fn Side.sign(s: Side) -> f64 {
+    match s { .Either => 0.0, .Left => 1.0, .Right => -1.0 }
+}
+
+@derive(Copy)
+pub enum Watch {
+    Zone { body: Option<u64>, at: Vec2, size: Vec2 }
+    Beam { body: Option<u64>, from: Vec2, to: Vec2, side: Side }
+    Limit { link: u64, high: f64, low: f64 }
+    Timer { first: u64, period: u64, width: u64 }
+    Button { key: u64, held: bool }
+}
+
+@derive(std.Json)
+pub struct SensorLog {
+    pub on: bool = false
+    pub value: f64 = 0.0
+    pub peak: f64 = 0.0
+    pub trips: u64 = 0
+    pub rose: u64 = 0
+    pub fell: u64 = 0
+    pub held: u64 = 0
+    pub streak: u64 = 0
+    pub body: Option<u64> = .None
+}
+
+pub struct Sensor {
+    pub watch: Watch
+    pub log: SensorLog = SensorLog {}
+}
+
+pub fn World.add_sensor(mut w: World, watch: Watch) -> u64 fails { Refusal } {
+    w.check_watch(watch, .None)?
+    if w.sensors.len() >= MAX_SENSORS { fail .Full }
+    w.sensors.push(Sensor { watch })
+    w.sensors.len() - 1
+}
+
+pub fn World.replace_sensor(mut w: World, sensor: u64, watch: Watch) fails { Refusal } {
+    if sensor >= w.sensors.len() || !watch.is_like(w.sensors[sensor].watch) { fail .Target }
+    w.check_watch(watch, .Some(sensor))?
+    w.sensors[sensor] = Sensor { watch }
+}
+
+pub fn Watch.is_like(a: Watch, b: Watch) -> bool {
+    match (a, b) {
+        (.Zone { .. }, .Zone { .. }) | (.Beam { .. }, .Beam { .. }) | (.Limit { .. }, .Limit { .. }) => true,
+        (.Timer { .. }, .Timer { .. }) | (.Button { .. }, .Button { .. }) => true,
+        _ => false,
+    }
+}
+
+pub fn World.check_watch(w: World, watch: Watch, editing: Option<u64>) fails { Refusal } {
+    let (known, sound) = match watch {
+        .Zone { body, at, size } => (
+            (body ?? GROUND) < w.bodies.len(),
+            at.fits(100.0) && size.x >= 0.02 && size.y >= 0.02 && size.x <= 200.0 && size.y <= 200.0,
+        ),
+        .Beam { body, from, to, .. } => (
+            (body ?? GROUND) < w.bodies.len(),
+            from.fits(100.0) && to.fits(100.0) && to.minus(from).length() >= 0.02,
+        ),
+        .Limit { link, high, low } => (link < w.links.len(), low >= 0.0 && high > low && high <= 1.0e5),
+        .Timer { first, period, width } => (
+            true,
+            first > 0 && first <= LONGEST_TIMER && period <= LONGEST_TIMER && width > 0 && width < period,
+        ),
+        .Button { key, .. } => (!w.has_button(key, editing), key > 0 && key <= MAX_KEYS),
+    }
+    if !known { fail .Target }
+    if !sound { fail .Setting }
+}
+
+priv fn World.has_button(w: World, wanted: u64, except: Option<u64>) -> bool {
+    for i in 0..w.sensors.len() {
+        if except == .Some(i) { continue }
+        if w.sensors[i].watch is .Button { key, .. } && key == wanted { return true }
+    }
+    false
+}
+
+pub fn World.watches(w: World, body: u64, target: Option<u64>) -> bool {
+    match target {
+        .Some(id) => id == body,
+        .None => !w.bodies[body].is_fixed(),
+    }
+}
+
+pub fn Watch.is_crossed(watch: Watch, w: World, body: u64, before: Vec2, after: Vec2) -> bool {
+    match watch {
+        .Beam { body: target, from, to, side } => w.watches(body, target) && crosses(from, to, side, before, after),
+        _ => false,
+    }
+}
+
+pub fn crosses(from: Vec2, to: Vec2, side: Side, p: Vec2, q: Vec2) -> bool {
+    let edge = to.minus(from)
+    let before = edge.cross(p.minus(from))
+    let after = edge.cross(q.minus(from))
+    let tolerance = EPS * edge.length()
+    let crossed = match side {
+        .Right => before > tolerance && after <= tolerance,
+        .Left => before < -tolerance && after >= -tolerance,
+        .Either => (before > tolerance && after <= tolerance) || (before < -tolerance && after >= -tolerance),
+    }
+    if !crossed { return false }
+    let at = p.plus(q.minus(p).scaled((before / (before - after)).min(1.0)))
+    let along = at.minus(from).dot(edge)
+    along >= -tolerance && along <= edge.dot(edge) + tolerance
+}
+
+pub fn World.sample_sensors(mut w: World, s: Solver) {
+    for i in 0..w.sensors.len() {
+        let (value, on, body) = w.sense(s, i)
+        let counts_every_tick = w.sensors[i].watch is .Beam { .. }
+        w.sensors[i].log.record(value, on, body, counts_every_tick, w.tick)
+    }
+}
+
+priv fn World.sense(w: World, s: Solver, sensor: u64) -> (f64, bool, Option<u64>) {
+    match w.sensors[sensor].watch {
+        .Zone { body, at, size } => counted(w.bodies_in(box(at, size.x, size.y, 0.0), body)),
+        .Beam { .. } => counted(w.beam_crossings(s, sensor)),
+        .Limit { link, high, low } => {
+            let force = s.load(w, link).force.length()
+            (force, if w.sensors[sensor].log.on { force > low } else { force >= high }, .None)
+        },
+        .Timer { first, period, width } => switched(w.tick >= first && (w.tick - first) % period < width),
+        .Button { held, .. } => switched(held),
+    }
+}
+
+priv fn counted(bodies: Vec<u64>) -> (f64, bool, Option<u64>) {
+    (bodies.len().to_f64(), !bodies.is_empty(), if bodies.is_empty() { .None } else { .Some(bodies[bodies.len() - 1]) })
+}
+
+priv fn switched(on: bool) -> (f64, bool, Option<u64>) { (if on { 1.0 } else { 0.0 }, on, .None) }
+
+priv fn World.bodies_in(w: World, area: Shape, target: Option<u64>) -> Vec<u64> {
+    let found: Vec<u64> = []
+    let bounds = area.bounds()
+    for part in 0..w.parts.len() {
+        let body = w.parts[part].body
+        if found.contains(body) || !w.watches(body, target) { continue }
+        let shape = w.shape(part)
+        if bounds.overlaps(shape.bounds()) && shape.collide(area) is .Some(_) { found.push(body) }
+    }
+    found
+}
+
+priv fn World.beam_crossings(w: World, s: Solver, sensor: u64) -> Vec<u64> {
+    let found = [c.body for c in s.crossings if c.sensor == sensor]
+    for body in 0..w.bodies.len() {
+        if w.sensors[sensor].watch.is_crossed(w, body, s.before[body], w.bodies[body].at) { found.push(body) }
+    }
+    found
+}
+
+priv fn SensorLog.record(mut l: SensorLog, value: f64, on: bool, body: Option<u64>, counts: bool, tick: u64) {
+    let was = l.on
+    l.on = on
+    l.value = value
+    l.peak = l.peak.max(value)
+    if body is .Some(_) { l.body = body }
+    if !on {
+        if was { l.fell = tick }
+        l.streak = 0
+        return
+    }
+    l.held += 1
+    l.streak += 1
+    if counts || !was {
+        l.rose = tick
+        l.trips += if counts { value.to_u64() } else { 1 }
+    }
+}
+
+pub fn World.remove_sensor(mut w: World, sensor: u64) fails { Refusal } {
+    let _ = w.sensors.remove(sensor) catch { _ => fail .Target }
+    w.relays = [r for relay in w.relays if relay.without_sensor(sensor) is .Some(r)]
+}
+
+pub fn Watch.without_body(watch: Watch, gone: u64) -> Option<Watch> {
+    match watch {
+        .Zone { body: .Some(b), at, size } => .Some(.Zone { body: .Some(renumbered(b, gone)?), at, size }),
+        .Beam { body: .Some(b), from, to, side } => .Some(.Beam { body: .Some(renumbered(b, gone)?), from, to, side }),
+        _ => .Some(watch),
+    }
+}
+
+pub fn Watch.without_link(watch: Watch, gone: u64) -> Option<Watch> {
+    match watch {
+        .Limit { link, high, low } => .Some(.Limit { link: renumbered(link, gone)?, high, low }),
+        _ => .Some(watch),
+    }
+}
+
+priv fn renumbered(index: u64, gone: u64) -> Option<u64> {
+    if index == gone { return .None }
+    .Some(if index > gone { index - 1 } else { index })
+}

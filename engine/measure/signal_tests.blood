@@ -1,0 +1,34 @@
+namespace fulcrum
+
+test "a projectile is measured in place, speed and mechanical energy" {
+    let w = Demo.Throw.machine()?
+    let s = Solver.new()
+    let start = w.measure(s, .Energy, 0)?
+    s.advance(mut w, 120)
+    assert close(w.measure(s, .Energy, 0)?, start)
+    assert close(w.measure(s, .Y, 1)?, 3.0 + 6.0 - 4.905) && close(w.measure(s, .Vy, 1)?, -3.81)
+    assert close(w.measure(s, .Speed, 1)?, (16.0f64 + 3.81 * 3.81).sqrt())
+}
+
+test "a motor is measured at the trailing edge of the tick" {
+    let w = Demo.Drive.machine()?
+    let s = Solver.new()
+    s.advance(mut w, 60)
+    assert close(w.measure(s, .Torque, 1)?, 5.0) && close(w.measure(s, .Spin, 1)?, 1.0)
+    assert close(w.measure(s, .Power, 1)?, 5.0) && close(w.measure(s, .Load, 1)?, 58.86)
+}
+
+test "a stretched spring reports its energy, length and signed extension" {
+    let w = read_plan("fulcrum 1 0\ndisc 0 2 1 3 .2 .3\nspring 0 1 0 6 0 2 3 12 2")?
+    let s = Solver.new()
+    assert close(w.measure(s, .Elastic, 0)?, 6.0)
+    assert close(w.measure(s, .Length, 1)?, 4.0) && close(w.measure(s, .Error, 1)?, 1.0)
+}
+
+test "a signal of a part that is not there is refused" {
+    let w = Demo.Press.machine()?
+    let s = Solver.new()
+    assert (try w.measure(s, .X, 4)) is .Err(.Target) && (try w.measure(s, .Speed, 0)) is .Err(.Target)
+    assert (try w.measure(s, .Power, 4)) is .Err(.Target) && (try w.measure(s, .Energy, 1)) is .Err(.Target)
+    assert (try w.measure(s, .Trips, 1)) is .Err(.Target) && (try w.measure(s, .Output, 1)) is .Err(.Target)
+}

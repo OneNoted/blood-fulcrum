@@ -1,0 +1,71 @@
+namespace fulcrum
+
+test "duplicate copies all shapes and initial motion but not bearings" {
+    let w = read_plan("fulcrum 1 0\ndisc 0 1 1 2 .3 .7\nadddisc 1 2 1 1 2 .2 .1\nvelocity 1 2 3 -1\npin 0 1 1 1\nduplicate 1 5 -2")?
+    assert w.parts.len() == 4 && (w.bodies.len() - 1) == 2 && w.links.len() == 1
+    assert near(w.shape(2).at, xy(4.0, -2.0))
+    assert near(w.shape(3).at, xy(6.0, -2.0))
+    assert w.bodies[1].inv_inertia == w.bodies[2].inv_inertia
+    assert w.bodies[2].spin == -1.0 && w.parts[3].surface.bounce == 0.2
+}
+
+test "pose moves a whole compound with its pin and preserves zero gear error" {
+    let w = read_plan("fulcrum 1 0\nbox 0 0 1 1 0 1 0 0\naddbox 1 2 0 1 1 0 1 0 0\npin 0 1 2 0\nduplicate 1 0 4\ngear 1 2 -2\npose 1 3 2 90")?
+    let c = Solver.new()
+    assert near(w.shape(0).at, xy(3.0, 1.0))
+    assert near(w.shape(1).at, xy(3.0, 3.0))
+    let r = c.load(w, 0)
+    assert near(r.left, r.right) && near(r.left, xy(3.0, 3.0))
+    assert close(w.angle_error(1), 0.0)
+}
+
+test "delete removes the connected joints, closes gaps and keeps other motors" {
+    let w = read_plan("fulcrum 1 2\naddbox 1 0 0 2 1 30 1 .1 .4\npin 0 1 0 0\npin 0 2 1 0\ndrive 2 4 9\ngear 1 2 2\nerase 1\nduplicate 1 4 1\nrod 1 2 1 1 4 1 3")?
+    assert (w.bodies.len() - 1) == 2 && w.parts.len() == 2 && w.links.len() == 2
+    assert w.parts[0].body == 1 && w.parts[1].body == 2
+    assert w.links[0].b == 1 && w.links[0].motor() == .Some(Motor { speed: 4.0, torque: 9.0 })
+    assert w.links[1].a == 1 && w.links[1].b == 2
+}
+
+test "reshaping an off-centre weight preserves the field of velocities and pivot" {
+    let w = read_plan("fulcrum 1 0\nbox 0 0 1 1 0 1 .2 .2\naddbox 1 3 0 1 1 0 1 0 0\npin 0 1 0 0\nvelocity 1 2 0 2\nreshape 2 2 1 1 0 .4")?
+    let b = w.bodies[1]
+    assert near(b.at, xy(2.0, 0.0)) && near(b.v, xy(2.0, 1.0))
+    assert close(1.0 / b.inv_mass, 3.0)
+    assert close(1.0 / b.inv_inertia, 7.0)
+    assert near(b.to_world(w.links[0].on_b), xy(0.0, 0.0))
+    assert near(w.shape(0).at, xy(0.0, 0.0)) && near(w.shape(1).at, xy(3.0, 0.0))
+}
+
+test "trimming a compound recentres the survivor and erases an empty body" {
+    let w = read_plan("fulcrum 1 0\ndisc 0 0 1 1 0 .5\nadddisc 1 2 0 1 2 0 0\npin 0 1 0 0\nduplicate 1 3 0\ntrim 1\ntrim 1")?
+    assert w.links.len() == 0 && w.parts.len() == 2 && (w.bodies.len() - 1) == 1
+    assert w.parts[0].body == 1 && w.parts[1].body == 1
+    assert close(w.bodies[1].at.x, 3.0)
+}
+
+test "changing density fixes and frees a full compound without mixing types" {
+    let w = read_plan("fulcrum 1 0\ndisc 0 0 1 1 0 0\nadddisc 1 6 0 1 2 0 0\nvelocity 1 2 0 3\ndensity 1 0\nduplicate 1 4 6\ndensity 2 4")?
+    assert w.bodies[1].inv_mass == 0.0 && w.bodies[1].spin == 0.0 && w.bodies[1].v.x == 0.0
+    assert w.parts[0].density == 0.0 && w.parts[1].density == 0.0
+    assert close(w.bodies[2].inv_mass, 1.0 / (8.0 * std.f64.PI))
+    assert near(w.bodies[2].at, xy(3.0, 6.0))
+}
+
+test "retuning and repositioning preserve link numbers until unlink" {
+    let w = read_plan("fulcrum 1 2\ngear 1 2 1\npin 0 1 0 0\ndrive 2 2 5\nspring 0 2 2 4 2 0 3 10 0\nratio 1 -3\npivot 2 -1 .25\ntension 3 2 18 2\nunlink 1")?
+    assert w.links.len() == 2 && w.links[0].motor() == .Some(Motor { speed: 2.0, torque: 5.0 })
+    assert w.links[1].joint == .Spring { rest: 2.0, stiffness: 18.0, damping: 2.0 }
+    assert near(w.bodies[1].to_world(w.links[0].on_b), xy(-1.0, 0.25))
+}
+
+test "invalid edits reject a whole plan instead of leaving half an edit" {
+    assert flaw("fulcrum 1 0\nerase 0") == .Some(.Target)
+    assert flaw("fulcrum 1 2\ntrim 0.1") == .Some(.Target)
+    assert flaw("fulcrum 1 2\nreshape 1 1 2 1 0 0") == .Some(.Setting)
+    assert flaw("fulcrum 1 14\ndensity 1 0") == .Some(.Target)
+    assert flaw("fulcrum 1 2\npose 2 101 0 0") == .Some(.Setting)
+    assert flaw("fulcrum 1 14\nratio 1 -1") == .Some(.Target)
+    assert flaw("fulcrum 1 2\nrod 1 2 0 0 1 0 1\ntension 1 2 1 1") == .Some(.Setting)
+    assert flaw("fulcrum 1 14\nunlink 5") == .Some(.Target)
+}

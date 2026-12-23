@@ -1,0 +1,69 @@
+namespace fulcrum
+
+priv fn meet(a: Shape, da: Vec2, b: Shape, db: Vec2) -> Sweep fails { Apart } { a.sweep(da, b, db) ?? fail Apart {} }
+
+test "opposing discs meet halfway through a long flight in the world frame" {
+    let a = disc(xy(-6.0, 0.0), 0.5)
+    let b = disc(xy(5.5, 0.0), 1.0)
+    let c = meet(a, xy(12.0, 2.0), b, xy(-8.0, 2.0))?
+    assert !c.overlap && close(c.fraction, 0.5)
+    assert near(c.point, xy(0.5, 1.0)) && near(c.normal, xy(1.0, 0.0))
+    assert a.sweep(xy(12.0, 2.0), b, xy(12.0, 2.0)) is .None
+}
+
+test "a sweep includes the closed time interval and distinguishes initial overlap" {
+    let a = disc(xy(0.0, 0.0), 1.0)
+    let b = disc(xy(3.0, 0.0), 1.0)
+    let last = meet(a, xy(1.0, 0.0), b, xy(0.0, 0.0))?
+    assert close(last.fraction, 1.0)
+    assert a.sweep(xy(1.0 - EPS * 0.1, 0.0), b, xy(0.0, 0.0)) is .Some(_)
+    assert a.sweep(xy(1.0 - EPS * 10.0, 0.0), b, xy(0.0, 0.0)) is .None
+    let grazing = meet(a, xy(-1.0, 0.0), disc(xy(2.0, 0.0), 1.0), xy(0.0, 0.0))?
+    assert !grazing.overlap && grazing.fraction == 0.0
+    let inside = meet(a, xy(0.0, 0.0), box(xy(0.0, 0.0), 3.0, 3.0, 0.4), xy(0.0, 0.0))?
+    assert inside.overlap && inside.fraction == 0.0
+}
+
+test "a diagonal cut around a box corner follows the arc instead of the bounding square" {
+    let a = disc(xy(3.0, 3.0), 0.5)
+    let b = box(xy(0.0, 0.0), 2.0, 2.0, 0.0)
+    assert a.sweep(xy(-1.6, -1.6), b, xy(0.0, 0.0)) is .None
+    let c = meet(a, xy(-4.0, -4.0), b, xy(0.0, 0.0))?
+    assert close(c.fraction, (2.0 - 0.5 / 2.0f64.sqrt()) / 4.0)
+    assert near(c.point, xy(1.0, 1.0)) && near(c.normal, heading(-0.75 * std.f64.PI))
+    let swapped = meet(b, xy(0.0, 0.0), a, xy(-4.0, -4.0))?
+    assert near(swapped.normal, c.normal.scaled(-1.0)) && near(swapped.point, c.point)
+}
+
+test "a tangent just clips a rounded corner with no inward speed" {
+    let a = disc(xy(-1000.0, 1.5), 0.5)
+    let b = box(xy(0.0, 0.0), 2.0, 2.0, 0.0)
+    let hit = meet(a, xy(2000.0, 0.0), b, xy(0.0, 0.0))?
+    assert near(hit.point, xy(-1.0, 1.0))
+    a.at.y += 0.000001
+    assert a.sweep(xy(2000.0, 0.0), b, xy(0.0, 0.0)) is .None
+}
+
+test "thin rotated faces can cross and separate in a single frame" {
+    let u = heading(0.3)
+    let a = box(u.scaled(-6.0), 0.02, 0.4, 0.3)
+    let b = box(xy(0.0, 0.0), 0.04, 4.0, 0.3)
+    let c = meet(a, u.scaled(12.0), b, xy(0.0, 0.0))?
+    assert close(c.fraction, 5.97 / 12.0)
+    assert near(c.normal, u) && near(c.point, u.scaled(-0.02))
+    assert a.sweep(u.perp().scaled(40.0), b, xy(0.0, 0.0)) is .None
+}
+
+test "casting a whole assembly tests all parts, skips its joints and leaves the pose alone" {
+    let w = World {}
+    let a = w.add(disc(xy(0.0, 0.0), 0.5), 1.0, Surface {})?
+    w.attach(a, disc(xy(0.0, 2.0), 0.5), 1.0, Surface {})?
+    let bar = w.add(box(xy(2.0, 1.0), 0.2, 4.0, 0.0), 0.0, Surface {})?
+    assert w.pin(a, bar, xy(0.0, 0.0))? == 0
+    let wall = w.add(disc(xy(6.0, 2.0), 0.5), 0.0, Surface {})?
+    let hit = w.cast(a, xy(10.0, 0.0))? ?? fail Apart {}
+    assert hit.body == wall && hit.part == 1 && hit.target == 3
+    assert close(hit.sweep.fraction, 0.5) && near(hit.sweep.point, xy(5.5, 2.0))
+    assert near(w.bodies[a].at, xy(0.0, 1.0))
+    assert (try w.cast(0, xy(0.0, 0.0))) is .Err(.Target) && (try w.cast(5, xy(0.0, 0.0))) is .Err(.Target)
+}

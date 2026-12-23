@@ -1,0 +1,168 @@
+namespace fulcrum.wasm
+
+pub fn load_demo(id: u32, mut data: [f64]) fails { Rejection } {
+    expect_room(data.len() >= CORE_WORDS)?
+    expect_input(id <= 16)?
+    let w = fulcrum.read_plan("fulcrum 1 $id") catch { _ => fail .Input }
+    write_frame(w, fulcrum.Solver.new(), mut data)
+}
+
+pub fn advance(mut data: [f64], ticks: u32) fails { Rejection } {
+    expect_input(ticks <= 14_400)?
+    let w = read_frame(data)?
+    if ticks == 0 { return }
+    let s = fulcrum.Solver.new()
+    s.advance(mut w, ticks.to_u64())
+    save(w, s, mut data)?
+}
+
+pub fn save(w: fulcrum.World, s: fulcrum.Solver, mut data: [f64]) fails { Rejection } {
+    expect_state(w.is_bounded())?
+    write_frame(w, s, mut data)
+}
+
+@derive(Copy)
+pub struct Grip {
+    pub body: u64
+    pub local: fulcrum.Vec2
+    pub target: fulcrum.Vec2
+}
+
+pub fn Grip.new(body: u32, lx: f64, ly: f64, x: f64, y: f64) -> Grip fails { Rejection } {
+    let (local, target) = (fulcrum.xy(lx, ly), fulcrum.xy(x, y))
+    expect_input(local.fits(500.0) && target.fits(1.0e4))?
+    Grip { body: body.to_u64(), local, target }
+}
+
+pub fn drag(mut data: [f64], ticks: u32, grip: Grip) fails { Rejection } {
+    expect_input(ticks <= 14_400)?
+    let w = read_frame(data)?
+    let s = fulcrum.Solver.new()
+    s.pull(mut w, grip.body, grip.local, grip.target, ticks.to_u64()) catch { _ => fail .Input }
+    if ticks > 0 { save(w, s, mut data)? }
+}
+
+pub fn kick(mut data: [f64], body: u32, at: fulcrum.Vec2, impulse: fulcrum.Vec2) fails { Rejection } {
+    expect_input(at.fits(1.0e4) && impulse.fits(1.0e5))?
+    let w = read_frame(data)?
+    let id = body.to_u64()
+    expect_input(w.is_movable(id))?
+    w.bodies[id].push(at, impulse)
+    save(w, fulcrum.Solver.new(), mut data)?
+}
+
+pub fn step(mut data: [f64], grip: Grip, mut impacts: [f64]) -> (fulcrum.World, fulcrum.Solver) fails { Rejection } {
+    expect_room(impacts.len() >= 2 + 9 * fulcrum.MAX_IMPACTS)?
+    let w = read_frame(data)?
+    let s = fulcrum.Solver.new()
+    if grip.body == 0 {
+        s.tick(mut w)
+    } else {
+        s.pull(mut w, grip.body, grip.local, grip.target, 1) catch { _ => fail .Input }
+    }
+    save(w, s, mut data)?
+    put(mut impacts, 0, [s.impacts.len().to_f64(), fulcrum.bit(s.stalled)])
+    for i in 0..s.impacts.len() { put(mut impacts, 2 + 9 * i, impact_row(s.impacts[i])) }
+    (move w, move s)
+}
+
+pub fn fly(mut data: [f64], grip: Grip, mut impacts: [f64]) fails { Rejection } {
+    expect_room(impacts.len() >= 2 + 9 * fulcrum.MAX_IMPACTS)?
+    expect_input(read_frame(data)?.flight is .Some(_))?
+    let _ = step(mut data, grip, mut impacts)?
+}
+
+pub fn text_of(source: [u8], mut why: [u32]) -> str fails { Rejection } {
+    expect_room(why.len() >= 3)?
+    std.text.from_utf8_slice(source) catch { _ => fail blame(fulcrum.Fault { line: 1, column: 1, problem: .Verb }, mut why) }
+}
+
+pub fn blame(fault: fulcrum.Fault, mut why: [u32]) -> Rejection {
+    note(fault.line, fault.column, problem_code(fault.problem), mut why)
+    .Input
+}
+
+pub fn note(line: u64, column: u64, code: u32, mut why: [u32]) {
+    why[0] = line.to_u32()
+    why[1] = column.to_u32()
+    why[2] = code
+}
+
+pub fn problem_code(p: fulcrum.Problem) -> u32 {
+    match p {
+        .Header => 1,
+        .Verb => 2,
+        .Count => 3,
+        .Number => 4,
+        .Setting => 5,
+        .Target => 6,
+        .Full => 7,
+        .TooLong => 8,
+        .Terms => 9,
+        .Goal => 10,
+        .Locked => 11,
+        .Budget => 12,
+        .Oversized => 13,
+        .Changed => 14,
+        .Tape => 15,
+        .Keys => 16,
+        .Rules => 17,
+    }
+}
+
+pub fn build(source: [u8], mut data: [f64], mut why: [u32]) fails { Rejection } {
+    expect_room(data.len() >= CORE_WORDS)?
+    let text = text_of(source, mut why)?
+    let w = fulcrum.read_plan(text) catch { fault => fail blame(fault, mut why) }
+    expect_room(data.len() >= FRAME_WORDS || !needs_circuit(w))?
+    note(0, 0, 0, mut why)
+    write_frame(w, fulcrum.Solver.new(), mut data)
+}
+
+pub fn press(mut data: [f64], mask: u32) fails { Rejection } {
+    let w = read_frame(data)?
+    w.hold(fulcrum.Keys { bits: mask.to_u64() }) catch { _ => fail .Input }
+    for i in 0..w.sensors.len() {
+        if w.sensors[i].watch is .Button { held, .. } { data[sensor_at(i) + 6] = fulcrum.bit(held) }
+    }
+}
+
+@export("machine_words")
+pub fn machine_words() -> u32 { CORE_WORDS.to_u32() }
+
+@export("automation_words")
+pub fn automation_words() -> u32 { FRAME_WORDS.to_u32() }
+
+@export("machine")
+pub fn machine(id: u32, mut data: [f64]) -> u32 { try { load_demo(id, mut data)?; 0 } catch { r => r.code() } }
+
+@export("blueprint")
+pub fn blueprint(source: [u8], mut data: [f64], mut why: [u32]) -> u32 {
+    try { build(source, mut data, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("run_ticks")
+pub fn run_ticks(mut data: [f64], ticks: u32) -> u32 { try { advance(mut data, ticks)?; 0 } catch { r => r.code() } }
+
+@export("press_buttons")
+pub fn press_buttons(mut data: [f64], mask: u32) -> u32 { try { press(mut data, mask)?; 0 } catch { r => r.code() } }
+
+@export("drag_ticks")
+pub fn drag_ticks(mut data: [f64], ticks: u32, body: u32, lx: f64, ly: f64, x: f64, y: f64) -> u32 {
+    try { drag(mut data, ticks, Grip.new(body, lx, ly, x, y)?)?; 0 } catch { r => r.code() }
+}
+
+@export("bench_kick")
+pub fn bench_kick(mut data: [f64], body: u32, x: f64, y: f64, jx: f64, jy: f64) -> u32 {
+    try { kick(mut data, body, fulcrum.xy(x, y), fulcrum.xy(jx, jy))?; 0 } catch { r => r.code() }
+}
+
+@export("flight_tick")
+pub fn flight_tick(mut data: [f64], mut impacts: [f64]) -> u32 {
+    try { fly(mut data, Grip.new(0, 0.0, 0.0, 0.0, 0.0)?, mut impacts)?; 0 } catch { r => r.code() }
+}
+
+@export("flight_pull")
+pub fn flight_pull(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut impacts: [f64]) -> u32 {
+    try { fly(mut data, Grip.new(body, lx, ly, x, y)?, mut impacts)?; 0 } catch { r => r.code() }
+}

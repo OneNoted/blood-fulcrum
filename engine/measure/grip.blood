@@ -1,0 +1,30 @@
+namespace fulcrum
+
+priv const GRIP_FREQUENCY: f64 = 22.0
+priv const GRIP_ACCELERATION: f64 = 90.0
+
+pub fn Solver.pull(mut s: Solver, mut w: World, body: u64, local: Vec2, target: Vec2, ticks: u64) fails { Refusal } {
+    if !w.is_movable(body) { fail .Target }
+    for _ in 0..ticks {
+        let b = w.bodies[body]
+        let point = b.to_world(local)
+        w.bodies[body].push(point, grip_impulse(b, point, target))
+        s.tick(mut w)
+    }
+}
+
+pub fn grip_impulse(b: Body, point: Vec2, target: Vec2) -> Vec2 {
+    if b.is_fixed() { return xy(0.0, 0.0) }
+    let stiffness = sq(GRIP_FREQUENCY) / b.inv_mass
+    let damping = 2.0 * GRIP_FREQUENCY / b.inv_mass
+    let feedback = DT * (damping + DT * stiffness)
+    let demand = target.minus(point).scaled(DT * stiffness).minus(b.speed_at(point).scaled(feedback))
+    let u = point.minus(b.at).perp()
+    let translation = 1.0 + feedback * b.inv_mass
+    let rotation = feedback * b.inv_inertia
+    let angular = rotation * u.dot(demand) / (translation + rotation * u.dot(u))
+    let impulse = demand.minus(u.scaled(angular)).scaled(1.0 / translation)
+    let strongest = DT * GRIP_ACCELERATION / b.inv_mass
+    let length = impulse.length()
+    if length > strongest { impulse.scaled(strongest / length) } else { impulse }
+}

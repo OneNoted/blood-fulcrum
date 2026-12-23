@@ -1,0 +1,70 @@
+namespace fulcrum
+
+test "a wire takes effect on the tick following the sensor sample" {
+    let w = read_plan("fulcrum 1 12\ntimer 1 12 3\nrelay 1 1 1 0 0 0 5 10")?
+    let c = Solver {}
+    c.tick(mut w)
+    assert w.relays[0].log.on && w.relays[0].log.since == 1 && w.relays[0].log.applied == 0
+    assert w.bodies[1].spin == 0.0 && (w.links[0].motor() ?? Motor {}).torque == 0.0
+    c.advance(mut w, 3)
+    assert close(w.bodies[1].spin, 0.1) && (w.links[0].motor() ?? Motor {}).torque == 10.0
+    assert !w.relays[0].log.on && w.relays[0].log.applied == 3 && w.relays[0].log.rises == 1
+    c.tick(mut w)
+    assert (w.links[0].motor() ?? Motor {}).torque == 0.0 && close(w.bodies[1].spin, 0.1)
+}
+
+test "a kicker fires once per rise while a thrust acts on every high tick" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\ntimer 1 10 5\nkick 1 1 1 0 0 0 2 0\njet 1 1 1 0 0 0 0 120")?
+    let c = Solver {}
+    c.advance(mut w, 20)
+    assert w.relays[0].log.applied == 2 && w.relays[1].log.applied == 10
+    assert near(w.bodies[1].v, xy(4.0, 10.0))
+}
+
+test "toggle, pulse, counter, delay and inverse modes have distinct outputs" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc 0 0 1 1 0 0\ntimer 2 6 3\njet 1 1 2 0 0 0 0 0\njet 1 1 3 4 0 0 0 0\njet 1 1 7 2 0 0 0 0\njet 1 1 8 3 0 0 0 0\njet 1 1 9 0 0 0 0 0")?
+    let c = Solver {}
+    c.advance(mut w, 13)
+    for i in 0..5 {
+        let expected = [6u64, 8u64, 5u64, 2u64, 6u64]
+        assert w.relays[i].log.applied == expected[i]
+    }
+}
+
+test "a reset wins coincident latch inputs and an interlock checks the same tick" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc 0 0 1 1 0 0\ntimer 1 4 2\ntimer 3 6 3\njet 1 1 4 2 0 0 0 0\njet 1 1 5 2 0 0 0 0\njet 1 1 6 2 0 0 0 0")?
+    let c = Solver {}
+    c.advance(mut w, 5)
+    assert !w.relays[0].log.on && w.relays[1].log.on && w.relays[2].log.on
+    assert w.relays[0].log.since == 3 && w.relays[1].log.since == 5 && w.relays[2].log.since == 1
+}
+
+test "a local mount adds angular momentum about a rotated centre" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\nbox 0 0 2 1 90 3 0 0\ntimer 1 4 2\nkick 1 1 1 0 1 0 6 0")?
+    let c = Solver {}
+    c.advance(mut w, 2)
+    assert close(w.bodies[1].spin, -2.4) && close(w.bodies[1].v.x, 1.0)
+}
+
+test "discarding either input removes a relay and remaps surviving sensors and targets" {
+    let w = read_plan("fulcrum 1 2\npin 0 1 -2 0\npin 0 2 2 0\ntimer 1 2 1\ntimer 2 4 2\ntimer 1 10 3\nrelay 3 2 1 0 0 5 2 6\njet 1 2 5 2 0 0 5 5\nkick 3 2 1 0 0 0 1 2\nrelay 1 1 4 3 0 0 5 5\ndiscard 2\nerase 1")?
+    assert w.relays.len() == 2 && w.sensors.len() == 2
+    assert w.relays[0].source == 1 && w.relays[0].action is .Drive { pin: 0, .. }
+    assert w.relays[1].source == 1 && w.relays[1].action is .Kick { body: 1, .. }
+}
+
+test "replacing a wire keeps its id and unwiring leaves the original drive alone" {
+    let w = read_plan("fulcrum 1 12\ntimer 1 8 4\nrelay 1 1 1 0 0 0 5 5\neditrelay 1 1 1 3 2 -2 1 2 12\njet 1 1 1 0 0 0 3 0\nunwire 1")?
+    assert w.relays.len() == 1 && w.relays[0].action is .Jet { .. }
+    assert w.links[0].motor() == .Some(Motor { speed: 4.0, torque: 5.0 })
+}
+
+test "missing inputs, duplicate pin drivers and unsafe settings are refused" {
+    assert flaw("fulcrum 1 12\nrelay 1 1 1 0 0 0 5 1") == .Some(.Target)
+    assert flaw("fulcrum 1 12\ntimer 1 3 1\nrelay 1 1 1 0 0 0 5 1\nrelay 1 1 1 0 0 0 6 1") == .Some(.Target)
+    assert flaw("fulcrum 1 12\ntimer 1 3 1\nrelay 1 1 3 0 0 0 5 1") is .Some(_)
+    assert flaw("fulcrum 1 12\ntimer 1 3 1\njet 1 1 5 2 0 0 2 2") is .Some(_)
+    assert flaw("fulcrum 1 12\ntimer 1 3 1\nrelay 1 1 2 0 5 -1 5 1") is .Some(_)
+    assert flaw("fulcrum 1 3\ntimer 1 3 1\nkick 1 1 1 0 0 0 5 1") == .Some(.Target)
+    assert flaw("fulcrum 1 2\ntimer 1 3 1\nkick 1 1 1 0 0 0 5 1\ndensity 1 0") == .Some(.Target)
+}

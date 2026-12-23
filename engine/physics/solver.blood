@@ -1,0 +1,170 @@
+namespace fulcrum
+
+pub const MAX_CONTACTS: u64 = 144
+
+pub struct Pair {
+    pub a: u64
+    pub b: u64
+    pub left: u64
+    pub right: u64
+    pub patch: Patch
+    priv depth: Vec2
+}
+
+@derive(Copy, std.Json)
+pub struct Load {
+    pub left: Vec2
+    pub right: Vec2
+    pub force: Vec2
+    pub torque: f64
+}
+
+pub struct Solver {
+    pub pairs: Vec<Pair> = []
+    pub omitted: u64 = 0
+    pub joints: Vec<JointStep> = []
+    pub impacts: Vec<Impact> = []
+    pub stalled: bool = false
+    pub start: Vec<Body> = []
+    pub before: Vec<Vec2> = []
+    pub crossings: Vec<Crossing> = []
+    priv shapes: Vec<Shape> = []
+    priv boxes: Vec<Bounds> = []
+}
+
+pub fn Solver.new() -> Solver { Solver {} }
+
+pub fn Solver.advance(mut s: Solver, mut w: World, ticks: u64) {
+    for _ in 0..ticks { s.tick(mut w) }
+}
+
+pub fn Solver.tick(mut s: Solver, mut w: World) {
+    w.fire_relays()
+    s.before.clear()
+    for b in w.bodies { s.before.push(b.at) }
+    s.crossings.clear()
+    s.impacts.clear()
+    s.stalled = false
+    if w.flight is .Some(_) { s.fly(mut w) } else { w.integrate() }
+    s.detect(w)
+    s.prepare_joints(w)
+    if !s.pairs.is_empty() || !w.links.is_empty() { s.settle(mut w) }
+    w.tick += 1
+    w.sample_sensors(s)
+    w.switch_relays()
+}
+
+pub fn Solver.load(s: Solver, w: World, link: u64) -> Load {
+    let l = w.links[link]
+    let left = w.bodies[l.a].to_world(l.on_a)
+    let right = w.bodies[l.b].to_world(l.on_b)
+    let force = xy(0.0, 0.0)
+    let torque: f64 = 0.0
+    if s.joints.get_view(link) is .Some(step) {
+        force = step.push.scaled(1.0 / DT)
+        torque = step.twist / DT
+    }
+    Load { left, right, force, torque }
+}
+
+priv fn World.integrate(mut w: World) {
+    let dv = w.gravity.scaled(DT)
+    let half = dv.scaled(0.5)
+    for b in mut w.bodies {
+        if b.is_fixed() { continue }
+        b.at = b.at.plus(b.v.plus(half).scaled(DT))
+        b.angle += b.spin * DT
+        b.v = b.v.plus(dv)
+    }
+}
+
+pub fn Solver.detect(mut s: Solver, w: World) {
+    s.pairs.clear()
+    s.omitted = 0
+    s.start.clear()
+    s.shapes.clear()
+    s.boxes.clear()
+    for b in w.bodies { s.start.push(b) }
+    for part in 0..w.parts.len() {
+        let shape = w.shape(part)
+        s.shapes.push(shape)
+        s.boxes.push(shape.bounds())
+    }
+    for i in 0..w.parts.len() {
+        for j in i + 1..w.parts.len() {
+            if s.boxes[i].overlaps(s.boxes[j]) { s.touch(w, i, j) }
+        }
+    }
+}
+
+priv fn Solver.touch(mut s: Solver, w: World, left: u64, right: u64) {
+    let (a, b) = (w.parts[left].body, w.parts[right].body)
+    if !w.can_collide(a, b) { return }
+    let .Some(hit) = s.shapes[left].collide(s.shapes[right]) else { return }
+    if s.pairs.len() == MAX_CONTACTS {
+        s.omitted += 1
+        return
+    }
+    let surface = w.parts[left].surface.against(w.parts[right].surface)
+    let patch = Patch.new(w.bodies[a], w.bodies[b], hit, surface, REST_SPEED)
+    s.pairs.push(Pair { a, b, left, right, depth: xy(hit.sites[0].depth, hit.sites[1].depth), patch })
+}
+
+pub fn World.can_collide(w: World, a: u64, b: u64) -> bool {
+    a != b && !(w.bodies[a].is_fixed() && w.bodies[b].is_fixed()) && !w.are_linked(a, b)
+}
+
+priv fn Solver.prepare_joints(mut s: Solver, w: World) {
+    s.joints.clear()
+    for l in w.links { s.joints.push(JointStep.new(l, w.bodies[l.a], w.bodies[l.b], w.gravity)) }
+}
+
+priv fn Solver.settle(mut s: Solver, mut w: World) {
+    let geared = w.links.any({ l => l.joint is .Gear { .. } })
+    let (passes, tolerance): (u64, f64) = if geared { (60, 1.0e-12) } else { (26, 5.0e-7) }
+    for _ in 0..passes {
+        let links = s.solve_joints(mut w)
+        let touches = s.solve_pairs(mut w)
+        if links.max(touches) < tolerance { break }
+    }
+    let sweeps: u64 = if s.pairs.len() + w.links.len() > 1 { 5 } else { 2 }
+    for _ in 0..sweeps {
+        for pair in s.pairs {
+            let (a, b) = (w.bodies[pair.a], w.bodies[pair.b])
+            pair.patch.separate(pair.depth, mut a, mut b, (s.start[pair.a], s.start[pair.b]))
+            w.put(pair.a, a, pair.b, b)
+        }
+        for i in 0..w.links.len() {
+            let (left, right) = (w.links[i].a, w.links[i].b)
+            let (a, b) = (w.bodies[left], w.bodies[right])
+            w.links[i].close_gap(mut a, mut b)
+            w.put(left, a, right, b)
+        }
+    }
+}
+
+priv fn Solver.solve_joints(mut s: Solver, mut w: World) -> f64 {
+    let change: f64 = 0.0
+    for i in 0..w.links.len() {
+        let (left, right) = (w.links[i].a, w.links[i].b)
+        let (a, b) = (w.bodies[left], w.bodies[right])
+        change = change.max(s.joints[i].solve(mut a, mut b))
+        w.put(left, a, right, b)
+    }
+    change
+}
+
+priv fn Solver.solve_pairs(mut s: Solver, mut w: World) -> f64 {
+    let change: f64 = 0.0
+    for pair in mut s.pairs {
+        let (a, b) = (w.bodies[pair.a], w.bodies[pair.b])
+        change = change.max(pair.patch.solve(mut a, mut b))
+        w.put(pair.a, a, pair.b, b)
+    }
+    change
+}
+
+pub fn World.put(mut w: World, left: u64, a: Body, right: u64, b: Body) {
+    w.bodies[left] = a
+    w.bodies[right] = b
+}

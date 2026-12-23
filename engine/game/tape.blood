@@ -1,0 +1,64 @@
+namespace fulcrum
+
+pub struct Tape {
+    pub keys: Vec<Keys> = []
+}
+
+pub fn Tape.len(t: Tape) -> u64 { t.keys.len() }
+
+pub fn Tape.changes(t: Tape) -> u64 {
+    let before = Keys {}
+    let changes: u64 = 0
+    for keys in t.keys {
+        if keys != before { changes += 1 }
+        before = keys
+    }
+    changes
+}
+
+pub fn Tape.presses(t: Tape) -> u64 {
+    let before = Keys {}
+    let presses: u64 = 0
+    for keys in t.keys {
+        presses += keys.presses_after(before)
+        before = keys
+    }
+    presses
+}
+
+pub fn read_tape(source: str, w: World) -> Tape fails { Fault } {
+    let r = Reader.new(source)?
+    let verb = r.next_verb() ?? fail r.here(.Tape)
+    if verb != "play" || w.wired_keys().is_empty() { fail r.refuse(.Tape) }
+    r.tape(w.wired_keys())?
+}
+
+pub fn Reader.tape(mut r: Reader, wired: Keys) -> Tape fails { Fault } {
+    let (version, ticks) = (r.whole(.Tape)?, r.whole(.Tape)?)
+    r.end()?
+    if version != 1 || ticks > LONGEST_RUN { fail r.refuse(.Tape) }
+    let keys: Vec<Keys> = Vec.with_capacity(ticks)
+    let held = Keys {}
+    while r.next_verb() is .Some(verb) {
+        if verb != "keys" { fail r.refuse(.Tape) }
+        let (tick, next) = (r.whole(.Keys)?, Keys { bits: r.whole(.Keys)? })
+        r.end()?
+        if tick <= keys.len() || tick > ticks || next == held || !next.is_part_of(wired) { fail r.refuse(.Keys) }
+        keys.append_move([held for _ in keys.len()..tick - 1])
+        keys.push(next)
+        held = next
+    }
+    keys.append_move([held for _ in keys.len()..ticks])
+    Tape { keys }
+}
+
+pub fn Tape.write(t: Tape) -> str {
+    let text = "play 1 ${t.len()}\n"
+    let held = Keys {}
+    for i in 0..t.keys.len() {
+        if t.keys[i] == held { continue }
+        held = t.keys[i]
+        text.push("keys ${i + 1} ${held.bits}\n")
+    }
+    text
+}

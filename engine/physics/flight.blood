@@ -1,0 +1,140 @@
+namespace fulcrum
+
+pub const MAX_IMPACTS: u64 = 32
+
+pub struct Impact {
+    pub fraction: f64
+    pub left: u64
+    pub right: u64
+    pub point: Vec2
+    pub normal: Vec2
+    pub push: f64
+    pub slide: f64
+}
+
+@derive(Copy)
+pub struct Crossing {
+    pub sensor: u64
+    pub body: u64
+}
+
+@derive(Copy)
+priv struct Meeting {
+    left: u64
+    right: u64
+    sweep: Sweep
+}
+
+pub fn World.flies(w: World, body: u64) -> bool {
+    if !w.is_movable(body) || w.links.any({ l => l.touches(body) }) { return false }
+    let parts: u64 = 0
+    for part in w.parts {
+        if part.body != body { continue }
+        if !part.shape.is_disc() || part.shape.at.length() >= EPS { return false }
+        parts += 1
+    }
+    parts == 1
+}
+
+pub fn Solver.fly(mut s: Solver, mut w: World) {
+    let free = [w.flies(body) for body in 0..w.bodies.len()]
+    let half = w.gravity.scaled(0.5 * DT)
+    for body in 0..w.bodies.len() {
+        let b = w.bodies[body]
+        if b.is_fixed() { continue }
+        b.v = b.v.plus(half)
+        if !free[body] { b = b.coasted(DT) }
+        w.bodies[body] = b
+    }
+    let left: f64 = 1.0
+    while left > 0.0 {
+        let .Some(next) = s.next_meeting(w, free, left * DT) else {
+            w.coast(free, left * DT)
+            break
+        }
+        if s.impacts.len() == MAX_IMPACTS {
+            s.stalled = true
+            break
+        }
+        let portion = left * next.sweep.fraction
+        w.coast(free, portion * DT)
+        left -= portion
+        s.bounce(mut w, free, next, 1.0 - left)
+    }
+    for b in mut w.bodies {
+        if !b.is_fixed() { b.v = b.v.plus(half) }
+    }
+    if w.flight is .Some(log) {
+        w.flight = .Some(FlightLog {
+            impacts: log.impacts + s.impacts.len(), saturated: log.saturated + (if s.stalled { 1 } else { 0 }),
+        })
+    }
+}
+
+priv fn Body.coasted(b: Body, seconds: f64) -> Body {
+    Body { at: b.at.plus(b.v.scaled(seconds)), angle: b.angle + b.spin * seconds, ..b }
+}
+
+priv fn World.coast(mut w: World, free: Vec<bool>, seconds: f64) {
+    for body in 0..free.len() {
+        if free[body] { w.bodies[body] = w.bodies[body].coasted(seconds) }
+    }
+}
+
+priv fn Solver.next_meeting(mut s: Solver, w: World, free: Vec<bool>, seconds: f64) -> Option<Meeting> {
+    s.shapes.clear()
+    s.boxes.clear()
+    for i in 0..w.parts.len() {
+        let shape = w.shape(i)
+        s.shapes.push(shape)
+        s.boxes.push(shape.bounds().swept(w.bodies[w.parts[i].body].v.scaled(seconds)))
+    }
+    let best: Option<Meeting> = .None
+    let soonest = std.f64.INFINITY
+    for i in 0..w.parts.len() {
+        let a = w.parts[i].body
+        if !free[a] && !w.bodies[a].is_fixed() { continue }
+        for j in i + 1..w.parts.len() {
+            let b = w.parts[j].body
+            if !free[b] && !(free[a] && w.bodies[b].is_fixed()) { continue }
+            if !s.boxes[i].overlaps(s.boxes[j]) { continue }
+            let va = w.bodies[a].v
+            let vb = w.bodies[b].v
+            let .Some(sweep) = s.shapes[i].sweep(va.scaled(seconds), s.shapes[j], vb.scaled(seconds)) else { continue }
+            let closing = va.minus(vb).dot(sweep.normal)
+            if sweep.fraction >= soonest || closing <= 1.0e-8 { continue }
+            if sweep.fraction == 0.0 && closing <= REST_SPEED { continue }
+            soonest = sweep.fraction
+            best = .Some(Meeting { left: i, right: j, sweep })
+        }
+    }
+    best
+}
+
+priv fn Solver.bounce(mut s: Solver, mut w: World, free: Vec<bool>, next: Meeting, fraction: f64) {
+    let (left, right) = (w.parts[next.left].body, w.parts[next.right].body)
+    let (a, b) = (w.bodies[left], w.bodies[right])
+    let Sweep { point, normal, .. } = next.sweep
+    let site = Contact { normal, count: 1, sites: [Site { at: point }, Site {}] }
+    let surface = w.parts[next.left].surface.against(w.parts[next.right].surface)
+    let patch = Patch.new(a, b, site, surface, REST_SPEED)
+    let _ = patch.solve(mut a, mut b)
+    w.put(left, a, right, b)
+    for body in [left, right] {
+        if free[body] { s.cross_beams(w, body) }
+    }
+    s.impacts.push(Impact {
+        fraction, left: next.left, right: next.right, point, normal,
+        push: patch.rows[0].push, slide: patch.rows[0].slide,
+    })
+}
+
+priv fn Solver.cross_beams(mut s: Solver, w: World, body: u64) {
+    let at = w.bodies[body].at
+    for sensor in 0..w.sensors.len() {
+        if w.sensors[sensor].watch.is_crossed(w, body, s.before[body], at) {
+            s.crossings.push(Crossing { sensor, body })
+        }
+    }
+    s.before[body] = at
+}

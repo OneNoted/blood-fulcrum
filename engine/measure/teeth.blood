@@ -1,0 +1,69 @@
+namespace fulcrum
+
+@derive(Copy)
+pub struct Wheel {
+    pub part: u64
+    pub radius: f64
+    pub teeth: u64 = 0
+    pub angle: f64 = 0.0
+    pub pitch: f64 = 0.0
+}
+
+pub fn World.wheel(w: World, part: u64) -> Option<Wheel> {
+    for link in w.links {
+        let .Some(pair) = w.meshed_wheels(link) else { continue }
+        let (a, b) = pair
+        if a.part == part { return .Some(a) }
+        if b.part == part { return .Some(b) }
+    }
+    .None
+}
+
+pub fn World.meshed_wheels(w: World, link: Link) -> Option<(Wheel, Wheel)> {
+    let .Gear { ratio, phase } = link.joint else { return .None }
+    if ratio <= 0.0 { return .None }
+    let a = w.rim(link.a)?
+    let b = w.rim(link.b)?
+    let d = w.bodies[link.b].at.minus(w.bodies[link.a].at)
+    if (a.radius * ratio - b.radius).abs() > 0.00001 || (d.length() - a.radius - b.radius).abs() > 0.001 {
+        return .None
+    }
+    let axis = d.y.atan2(d.x)
+    for teeth in 16..=96 {
+        let n = teeth.to_f64() * ratio
+        if n < 16.0 - EPS || n > 96.0 + EPS || (n - n.round()).abs() > 0.000001 { continue }
+        let pitch = 2.0 * std.f64.PI * a.radius / teeth.to_f64()
+        let angle = ((1.0 + ratio) * axis - phase) / ratio + std.f64.PI * (1.0 - 1.0 / n)
+        return .Some((Wheel { teeth, pitch, ..a }, Wheel { teeth: n.round().to_u64(), pitch, angle, ..b }))
+    }
+    .None
+}
+
+priv fn World.rim(w: World, body: u64) -> Option<Wheel> {
+    let best: Option<Wheel> = .None
+    let widest: f64 = 0.0
+    for i in 0..w.parts.len() {
+        let part = w.parts[i]
+        if part.body != body || part.shape.at.length() > EPS { continue }
+        if part.shape.form is .Disc(radius) && radius > widest {
+            widest = radius
+            best = .Some(Wheel { part: i, radius })
+        }
+    }
+    best
+}
+
+pub fn Wheel.outline(wheel: Wheel) -> Vec<Vec2> {
+    let profile: [(f64, f64); 6] = [
+        (-0.39, -0.23), (-0.31, -0.20), (-0.16, 0.18), (0.16, 0.18), (0.31, -0.20), (0.39, -0.23),
+    ]
+    let step = 2.0 * std.f64.PI / wheel.teeth.to_f64()
+    let outline: Vec<Vec2> = []
+    for tooth in 0..wheel.teeth {
+        for (offset, height) in profile {
+            let angle = wheel.angle + step * (tooth.to_f64() + offset)
+            outline.push(heading(angle).scaled(wheel.radius + height * wheel.pitch))
+        }
+    }
+    outline
+}

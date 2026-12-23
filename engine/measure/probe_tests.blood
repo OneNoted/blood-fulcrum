@@ -1,0 +1,54 @@
+namespace fulcrum
+
+test "bench probe chooses the top shape and next distinct body in a stack" {
+    let w = read_plan("fulcrum 1 0\nbox 0 1 6 1 0 0 0 0\ndisc 0 1 .5 1 0 0\nadddisc 2 .3 1 .4 1 0 0")?
+    let s = w.probe(xy(0.01, 1.01), 0.1)
+    assert s.front == .Some(2) && s.back == .Some(0) && s.snap == .Some(.Part(1))
+    assert near(s.at, xy(0.0, 1.0))
+    assert near(s.bounds.low, xy(-3.0, 0.5)) && near(s.bounds.high, xy(3.0, 1.5))
+}
+
+test "snap points on a rotated plate include the corners but not the outside of a disc" {
+    let w = read_plan("fulcrum 1 0\nbox 0 0 4 2 -90 1 0 0\ndisc 3 2 1 1 0 0")?
+    let a = w.probe(xy(1.02, -2.04), 0.06)
+    assert near(a.at, xy(1.0, -2.0)) && a.snap == .Some(.Part(0)) && a.front is .None
+    let b = w.probe(xy(4.0, 3.0), 0.1)
+    assert b.snap is .None && b.front is .None
+    assert near(b.at, xy(4.0, 3.0))
+}
+
+test "joint queries use finite segments and include distant world anchors in the fit" {
+    let w = read_plan("fulcrum 1 0\ndisc 1 1 .25 1 0 .4\ncable 0 1 1 7 1 1 6\npin 0 1 1 1")?
+    let a = w.probe(xy(0.96, 5.0), 0.05)
+    assert a.link == .Some(0) && close(a.gap, 0.04) && close(a.bounds.high.y, 7.0)
+    assert w.probe(xy(1.0, 7.8), 0.05).link is .None
+    assert w.probe(xy(1.0, 1.0), 0.05).link == .Some(1)
+    assert w.probe(xy(1.0, 7.01), 0.05).snap is .Some(_)
+}
+
+test "off-centre pulls turn in the expected direction and cap the delivered impulse" {
+    let b = Body.new(disc(xy(0.0, 0.0), 0.5), 1.0)
+    let j = grip_impulse(b, xy(0.0, 0.5), xy(40.0, 2.0))
+    assert close(j.length() * b.inv_mass / DT, 90.0)
+    b.push(xy(0.0, 0.5), j)
+    assert b.spin < 0.0 && b.v.x > 0.0
+}
+
+test "a sensor is picked by its rim or its beam but not by the empty middle of a zone" {
+    let w = read_plan("fulcrum 1 0\nzone 0 8 4 6 2\nbeam 0 -7 -3 -7 0 1")?
+    let seen = w.probe(xy(0.0, 0.0), 0.05).bounds
+    assert seen.low.x <= -7.0 && seen.high.x >= 11.0 && seen.high.y >= 5.0
+    assert w.sensor_near(xy(5.02, 4.0), 0.05) == .Some(0) && w.sensor_near(xy(8.0, 4.0), 0.05) is .None
+    assert w.sensor_near(xy(-6.96, -2.0), 0.05) == .Some(1) && w.sensor_near(xy(-7.0, 4.0), 0.05) is .None
+}
+
+test "a centred grip holds a falling mass slightly below the target" {
+    let w = read_plan("fulcrum 1 0\ndisc 1 1 .75 4 0 .6")?
+    let s = Solver.new()
+    s.pull(mut w, 1, xy(0.0, 0.0), xy(3.0, 4.0), 360)?
+    let b = w.bodies[1]
+    assert close(b.at.x, 3.0) && b.at.y > 3.97 && b.at.y < 4.0 && close(b.spin, 0.0) && w.tick == 360
+    s.advance(mut w, 60)
+    assert w.bodies[1].at.y < 2.9
+    assert (try s.pull(mut w, 0, xy(0.0, 0.0), xy(3.0, 4.0), 1)) is .Err(.Target) && w.tick == 420
+}

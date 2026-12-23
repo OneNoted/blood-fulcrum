@@ -1,0 +1,227 @@
+namespace fulcrum.wasm
+
+priv const SIGNALS: [fulcrum.Signal; 27] = [
+    .Kinetic, .Potential, .Elastic, .Energy, .Contacts, .X, .Y, .Vx, .Vy, .Speed, .Angle, .Spin, .Motion,
+    .Load, .Torque, .Length, .Error, .Rate, .Power, .Reading, .Active, .Trips, .Held, .Peak,
+    .Output, .Rises, .Applied,
+]
+
+pub fn sample(data: [f64], metric: u32, subject: u32) -> f64 fails { Rejection } {
+    expect_room(data.len() >= CORE_WORDS)?
+    expect_state(data[0] == 1.0 || data[0] == 2.0)?
+    expect_input(metric > 0 && metric.to_u64() <= SIGNALS.len())?
+    let signal = SIGNALS[metric.to_u64() - 1]
+    let value = match signal.subject() {
+        .Machine => {
+            expect_input(subject == 0)?
+            let totals = fulcrum.Totals { kinetic: data[9], potential: data[10], elastic: data[11] }
+            signal.of_machine(totals, count(data[7], fulcrum.MAX_CONTACTS)?)
+        },
+        .Body => {
+            let at = BODIES_AT + 8 * pick_row(subject, count(data[2], fulcrum.MAX_BODIES)?)?
+            signal.of_body(read_body(data[at..at + 8])?)
+        },
+        .Link => {
+            let at = LINKS_AT + 26 * pick_row(subject, count(data[4], fulcrum.MAX_LINKS)?)?
+            expect_input(!(signal is .Power) || data[at] == 1.0)?
+            let row = data[at + 16..at + 26]
+            let load = fulcrum.Load {
+                left: fulcrum.xy(row[0], row[1]), right: fulcrum.xy(row[2], row[3]),
+                force: fulcrum.xy(row[4], row[5]), torque: row[6],
+            }
+            signal.of_link(load, row[7], row[9])
+        },
+        .Sensor => {
+            let at = sensor_at(pick_circuit_row(data, subject, 0, fulcrum.MAX_SENSORS)?)
+            signal.of_sensor(read_log(data[at..at + 16])?)
+        },
+        .Relay => {
+            let at = relay_at(pick_circuit_row(data, subject, 1, fulcrum.MAX_RELAYS)?)
+            signal.of_relay(read_relay_log(data[at..at + 13])?)
+        },
+    }
+    expect_state(fulcrum.within(value, 1.0e60))?
+    value
+}
+
+priv fn pick_row(id: u32, rows: u64) -> u64 fails { Rejection } {
+    expect_input(id > 0 && id <= rows)?
+    id.to_u64() - 1
+}
+
+priv fn pick_circuit_row(data: [f64], id: u32, slot: u64, most: u64) -> u64 fails { Rejection } {
+    expect_input(data[0] == 2.0 && id > 0)?
+    expect_room(data.len() >= FRAME_WORDS)?
+    pick_row(id, count(data[CORE_WORDS + slot], most)?)?
+}
+
+pub fn probe(data: [f64], cursor: fulcrum.Vec2, radius: f64) -> [f64; 18] fails { Rejection } {
+    expect_input(cursor.fits(1.0e8) && radius >= 0.0 && radius <= 100.0)?
+    let w = read_frame(data)?
+    let p = w.probe(cursor, radius)
+    let body = if p.front is .Some(part) { w.parts[part].body } else { 0 }
+    let behind = if p.back is .Some(part) { w.parts[part].body } else { 0 }
+    let snap = match p.snap {
+        .None => 0,
+        .Some(.Part(part)) => part + 1,
+        .Some(.Link(link)) => fulcrum.MAX_PARTS + 1 + link,
+    }
+    let local = w.bodies[body].to_local(cursor)
+    let v = w.bodies[body].speed_at(cursor)
+    [
+        number_of(p.front), body.to_f64(), number_of(p.back), behind.to_f64(), number_of(p.link), p.gap,
+        p.at.x, p.at.y, snap.to_f64(), local.x, local.y, v.x, v.y, p.bounds.low.x, p.bounds.low.y,
+        p.bounds.high.x, p.bounds.high.y, p.snap_distance(),
+    ]
+}
+
+pub fn number_of(index: Option<u64>) -> f64 { if index is .Some(i) { (i + 1).to_f64() } else { 0.0 } }
+
+pub fn sensor_under(data: [f64], cursor: fulcrum.Vec2, radius: f64) -> u32 fails { Rejection } {
+    expect_input(cursor.fits(1.0e8) && radius >= 0.0 && radius <= 100.0)?
+    number_of(read_frame(data)?.sensor_near(cursor, radius)).to_u32()
+}
+
+pub fn wheel(data: [f64], part: u32, mut out: [f64]) fails { Rejection } {
+    expect_room(out.len() >= 1158)?
+    let w = read_frame(data)?
+    expect_input(part > 0 && part <= w.parts.len())?
+    put(mut out, 0, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    let .Some(wheel) = w.wheel(part.to_u64() - 1) else { return }
+    let outline = wheel.outline()
+    put(mut out, 0, [
+        wheel.teeth.to_f64(), outline.len().to_f64(), wheel.radius, wheel.angle, wheel.pitch, part.to_f64(),
+    ])
+    for i in 0..outline.len() { put(mut out, 6 + 2 * i, [outline[i].x, outline[i].y]) }
+}
+
+pub fn edges(data: [f64], mut out: [f64]) fails { Rejection } {
+    expect_room(out.len() >= 1 + 7 * (fulcrum.MAX_SENSORS + fulcrum.MAX_RELAYS))?
+    let w = read_frame(data)?
+    let edges = w.edges()
+    out[0] = edges.len().to_f64()
+    for i in 0..edges.len() {
+        let e = edges[i]
+        let origin = if e.origin is .Sensor { 1.0 } else { 2.0 }
+        put(mut out, 1 + 7 * i, [
+            w.tick.to_f64(), origin, e.id.to_f64(), fulcrum.bit(e.high), e.value, e.total.to_f64(), id_of(e.body),
+        ])
+    }
+}
+
+pub fn forecast(
+    data: [f64],
+    body: u32,
+    v: fulcrum.Vec2,
+    spin: f64,
+    ticks: u32,
+    mut out: [f64],
+) fails { Rejection } {
+    expect_room(out.len() >= 4 + 7 * fulcrum.MAX_WAYPOINTS)?
+    let w = read_frame(data)?
+    let path = w.forecast(body.to_u64(), v, spin, ticks.to_u64()) catch { _ => fail .Input }
+    put(mut out, 0, [
+        path.waypoints.len().to_f64(), path.hits().to_f64(), fulcrum.bit(path.full), fulcrum.bit(path.stalled),
+    ])
+    for i in 0..path.waypoints.len() {
+        let p = path.waypoints[i]
+        put(mut out, 4 + 7 * i, [p.when, p.at.x, p.at.y, 0.0, 0.0, 0.0, 0.0])
+        if p.hit is .Some(hit) {
+            put(mut out, 7 + 7 * i, [(hit.part + 1).to_f64(), hit.point.x, hit.point.y, hit.push])
+        }
+    }
+}
+
+priv fn sweep_row(sweep: Option<fulcrum.Sweep>) -> [f64; 7] {
+    let .Some(s) = sweep else { return [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
+    [1.0, s.fraction, fulcrum.bit(s.overlap), s.point.x, s.point.y, s.normal.x, s.normal.y]
+}
+
+pub fn sweep(input: [f64], mut out: [f64]) fails { Rejection } {
+    expect_room(input.len() >= 16 && out.len() >= 10)?
+    for x in input[..16] { expect_input(fulcrum.within(x, 1.0e5))? }
+    let (a, b) = (read_shape(input[..8])?, read_shape(input[8..16])?)
+    let hit = a.sweep(fulcrum.xy(input[6], input[7]), b, fulcrum.xy(input[14], input[15]))
+    put(mut out, 0, sweep_row(hit))
+    put(mut out, 7, [0.0, 0.0, 0.0])
+}
+
+priv fn read_shape(row: [f64]) -> fulcrum.Shape fails { Rejection } {
+    let at = fulcrum.xy(row[1], row[2])
+    expect_input((row[0] == 0.0 || row[0] == 1.0) && row[3] >= 0.0001 && (row[0] == 1.0 || row[4] >= 0.0001))?
+    if row[0] == 1.0 { fulcrum.disc(at, row[3]) } else { fulcrum.box(at, row[3], row[4], row[5]) }
+}
+
+pub fn cast(data: [f64], body: u32, by: fulcrum.Vec2, mut out: [f64]) fails { Rejection } {
+    expect_room(out.len() >= 10)?
+    let w = read_frame(data)?
+    let hit = w.cast(body.to_u64(), by) catch { _ => fail .Input }
+    let .Some(found) = hit else {
+        put(mut out, 0, sweep_row(.None))
+        put(mut out, 7, [0.0, 0.0, 0.0])
+        return
+    }
+    put(mut out, 0, sweep_row(.Some(found.sweep)))
+    put(mut out, 7, [(found.part + 1).to_f64(), (found.target + 1).to_f64(), found.body.to_f64()])
+}
+
+@export("machine_pick")
+pub fn machine_pick(data: [f64], x: f64, y: f64) -> u32 {
+    let .Ok(w) = (try read_frame(data)) else { return 0 }
+    (w.pick(fulcrum.xy(x, y)) ?? 0).to_u32()
+}
+
+@export("bench_sample")
+pub fn bench_sample(data: [f64], metric: u32, subject: u32, mut out: [f64]) -> u32 {
+    try {
+        expect_room(out.len() >= 2)?
+        let value = sample(data, metric, subject)?
+        put(mut out, 0, [count(data[1], 100_000_000)?.to_f64() * fulcrum.DT, value])
+        0
+    } catch {
+        r => r.code(),
+    }
+}
+
+@export("bench_probe")
+pub fn bench_probe(data: [f64], x: f64, y: f64, radius: f64, mut out: [f64]) -> u32 {
+    try {
+        expect_room(out.len() >= 18)?
+        put(mut out, 0, probe(data, fulcrum.xy(x, y), radius)?)
+        0
+    } catch {
+        r => r.code(),
+    }
+}
+
+@export("bench_sensor")
+pub fn bench_sensor(data: [f64], x: f64, y: f64, radius: f64) -> u32 {
+    (try sensor_under(data, fulcrum.xy(x, y), radius)).ok() ?? 0
+}
+
+@export("bench_wheel")
+pub fn bench_wheel(data: [f64], part: u32, mut out: [f64]) -> u32 {
+    try { wheel(data, part, mut out)?; 0 } catch { r => r.code() }
+}
+
+@export("bench_events")
+pub fn bench_events(data: [f64], mut out: [f64]) -> u32 { try { edges(data, mut out)?; 0 } catch { r => r.code() } }
+
+@export("can_aim")
+pub fn can_aim(data: [f64], body: u32) -> u32 {
+    let .Ok(w) = (try read_frame(data)) else { return 0 }
+    if w.flies(body.to_u64()) { 1 } else { 0 }
+}
+
+@export("aim_path")
+pub fn aim_path(data: [f64], body: u32, vx: f64, vy: f64, spin: f64, ticks: u32, mut out: [f64]) -> u32 {
+    try { forecast(data, body, fulcrum.xy(vx, vy), spin, ticks, mut out)?; 0 } catch { r => r.code() }
+}
+
+@export("sweep_shapes")
+pub fn sweep_shapes(input: [f64], mut out: [f64]) -> u32 { try { sweep(input, mut out)?; 0 } catch { r => r.code() } }
+
+@export("cast_body")
+pub fn cast_body(data: [f64], body: u32, dx: f64, dy: f64, mut out: [f64]) -> u32 {
+    try { cast(data, body, fulcrum.xy(dx, dy), mut out)?; 0 } catch { r => r.code() }
+}

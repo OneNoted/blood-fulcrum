@@ -1,0 +1,220 @@
+namespace fulcrum.wasm
+
+priv const TAPE_WORDS: u64 = 14_403
+
+priv fn expect_boards(data: [f64], card: [f64]) fails { Rejection } {
+    expect_room(data.len() >= FRAME_WORDS && card.len() >= CARD_WORDS)?
+}
+
+priv fn save_attempt(a: fulcrum.Attempt, mut data: [f64], mut card: [f64]) fails { Rejection } {
+    save(a.world, a.solver, mut data)?
+    write_card(a, mut card)
+}
+
+pub fn start_order(source: [u8], mut data: [f64], mut card: [f64], mut why: [u32]) fails { Rejection } {
+    expect_boards(data, card)?
+    let text = text_of(source, mut why)?
+    let job = fulcrum.read_order(text) catch { fault => fail blame(fault, mut why) }
+    note(0, 0, 0, mut why)
+    save_attempt(job.start(), mut data, mut card)?
+}
+
+pub fn judge_order(source: [u8], mut card: [f64], mut why: [u32]) fails { Rejection } {
+    expect_room(card.len() >= CARD_WORDS)?
+    let text = text_of(source, mut why)?
+    let job = fulcrum.read_order(text) catch { fault => fail blame(fault, mut why) }
+    note(0, 0, 0, mut why)
+    write_card(fulcrum.judge(move job), mut card)
+}
+
+pub fn start_game(
+    source: [u8],
+    mut data: [f64],
+    mut card: [f64],
+    mut tape: [u32],
+    mut why: [u32],
+) fails { Rejection } {
+    expect_boards(data, card)?
+    expect_room(tape.len() >= TAPE_WORDS)?
+    let text = text_of(source, mut why)?
+    let game = fulcrum.read_game(text) catch { fault => fail blame(fault, mut why) }
+    note(0, 0, 0, mut why)
+    write_tape(game.tape, mut tape)
+    let fulcrum.Game { job, .. } = move game
+    save_attempt(job.start(), mut data, mut card)?
+}
+
+priv fn write_tape(t: fulcrum.Tape, mut out: [u32]) {
+    out[0] = t.len().to_u32()
+    out[1] = t.changes().to_u32()
+    out[2] = t.presses().to_u32()
+    for i in 0..t.keys.len() { out[3 + i] = t.keys[i].bits.to_u32() }
+}
+
+pub fn judge_game(template: [u8], entry: [u8], mut card: [f64], mut why: [u32]) fails { Rejection } {
+    expect_room(card.len() >= CARD_WORDS)?
+    let (original, text) = (text_of(template, mut why)?, text_of(entry, mut why)?)
+    let game = fulcrum.read_same_game(original, text) catch { fault => fail blame(fault, mut why) }
+    note(0, 0, 0, mut why)
+    write_card(game.replay(), mut card)
+}
+
+pub fn continue_order(mut data: [f64], mut card: [f64], ticks: u32) -> Vec<fulcrum.Cue> fails { Rejection } {
+    expect_boards(data, card)?
+    expect_input(ticks <= 14_400)?
+    let a = read_card(read_frame(data)?, card, .Credits)?
+    if ticks == 0 || !a.is_running() { return [] }
+    for _ in 0..ticks { a.tick() }
+    save_attempt(a, mut data, mut card)?
+    a.listen()
+}
+
+pub fn continue_game(mut data: [f64], mut card: [f64], mask: u32, ticks: u32) -> Vec<fulcrum.Cue> fails { Rejection } {
+    expect_boards(data, card)?
+    expect_input(ticks <= 14_400)?
+    let a = read_card(read_frame(data)?, card, .Presses)?
+    let keys = fulcrum.Keys { bits: mask.to_u64() }
+    expect_input(keys.is_part_of(a.world.wired_keys()))?
+    if ticks == 0 || !a.is_running() { return [] }
+    for _ in 0..ticks {
+        if a.is_running() { a.press(keys) catch { _ => fail .Input } }
+    }
+    save_attempt(a, mut data, mut card)?
+    a.listen()
+}
+
+priv fn read_take(source: [u8], levels: [u32], mut why: [u32]) -> (fulcrum.Job, str) fails { Rejection } {
+    let text = text_of(source, mut why)?
+    let game = fulcrum.read_game(text) catch { fault => fail blame(fault, mut why) }
+    let fulcrum.Game { job, .. } = move game
+    let kept = text[..job.order.build_at].clone()
+    let line = kept.split("\n").len()
+    if levels.len() > job.order.deadline { fail blame(fulcrum.Fault { line, column: 1, problem: .Rules }, mut why) }
+    for i in 0..levels.len() {
+        let keys = fulcrum.Keys { bits: levels[i].to_u64() }
+        if !keys.is_part_of(job.world.wired_keys()) {
+            fail blame(fulcrum.Fault { line, column: i + 1, problem: .Keys }, mut why)
+        }
+    }
+    note(0, 0, 0, mut why)
+    (move job, move kept)
+}
+
+priv fn tape_of(levels: [u32]) -> fulcrum.Tape {
+    fulcrum.Tape { keys: [fulcrum.Keys { bits: level.to_u64() } for level in levels] }
+}
+
+pub fn seek(source: [u8], levels: [u32], mut data: [f64], mut card: [f64], mut why: [u32]) fails { Rejection } {
+    expect_boards(data, card)?
+    let (job, _) = read_take(source, levels, mut why)?
+    let a = job.start()
+    a.play(tape_of(levels)) catch { _ => fail .Input }
+    save_attempt(a, mut data, mut card)?
+}
+
+pub fn record(source: [u8], levels: [u32], mut out: [u8], mut why: [u32]) fails { Rejection } {
+    let (_, text) = read_take(source, levels, mut why)?
+    text.push(tape_of(levels).write())
+    if text.len() > fulcrum.LONGEST_FILE { fail blame(fulcrum.Fault { line: 0, column: 0, problem: .TooLong }, mut why) }
+    why[0] = text.len().to_u32()
+    expect_room(text.len() <= out.len())?
+    for i in 0..text.len() { out[i] = text.byte(i) }
+}
+
+pub fn decode(data: [f64], source: [u8], mut out: [u32], mut why: [u32]) fails { Rejection } {
+    expect_room(out.len() >= TAPE_WORDS && why.len() >= 3)?
+    let w = read_frame(data)?
+    let text = text_of(source, mut why)?
+    let tape = fulcrum.read_tape(text, w) catch { fault => fail blame(fault, mut why) }
+    note(0, 0, 0, mut why)
+    write_tape(tape, mut out)
+}
+
+@export("order_words")
+pub fn order_words() -> u32 { CARD_WORDS.to_u32() }
+
+@export("load_order")
+pub fn load_order(source: [u8], mut data: [f64], mut card: [f64], mut why: [u32]) -> u32 {
+    try { start_order(source, mut data, mut card, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("replay_order")
+pub fn replay_order(source: [u8], mut card: [f64], mut why: [u32]) -> u32 {
+    try { judge_order(source, mut card, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("advance_order")
+pub fn advance_order(mut data: [f64], mut card: [f64], ticks: u32) -> u32 {
+    try { let _ = continue_order(mut data, mut card, ticks)?; 0 } catch { r => r.code() }
+}
+
+@export("listen_order")
+pub fn listen_order(mut data: [f64], mut card: [f64], mut sounds: [f64]) -> u32 {
+    try {
+        expect_room(sounds.len() >= SOUND_WORDS)?
+        write_cues(continue_order(mut data, mut card, 1)?, mut sounds)
+        0
+    } catch {
+        r => r.code(),
+    }
+}
+
+@export("order_matches")
+pub fn order_matches(template: [u8], entry: [u8]) -> u32 {
+    let .Ok(original) = (try std.text.from_utf8_slice(template)) else { return 0 }
+    let .Ok(text) = (try std.text.from_utf8_slice(entry)) else { return 0 }
+    if (try fulcrum.read_same_order(original, text)) is .Ok(_) { 1 } else { 0 }
+}
+
+@export("item_code")
+pub fn item_code(name: [u8]) -> u32 {
+    let .Ok(word) = (try std.text.from_utf8_slice(name)) else { return 0 }
+    let .Ok(item) = (try fulcrum.Item.parse(word)) else { return 0 }
+    item_number(item).to_u32()
+}
+
+@export("item_cost")
+pub fn item_cost(number: u32) -> u32 {
+    if item_numbered(number.to_u64()) is .Some(item) { item.price().to_u32() } else { 0 }
+}
+
+@export("load_game")
+pub fn load_game(source: [u8], mut data: [f64], mut card: [f64], mut tape: [u32], mut why: [u32]) -> u32 {
+    try { start_game(source, mut data, mut card, mut tape, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("advance_game")
+pub fn advance_game(mut data: [f64], mut card: [f64], mask: u32, ticks: u32) -> u32 {
+    try { let _ = continue_game(mut data, mut card, mask, ticks)?; 0 } catch { r => r.code() }
+}
+
+@export("listen_game")
+pub fn listen_game(mut data: [f64], mut card: [f64], mask: u32, mut sounds: [f64]) -> u32 {
+    try {
+        expect_room(sounds.len() >= SOUND_WORDS)?
+        write_cues(continue_game(mut data, mut card, mask, 1)?, mut sounds)
+        0
+    } catch {
+        r => r.code(),
+    }
+}
+
+@export("referee")
+pub fn referee(template: [u8], entry: [u8], mut card: [f64], mut why: [u32]) -> u32 {
+    try { judge_game(template, entry, mut card, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("seek_game")
+pub fn seek_game(source: [u8], levels: [u32], mut data: [f64], mut card: [f64], mut why: [u32]) -> u32 {
+    try { seek(source, levels, mut data, mut card, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("record_game")
+pub fn record_game(source: [u8], levels: [u32], mut out: [u8], mut why: [u32]) -> u32 {
+    try { record(source, levels, mut out, mut why)?; 0 } catch { r => r.code() }
+}
+
+@export("decode_recording")
+pub fn decode_recording(data: [f64], source: [u8], mut out: [u32], mut why: [u32]) -> u32 {
+    try { decode(data, source, mut out, mut why)?; 0 } catch { r => r.code() }
+}

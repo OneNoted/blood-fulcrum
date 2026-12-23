@@ -1,0 +1,207 @@
+namespace fulcrum
+
+@derive(Copy)
+priv struct Sym2 {
+    xx: f64
+    xy: f64
+    yy: f64
+}
+
+@derive(Copy)
+priv enum Hold {
+    Point { inverse: Sym2, motor: Motor }
+    Rail { normal: Vec2, inverse: Sym2 }
+    Reach { axis: Vec2, inverse: f64, bias: f64, slack: bool }
+    Coil { axis: Vec2, inverse: f64, bias: f64, drag: f64 }
+    Mesh { ratio: f64, inverse: f64 }
+}
+
+pub struct JointStep {
+    pub p: Vec2
+    pub q: Vec2
+    pub push: Vec2 = xy(0.0, 0.0)
+    pub twist: f64 = 0.0
+    priv hold: Hold
+}
+
+pub fn JointStep.new(link: Link, a: Body, b: Body, gravity: Vec2) -> JointStep {
+    let p = a.to_world(link.on_a)
+    let q = b.to_world(link.on_b)
+    let hold: Hold = match link.joint {
+        .Pin(motor) => .Point { inverse: point_inverse(a, b, p, q), motor },
+        .Slide { axis, .. } => {
+            let normal = rail_normal(a, axis)
+            .Rail { normal, inverse: rail_inverse(a, b, q, normal) }
+        },
+        .Rod(_) => {
+            let (axis, _) = span(p, q)
+            .Reach { axis, inverse: 1.0 / span_mobility(a, b, p, q, axis), bias: 0.0, slack: false }
+        },
+        .Cable(length) => {
+            let (axis, distance) = span(p, q)
+            let bias = (distance - length).min(0.0) / DT
+            .Reach { axis, inverse: 1.0 / span_mobility(a, b, p, q, axis), bias, slack: true }
+        },
+        .Spring { rest, stiffness, damping } => {
+            let (axis, distance) = span(p, q)
+            let inverse = 1.0 / span_mobility(a, b, p, q, axis)
+            let speed = b.speed_at(q).minus(a.speed_at(p)).dot(axis)
+            let extra = if sq(DT) * stiffness > inverse { DT * stiffness } else { 0.0 }
+            let fall = 0.5 * DT * gravity.dot(axis)
+            let drift = if a.is_fixed() { fall } else if b.is_fixed() { -fall } else { 0.0 }
+            let drag = DT * (0.5 * damping + extra)
+            let bias = DT * (stiffness * (distance - rest) + 0.5 * damping * speed + extra * drift)
+            .Coil { axis, inverse: 1.0 / (1.0 + drag / inverse), bias, drag }
+        },
+        .Gear { ratio, .. } => .Mesh { ratio, inverse: 1.0 / (a.inv_inertia + sq(ratio) * b.inv_inertia) },
+    }
+    JointStep { p, q, hold }
+}
+
+pub fn JointStep.solve(mut j: JointStep, mut a: Body, mut b: Body) -> f64 {
+    let (spin_a, spin_b) = (a.spin, b.spin)
+    let before = b.speed_at(j.q).minus(a.speed_at(j.p))
+    match j.hold {
+        .Point { inverse, motor } => {
+            j.pull(mut a, mut b, inverse.times(before.reversed()))
+            if motor.is_on() { j.turn(mut a, mut b, motor) }
+        },
+        .Rail { normal, inverse } => {
+            let fix = inverse.times(xy(-closing_speed(a, b, j.q, normal), a.spin - b.spin))
+            let push = normal.scaled(fix.x)
+            react(mut a, mut b, j.q, j.q, push)
+            j.push = j.push.plus(push)
+            j.wring(mut a, mut b, fix.y)
+        },
+        .Reach { axis, inverse, bias, slack } => {
+            let change = -inverse * (before.dot(axis) + bias)
+            let held = j.push.dot(axis)
+            j.pull(mut a, mut b, axis.scaled(if slack { change.min(-held) } else { change }))
+        },
+        .Coil { axis, inverse, bias, drag } => {
+            let held = j.push.dot(axis)
+            j.pull(mut a, mut b, axis.scaled(-inverse * (drag * before.dot(axis) + bias + held)))
+        },
+        .Mesh { ratio, inverse } => {
+            let load = -(a.spin + ratio * b.spin) * inverse
+            a.spin += a.inv_inertia * load
+            b.spin += b.inv_inertia * load * ratio
+            j.twist += load * ratio
+        },
+    }
+    let after = b.speed_at(j.q).minus(a.speed_at(j.p))
+    before.minus(after).length().max((a.spin - spin_a).abs()).max((b.spin - spin_b).abs())
+}
+
+priv fn JointStep.pull(mut j: JointStep, mut a: Body, mut b: Body, push: Vec2) {
+    react(mut a, mut b, j.p, j.q, push)
+    j.push = j.push.plus(push)
+}
+
+priv fn JointStep.turn(mut j: JointStep, mut a: Body, mut b: Body, motor: Motor) {
+    let cap = motor.torque * DT
+    let missing = (motor.speed - (b.spin - a.spin)) / (a.inv_inertia + b.inv_inertia)
+    let twist = (j.twist + missing).clamp(-cap, cap)
+    a.spin -= a.inv_inertia * (twist - j.twist)
+    b.spin += b.inv_inertia * (twist - j.twist)
+    j.twist = twist
+}
+
+priv fn JointStep.wring(mut j: JointStep, mut a: Body, mut b: Body, twist: f64) {
+    a.spin -= twist * a.inv_inertia
+    b.spin += twist * b.inv_inertia
+    j.twist += twist
+}
+
+pub fn Link.close_gap(link: Link, mut a: Body, mut b: Body) {
+    let p = a.to_world(link.on_a)
+    let q = b.to_world(link.on_b)
+    match link.joint {
+        .Pin(_) => shove(mut a, mut b, p, q, point_inverse(a, b, p, q).times(q.minus(p).reversed())),
+        .Rod(length) => {
+            let (axis, distance) = span(p, q)
+            let inverse = 1.0 / span_mobility(a, b, p, q, axis)
+            shove(mut a, mut b, p, q, axis.scaled(-(distance - length) * inverse))
+        },
+        .Cable(length) => {
+            let (axis, distance) = span(p, q)
+            if distance < length { return }
+            let inverse = 1.0 / span_mobility(a, b, p, q, axis)
+            shove(mut a, mut b, p, q, axis.scaled(-(distance - length) * inverse))
+        },
+        .Spring { .. } => {},
+        .Slide { axis, .. } => {
+            let normal = rail_normal(a, axis)
+            let fix = rail_inverse(a, b, q, normal).times(xy(p.minus(q).dot(normal), -link.angle_error(a, b)))
+            shove(mut a, mut b, q, q, normal.scaled(fix.x))
+            a.angle -= fix.y * a.inv_inertia
+            b.angle += fix.y * b.inv_inertia
+        },
+        .Gear { ratio, .. } => {
+            let load = -link.angle_error(a, b) / (a.inv_inertia + sq(ratio) * b.inv_inertia)
+            a.angle += a.inv_inertia * load
+            b.angle += b.inv_inertia * load * ratio
+        },
+    }
+}
+
+pub fn Link.angle_error(link: Link, a: Body, b: Body) -> f64 {
+    match link.joint {
+        .Slide { phase, .. } => b.angle - a.angle - phase,
+        .Gear { ratio, phase } => a.angle + ratio * b.angle - phase,
+        _ => 0.0,
+    }
+}
+
+pub fn Link.length_error(link: Link, a: Body, b: Body) -> f64 {
+    let gap = b.to_world(link.on_b).minus(a.to_world(link.on_a))
+    match link.joint {
+        .Pin(_) => gap.length(),
+        .Rod(length) => gap.length() - length,
+        .Cable(length) => (gap.length() - length).max(0.0),
+        .Spring { rest, .. } => gap.length() - rest,
+        .Slide { axis, .. } => gap.dot(rail_normal(a, axis)),
+        .Gear { .. } => 0.0,
+    }
+}
+
+priv fn shove(mut a: Body, mut b: Body, p: Vec2, q: Vec2, push: Vec2) {
+    let (from_a, from_b) = (a.at, b.at)
+    a.nudge(from_a, p, push.reversed())
+    b.nudge(from_b, q, push)
+}
+
+priv fn span(p: Vec2, q: Vec2) -> (Vec2, f64) {
+    let d = q.minus(p)
+    let length = d.length()
+    (if length > EPS { d.scaled(1.0 / length) } else { xy(1.0, 0.0) }, length)
+}
+
+priv fn span_mobility(a: Body, b: Body, p: Vec2, q: Vec2, axis: Vec2) -> f64 {
+    mobility(a, b, p.minus(a.at), q.minus(b.at), axis)
+}
+
+priv fn rail_normal(a: Body, axis: Vec2) -> Vec2 { heading(a.angle).turn(axis).perp() }
+
+priv fn point_inverse(a: Body, b: Body, p: Vec2, q: Vec2) -> Sym2 {
+    let u = p.minus(a.at)
+    let v = q.minus(b.at)
+    let m = a.inv_mass + b.inv_mass
+    let x = m + a.inv_inertia * sq(u.y) + b.inv_inertia * sq(v.y)
+    let y = m + a.inv_inertia * sq(u.x) + b.inv_inertia * sq(v.x)
+    let h = a.inv_inertia * u.x * u.y + b.inv_inertia * v.x * v.y
+    let determinant = x * y - h * h
+    Sym2 { xx: y / determinant, xy: h / determinant, yy: x / determinant }
+}
+
+priv fn rail_inverse(a: Body, b: Body, q: Vec2, n: Vec2) -> Sym2 {
+    let u = q.minus(a.at)
+    let v = q.minus(b.at)
+    let m = mobility(a, b, u, v, n)
+    let angular = a.inv_inertia + b.inv_inertia
+    let mixed = a.inv_inertia * u.cross(n) + b.inv_inertia * v.cross(n)
+    let determinant = m * angular - sq(mixed)
+    Sym2 { xx: angular / determinant, xy: -mixed / determinant, yy: m / determinant }
+}
+
+priv fn Sym2.times(m: Sym2, v: Vec2) -> Vec2 { xy(m.xx * v.x + m.xy * v.y, m.xy * v.x + m.yy * v.y) }

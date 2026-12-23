@@ -1,0 +1,116 @@
+namespace fulcrum.wasm
+
+priv const ORDER: str = "fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\ntrip 1 1\nbuild"
+priv const GAME: str = "fulcrum 1 0\nbutton 2\narcade 1 100 2 1 40\nhold 1 30\nplay 1 31\nkeys 2 2"
+
+priv struct Board {
+    data: Vec<f64>
+    card: Vec<f64>
+    tape: Vec<u32>
+    why: [u32; 3] = [0; 3]
+}
+
+priv fn Board.new() -> Board {
+    Board {
+        data: Vec.filled(FRAME_WORDS, 0.0), card: Vec.filled(CARD_WORDS, 0.0), tape: Vec.filled(TAPE_WORDS, 0),
+    }
+}
+
+priv fn order_board(source: str) -> Board fails { Rejection } {
+    let b = Board.new()
+    start_order(source, mut b.data, mut b.card, mut b.why)?
+    b
+}
+
+priv fn game_board(source: str) -> Board fails { Rejection } {
+    let b = Board.new()
+    start_game(source, mut b.data, mut b.card, mut b.tape, mut b.why)?
+    b
+}
+
+test "an order stops exactly on its result however long the batch" {
+    let b = order_board(ORDER)?
+    let whole = order_board(ORDER)?
+    for _ in 0..8 { let _ = continue_order(mut b.data, mut b.card, 1)? }
+    let _ = continue_order(mut whole.data, mut whole.card, 400)?
+    assert b.data == whole.data && b.card == whole.card
+    assert b.card[112] == 1.0 && b.card[113] == 8.0 && b.card[117] == 3.0 && b.card[120] == 2.0 && b.card[121] == 8.0
+    assert continue_order(mut b.data, mut b.card, 1)?.is_empty() && b.data[1] == 8.0
+    let replayed: Vec<f64> = Vec.filled(CARD_WORDS, 0.0)
+    judge_order(ORDER, mut replayed, mut b.why)?
+    assert replayed == whole.card
+}
+
+test "a card that does not match its machine is refused" {
+    let damage: Vec<(u64, f64)> = [
+        (0, 2.0), (1, 15.0), (2, 0.0), (5, 3.0), (6, 9.0), (9, 1.0), (16, 2.0), (18, 0.0), (28, 1.0), (40, 1.0), (65, 3.0),
+        (112, 1.0), (112, 3.0), (113, 4.0), (114, 2.0), (115, 1.0), (116, 1.0), (118, 7.0), (120, 0.0), (120, 9.0), (121, 5.0),
+    ]
+    for (cell, value) in damage {
+        let b = order_board(ORDER)?
+        let _ = continue_order(mut b.data, mut b.card, 5)?
+        assert b.card[cell] != value
+        b.card[cell] = value
+        let before = b.data.clone()
+        assert (try continue_order(mut b.data, mut b.card, 1)) is .Err(.State) && b.data == before
+    }
+}
+
+test "a game card keeps the held keys, the spent presses and the progress" {
+    let b = game_board(GAME)?
+    assert b.card[14] == 2.0 && b.card[15] == 0.0 && b.tape[0] == 31 && b.tape[2] == 1 && b.tape[4] == 2
+    assert (try continue_order(mut b.data, mut b.card, 2)) is .Err(.State)
+    assert (try continue_game(mut b.data, mut b.card, 1, 1)) is .Err(.Input) && b.data[1] == 0.0
+    let _ = continue_game(mut b.data, mut b.card, 0, 1)?
+    let _ = continue_game(mut b.data, mut b.card, 2, 11)?
+    assert b.card[5] == 1.0 && b.card[15] == 2.0 && b.card[115] == 11.0
+    b.card[5] = 0.0
+    assert (try continue_game(mut b.data, mut b.card, 2, 30)) is .Err(.State) && b.data[1] == 12.0
+    b.card[5] = 1.0
+    let _ = continue_game(mut b.data, mut b.card, 2, 100)?
+    assert b.card[5] == 1.0 && b.card[112] == 1.0 && b.card[113] == 31.0 && b.card[117] == 3.0
+}
+
+test "a recorded take can be written, read and entered at any tick" {
+    let levels: Vec<u32> = [0, 2, 2, 2, 0, 2]
+    let out: Vec<u8> = Vec.filled(400, 0)
+    let why: [u32; 3] = [0; 3]
+    record(GAME, levels, mut out, mut why)?
+    let saved = std.text.from_utf8_slice(out.view_of()[..why[0].to_u64()])?
+    assert saved.ends_with("hold 1 30\nplay 1 6\nkeys 2 2\nkeys 5 0\nkeys 6 2\n") && saved.starts_with("fulcrum 1 0\nbutton 2\n")
+    let b = game_board(saved)?
+    for level in levels { let _ = continue_game(mut b.data, mut b.card, level, 1)? }
+    let sought = Board.new()
+    seek(GAME, levels, mut sought.data, mut sought.card, mut why)?
+    assert sought.card[5] == b.card[5] && sought.card[115] == 1.0 && sought.data[1] == 6.0
+    let decoded = Board.new()
+    decode(b.data, "play 1 3\nkeys 2 2", mut decoded.tape, mut why)?
+    assert decoded.tape[0] == 3 && decoded.tape[4] == 0 && decoded.tape[5] == 2
+}
+
+test "a take with unknown keys or past the deadline names the recording" {
+    let why: [u32; 3] = [0; 3]
+    let small: Vec<u8> = Vec.filled(12, 7)
+    assert (try record(GAME, [0, 1], mut small, mut why)) is .Err(.Input) && why == [5, 2, 16]
+    let long: Vec<u32> = Vec.filled(101, 0)
+    assert (try record(GAME, long, mut small, mut why)) is .Err(.Input) && why == [5, 1, 17]
+    assert (try record(GAME, [0, 2], mut small, mut why)) is .Err(.Short) && why[0] > 12 && small[0] == 7
+}
+
+test "a referee scores the entry and not the template" {
+    let blank = GAME.replace("play 1 31\nkeys 2 2", "play 1 0")
+    let card: Vec<f64> = Vec.filled(CARD_WORDS, 0.0)
+    let why: [u32; 3] = [0; 3]
+    judge_game(blank, GAME, mut card, mut why)?
+    assert card[0] == 2.0 && card[113] == 31.0 && card[117] == 3.0
+    assert (try judge_game(blank, GAME.replace("hold 1 30", "hold 1 3"), mut card, mut why)) is .Err(.Input) && why[2] == 14
+}
+
+test "stock numbers stay what the interface promises" {
+    let known: Vec<(str, u64, u64)> = [("ground", 41, 2), ("disc", 3, 3), ("kick", 36, 4), ("timer", 28, 1), ("drive", 14, 4)]
+    for (word, number, price) in known {
+        let item = fulcrum.Item.parse(word)?
+        assert item_number(item) == number && item.price() == price && item_numbered(number) == .Some(item)
+    }
+    assert item_numbered(172) is .None
+}

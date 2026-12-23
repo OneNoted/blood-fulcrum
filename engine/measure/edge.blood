@@ -1,0 +1,42 @@
+namespace fulcrum
+
+@derive(Copy, Eq)
+pub enum Origin { Sensor, Relay }
+
+@derive(Copy)
+pub struct Edge {
+    pub origin: Origin
+    pub id: u64
+    pub high: bool
+    pub value: f64
+    pub total: u64
+    pub body: Option<u64>
+}
+
+pub fn World.edges(w: World) -> Vec<Edge> {
+    let edges: Vec<Edge> = []
+    if w.tick == 0 { return edges }
+    for i in 0..w.sensors.len() {
+        let log = w.sensors[i].log
+        if log.rose != w.tick && log.fell != w.tick { continue }
+        edges.push(Edge {
+            origin: .Sensor, id: i + 1, high: log.on, value: log.value, total: log.trips, body: log.body,
+        })
+    }
+    for i in 0..w.relays.len() {
+        let log = w.relays[i].log
+        if log.since != w.tick { continue }
+        edges.push(Edge {
+            origin: .Relay, id: i + 1, high: log.on, value: bit(log.on), total: log.rises,
+            body: w.relays[i].action.body(),
+        })
+    }
+    edges
+}
+
+pub fn Action.body(a: Action) -> Option<u64> {
+    match a {
+        .Drive { .. } => .None,
+        .Jet { body, .. } | .Kick { body, .. } => .Some(body),
+    }
+}

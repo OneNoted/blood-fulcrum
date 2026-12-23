@@ -1,0 +1,199 @@
+namespace fulcrum
+
+pub const MAX_RELAYS: u64 = 24
+
+@derive(Copy, Eq)
+pub enum Trigger {
+    Follow
+    Toggle
+    Pulse { ticks: u64 }
+    Latch { reset: u64 }
+    Both { other: u64 }
+    Either { other: u64 }
+    Counter { trips: u64 }
+    Delay { ticks: u64 }
+    Invert
+}
+
+@derive(Copy, Eq)
+pub enum Action {
+    Drive { pin: u64, off: Motor, on: Motor }
+    Jet { body: u64, mount: Vec2, force: Vec2 }
+    Kick { body: u64, mount: Vec2, impulse: Vec2 }
+}
+
+@derive(Copy, std.Json)
+pub struct RelayLog {
+    pub on: bool = false
+    pub since: u64 = 0
+    pub rises: u64 = 0
+    pub applied: u64 = 0
+}
+
+pub struct Relay {
+    pub source: u64
+    pub trigger: Trigger
+    pub action: Action
+    pub log: RelayLog = RelayLog {}
+}
+
+pub fn World.add_relay(mut w: World, move relay: Relay) -> u64 fails { Refusal } {
+    w.check_relay(relay, .None)?
+    if w.relays.len() >= MAX_RELAYS { fail .Full }
+    w.relays.push(move relay)
+    w.relays.len() - 1
+}
+
+pub fn World.replace_relay(mut w: World, relay: u64, move next: Relay) fails { Refusal } {
+    if relay >= w.relays.len() || !next.action.is_like(w.relays[relay].action) { fail .Target }
+    w.check_relay(next, .Some(relay))?
+    w.relays[relay] = move next
+}
+
+pub fn Action.is_like(a: Action, b: Action) -> bool {
+    match (a, b) {
+        (.Drive { .. }, .Drive { .. }) | (.Jet { .. }, .Jet { .. }) | (.Kick { .. }, .Kick { .. }) => true,
+        _ => false,
+    }
+}
+
+pub fn World.check_relay(w: World, relay: Relay, editing: Option<u64>) fails { Refusal } {
+    let sound = match relay.trigger {
+        .Follow | .Toggle | .Invert | .Latch { .. } | .Both { .. } | .Either { .. } => true,
+        .Pulse(n) | .Counter(n) | .Delay(n) => n > 0 && n <= LONGEST_TIMER,
+    } && match relay.action {
+        .Drive { off, on, .. } => is_safe(off) && is_safe(on),
+        .Jet { mount, force: v, .. } | .Kick { mount, impulse: v, .. } => mount.fits(1.0e4) && v.fits(1.0e5),
+    }
+    if !sound { fail .Setting }
+    let other = match relay.trigger {
+        .Latch(sensor) | .Both(sensor) | .Either(sensor) => sensor,
+        _ => relay.source,
+    }
+    let connected = relay.source < w.sensors.len() && other < w.sensors.len() && match relay.action {
+        .Drive { pin, .. } => pin < w.links.len() && w.links[pin].is_pin() && !w.is_switched(pin, editing),
+        .Jet { body, .. } | .Kick { body, .. } => w.is_movable(body),
+    }
+    if !connected { fail .Target }
+}
+
+pub fn World.is_switched(w: World, link: u64, except: Option<u64>) -> bool {
+    for i in 0..w.relays.len() {
+        if except == .Some(i) { continue }
+        if w.relays[i].action is .Drive { pin, .. } && pin == link { return true }
+    }
+    false
+}
+
+priv fn is_safe(m: Motor) -> bool { within(m.speed, 100.0) && m.torque >= 0.0 && m.torque <= 1.0e5 }
+
+pub fn World.fire_relays(mut w: World) {
+    for i in 0..w.relays.len() {
+        let RelayLog { on: active, since, .. } = w.relays[i].log
+        let applied = match w.relays[i].action {
+            .Drive { pin, off, on } => {
+                w.links[pin].joint = .Pin(if active { on } else { off })
+                active
+            },
+            .Jet { body, mount, force } => active && w.shoot(body, mount, force.scaled(DT)),
+            .Kick { body, mount, impulse } => active && since == w.tick && w.shoot(body, mount, impulse),
+        }
+        if applied { w.relays[i].log.applied += 1 }
+    }
+}
+
+priv fn World.shoot(mut w: World, body: u64, mount: Vec2, impulse: Vec2) -> bool {
+    let point = w.bodies[body].to_world(mount)
+    w.bodies[body].push(point, impulse)
+    true
+}
+
+pub fn World.switch_relays(mut w: World) {
+    for i in 0..w.relays.len() {
+        let on = w.is_triggered(w.relays[i])
+        if on == w.relays[i].log.on { continue }
+        w.relays[i].log.on = on
+        w.relays[i].log.since = w.tick
+        if on { w.relays[i].log.rises += 1 }
+    }
+}
+
+priv fn World.is_triggered(w: World, r: Relay) -> bool {
+    let input = w.sensors[r.source].log
+    match r.trigger {
+        .Follow => input.on,
+        .Invert => !input.on,
+        .Toggle => input.trips % 2 == 1,
+        .Pulse(ticks) => input.rose > 0 && w.tick - input.rose < ticks,
+        .Latch(reset) => (input.on || r.log.on) && !w.sensors[reset].log.on,
+        .Both(other) => input.on && w.sensors[other].log.on,
+        .Either(other) => input.on || w.sensors[other].log.on,
+        .Counter(trips) => input.trips >= trips,
+        .Delay(ticks) => input.streak >= ticks,
+    }
+}
+
+pub fn Relay.recentre(mut r: Relay, moved: u64, by: Vec2) {
+    match r.action {
+        .Jet { body, mount, force } if body == moved => r.action = .Jet { body, mount: mount.minus(by), force },
+        .Kick { body, mount, impulse } if body == moved => r.action = .Kick { body, mount: mount.minus(by), impulse },
+        _ => {},
+    }
+}
+
+pub fn Relay.without_sensor(r: Relay, gone: u64) -> Option<Relay> {
+    let trigger: Trigger = match r.trigger {
+        .Latch(other) => .Latch(renumbered(other, gone)?),
+        .Both(other) => .Both(renumbered(other, gone)?),
+        .Either(other) => .Either(renumbered(other, gone)?),
+        plain => plain,
+    }
+    .Some(Relay { source: renumbered(r.source, gone)?, trigger, ..r.clone() })
+}
+
+pub fn Relay.without_body(r: Relay, gone: u64) -> Option<Relay> {
+    let action: Action = match r.action {
+        .Jet { body, mount, force } => .Jet { body: renumbered(body, gone)?, mount, force },
+        .Kick { body, mount, impulse } => .Kick { body: renumbered(body, gone)?, mount, impulse },
+        drive => drive,
+    }
+    .Some(Relay { action, ..r.clone() })
+}
+
+pub fn Relay.without_link(r: Relay, gone: u64) -> Option<Relay> {
+    let action: Action = match r.action {
+        .Drive { pin, off, on } => .Drive { pin: renumbered(pin, gone)?, off, on },
+        other => other,
+    }
+    .Some(Relay { action, ..r.clone() })
+}
+
+pub fn Trigger.from_code(mode: u64, arg: u64) -> Option<Trigger> {
+    if (arg == 0) != (mode == 1 || mode == 2 || mode == 9) { return .None }
+    match mode {
+        1 => .Some(.Follow),
+        2 => .Some(.Toggle),
+        3 => .Some(.Pulse(arg)),
+        4 => .Some(.Latch(arg - 1)),
+        5 => .Some(.Both(arg - 1)),
+        6 => .Some(.Either(arg - 1)),
+        7 => .Some(.Counter(arg)),
+        8 => .Some(.Delay(arg)),
+        9 => .Some(.Invert),
+        _ => .None,
+    }
+}
+
+pub fn Trigger.code(t: Trigger) -> (u64, u64) {
+    match t {
+        .Follow => (1, 0),
+        .Toggle => (2, 0),
+        .Pulse(ticks) => (3, ticks),
+        .Latch(reset) => (4, reset + 1),
+        .Both(other) => (5, other + 1),
+        .Either(other) => (6, other + 1),
+        .Counter(trips) => (7, trips),
+        .Delay(ticks) => (8, ticks),
+        .Invert => (9, 0),
+    }
+}

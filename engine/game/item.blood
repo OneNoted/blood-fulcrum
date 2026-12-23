@@ -1,0 +1,67 @@
+namespace fulcrum
+
+@derive(Copy, Eq, cli.Value)
+pub enum Item {
+    Ground
+    Disc
+    Box
+    Pin
+    Rod
+    Cable
+    Spring
+    Guide
+    Gear
+    Drive
+    Zone
+    Beam
+    Limit
+    Timer
+    Relay
+    Jet
+    Kick
+}
+
+pub fn Item.price(i: Item) -> u64 {
+    match i {
+        .Zone | .Beam | .Limit | .Timer => 1,
+        .Ground | .Pin | .Guide => 2,
+        .Disc | .Box | .Rod | .Cable | .Spring | .Gear | .Relay => 3,
+        .Drive | .Jet | .Kick => 4,
+    }
+}
+
+pub fn Item.of_shape(shape: Shape, density: f64) -> Option<Item> {
+    match shape.form {
+        .Disc(_) => if density == 0.0 { .None } else { .Some(.Disc) },
+        .Box(_) => .Some(if density == 0.0 { .Ground } else { .Box }),
+    }
+}
+
+pub fn Item.of_joint(joint: Joint) -> Item {
+    match joint {
+        .Pin(_) => .Pin,
+        .Rod(_) => .Rod,
+        .Cable(_) => .Cable,
+        .Spring { .. } => .Spring,
+        .Slide { .. } => .Guide,
+        .Gear { .. } => .Gear,
+    }
+}
+
+pub fn Item.of_watch(watch: Watch) -> Option<Item> {
+    match watch {
+        .Zone { .. } => .Some(.Zone),
+        .Beam { .. } => .Some(.Beam),
+        .Limit { .. } => .Some(.Limit),
+        .Timer { .. } => .Some(.Timer),
+        .Button { .. } => .None,
+    }
+}
+
+pub fn Item.of_action(action: Action) -> Item {
+    match action {
+        .Drive { .. } => .Relay,
+        .Jet { .. } => .Jet,
+        .Kick { .. } => .Kick,
+    }
+}

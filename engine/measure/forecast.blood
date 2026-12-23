@@ -1,0 +1,63 @@
+namespace fulcrum
+
+pub const LONGEST_FORECAST: u64 = 240
+pub const MAX_WAYPOINTS: u64 = 256
+
+@derive(Copy)
+pub struct Waypoint {
+    pub when: f64
+    pub at: Vec2
+    pub hit: Option<Touch> = .None
+}
+
+@derive(Copy)
+pub struct Touch {
+    pub part: u64
+    pub point: Vec2
+    pub push: f64
+}
+
+pub struct Trajectory {
+    pub waypoints: Vec<Waypoint> = []
+    pub full: bool = false
+    pub stalled: bool = false
+}
+
+pub fn World.forecast(w: World, body: u64, v: Vec2, spin: f64, ticks: u64) -> Trajectory fails { Refusal } {
+    if !w.flies(body) { fail .Target }
+    if ticks == 0 || ticks > LONGEST_FORECAST || !v.fits(100.0) || !within(spin, 100.0) { fail .Setting }
+    let sim = w.clone()
+    let solver = Solver.new()
+    sim.flight = .Some(FlightLog {})
+    sim.bodies[body] = Body { v, spin, ..sim.bodies[body] }
+    let path = Trajectory { waypoints: [Waypoint { when: 0.0, at: sim.bodies[body].at }] }
+    for step in 0..ticks {
+        solver.tick(mut sim)
+        if !sim.is_bounded() { fail .Setting }
+        for hit in solver.impacts { path.bend(w, body, step, hit) }
+        path.stalled = solver.stalled
+        if step % 2 == 1 || step + 1 == ticks || path.stalled {
+            path.add(Waypoint { when: (step + 1).to_f64(), at: sim.bodies[body].at })
+        }
+        if path.full || path.stalled { break }
+    }
+    path
+}
+
+pub fn Trajectory.hits(t: Trajectory) -> u64 { [p.when for p in t.waypoints if p.hit is .Some(_)].len() }
+
+priv fn Trajectory.add(mut t: Trajectory, point: Waypoint) {
+    if t.waypoints.len() == MAX_WAYPOINTS { t.full = true } else { t.waypoints.push(point) }
+}
+
+priv fn Trajectory.bend(mut t: Trajectory, w: World, body: u64, step: u64, hit: Impact) {
+    let is_left = w.parts[hit.left].body == body
+    if !is_left && w.parts[hit.right].body != body { return }
+    let (mine, other) = if is_left { (hit.left, hit.right) } else { (hit.right, hit.left) }
+    let radius = w.parts[mine].shape.half().x
+    t.add(Waypoint {
+        when: step.to_f64() + hit.fraction,
+        at: hit.point.plus(hit.normal.scaled(if is_left { -radius } else { radius })),
+        hit: .Some(Touch { part: other, point: hit.point, push: hit.push }),
+    })
+}

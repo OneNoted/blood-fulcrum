@@ -1,0 +1,28 @@
+namespace fulcrum.wasm
+
+test "a mixer kept as numbers resumes without restarting a voice" {
+    let cues: Vec<fulcrum.Cue> = [fulcrum.Cue { timbre: .Hiss, id: 1, other: 2, hz: 240.0, level: 0.8, x: 0.8 }]
+    let events: Vec<f64> = Vec.filled(SOUND_WORDS, 0.0)
+    write_cues(cues, mut events)
+    let state: Vec<f64> = Vec.filled(MIXER_WORDS, 0.0)
+    let out: Vec<f64> = Vec.filled(2 * fulcrum.BLOCK, 0.0)
+    let mixer = fulcrum.Mixer.new()
+    for _ in 0..10 {
+        mix(mut state, events, mut out)?
+        assert out == mixer.render(cues)?
+    }
+    let kept = out.clone()
+    events[5] = 18000.0
+    assert (try mix(mut state, events, mut out)) is .Err(.Input) && state[1] == 10.0
+    events[5] = 240.0
+    state[10] = 53.0
+    assert (try mix(mut state, events, mut out)) is .Err(.State) && out == kept
+}
+
+test "PCM and headers check their buffers" {
+    let bytes: [u8; 8] = [0; 8]
+    pcm([-1.0, 0.0, 1.0, 0.5], mut bytes)?
+    assert bytes == [1, 128, 0, 0, 255, 127, 0, 64]
+    assert (try pcm([1.5, 0.0], mut bytes)) is .Err(.Input) && (try pcm([0.5], mut bytes)) is .Err(.Input)
+    assert (try header(1, mut bytes)) is .Err(.Short)
+}

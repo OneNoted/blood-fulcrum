@@ -1,0 +1,140 @@
+namespace fulcrum
+
+pub const MAX_BODIES: u64 = 48
+pub const MAX_PARTS: u64 = 80
+pub const TICKS_PER_SECOND: u64 = 120
+pub const DT: f64 = 1.0 / 120.0
+pub const GROUND: u64 = 0
+
+@derive(Copy, Eq, Show)
+pub enum Refusal { Full, Setting, Target }
+
+pub struct Part {
+    pub body: u64
+    pub shape: Shape
+    pub density: f64
+    pub surface: Surface
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct FlightLog {
+    pub impacts: u64 = 0
+    pub saturated: u64 = 0
+}
+
+pub struct World {
+    pub gravity: Vec2 = xy(0.0, -9.81)
+    pub tick: u64 = 0
+    pub flight: Option<FlightLog> = .None
+    pub bodies: Vec<Body> = [Body {}]
+    pub parts: Vec<Part> = []
+    pub links: Vec<Link> = []
+    pub sensors: Vec<Sensor> = []
+    pub relays: Vec<Relay> = []
+}
+
+@derive(Copy, std.Json)
+pub struct Totals {
+    pub linear: Vec2 = xy(0.0, 0.0)
+    pub angular: f64 = 0.0
+    pub kinetic: f64 = 0.0
+    pub potential: f64 = 0.0
+    pub elastic: f64 = 0.0
+}
+
+pub fn World.weightless() -> World { World { gravity: xy(0.0, 0.0) } }
+
+pub fn World.seconds(w: World) -> f64 { w.tick.to_f64() * DT }
+
+pub fn World.body(w: World, id: u64) -> Body fails { Refusal } {
+    if id >= w.bodies.len() { fail .Target }
+    w.bodies[id]
+}
+
+pub fn World.is_movable(w: World, id: u64) -> bool { id < w.bodies.len() && !w.bodies[id].is_fixed() }
+
+pub fn World.add(mut w: World, shape: Shape, density: f64, surface: Surface) -> u64 fails { Refusal } {
+    if w.bodies.len() > MAX_BODIES || w.parts.len() >= MAX_PARTS { fail .Full }
+    if !is_solid(shape, density) { fail .Setting }
+    let body = w.bodies.len()
+    w.bodies.push(Body.new(shape, density))
+    w.parts.push(Part { body, shape: Shape { form: shape.form }, density, surface })
+    body
+}
+
+pub fn World.attach(mut w: World, body: u64, shape: Shape, density: f64, surface: Surface) fails { Refusal } {
+    if w.parts.len() >= MAX_PARTS { fail .Full }
+    if !is_solid(shape, density) { fail .Setting }
+    if body == GROUND || w.body(body)?.is_fixed() != (density == 0.0) { fail .Target }
+    if density > 0.0 { w.add_mass(body, shape, density) }
+    let b = w.bodies[body]
+    let local = Shape { at: b.to_local(shape.at), axis: heading(b.angle).unturn(shape.axis), form: shape.form }
+    w.parts.push(Part { body, shape: local, density, surface })
+}
+
+pub fn World.shape(w: World, part: u64) -> Shape {
+    let p = w.parts[part]
+    let b = w.bodies[p.body]
+    let axis = heading(b.angle)
+    Shape { at: b.at.plus(axis.turn(p.shape.at)), axis: axis.turn(p.shape.axis), form: p.shape.form }
+}
+
+pub fn World.pick(w: World, point: Vec2) -> Option<u64> {
+    for k in 0..w.parts.len() {
+        let part = w.parts.len() - 1 - k
+        if w.shape(part).covers(point) { return .Some(w.parts[part].body) }
+    }
+    .None
+}
+
+pub fn World.totals(w: World) -> Totals {
+    let sum = Totals {}
+    for b in w.bodies {
+        if b.is_fixed() { continue }
+        sum.linear = sum.linear.plus(b.momentum())
+        sum.angular += b.angular_momentum()
+        sum.kinetic += b.energy()
+        sum.potential -= w.gravity.dot(b.at) / b.inv_mass
+    }
+    for l in w.links {
+        if l.joint is .Spring { rest, stiffness, .. } {
+            let stretch = w.bodies[l.b].to_world(l.on_b).minus(w.bodies[l.a].to_world(l.on_a)).length() - rest
+            sum.elastic += 0.5 * stiffness * sq(stretch)
+        }
+    }
+    sum
+}
+
+pub fn World.is_bounded(w: World) -> bool {
+    w.tick <= 100_000_000 && w.bodies.all({ b => b.is_bounded() })
+}
+
+pub fn World.recentre(mut w: World, body: u64, by: Vec2) {
+    for part in mut w.parts {
+        if part.body == body { part.shape = part.shape.moved(by.reversed()) }
+    }
+    for relay in mut w.relays { relay.recentre(body, by) }
+    for link in mut w.links {
+        if link.a == body { link.on_a = link.on_a.minus(by) }
+        if link.b == body { link.on_b = link.on_b.minus(by) }
+    }
+}
+
+priv fn is_solid(shape: Shape, density: f64) -> bool {
+    let half = shape.half()
+    half.x > 0.0 && half.y > 0.0 && density >= 0.0
+}
+
+priv fn World.add_mass(mut w: World, body: u64, shape: Shape, density: f64) {
+    let b = w.bodies[body]
+    let added = shape.mass(density)
+    let old = 1.0 / b.inv_mass
+    let mass = old + added.mass
+    let d = shape.at.minus(b.at)
+    let centre = b.at.plus(d.scaled(added.mass / mass))
+    let inertia = 1.0 / b.inv_inertia + added.inertia + d.dot(d) * old * added.mass / mass
+    w.recentre(body, b.to_local(centre))
+    w.bodies[body] = Body {
+        at: centre, v: b.speed_at(centre), inv_mass: 1.0 / mass, inv_inertia: 1.0 / inertia, ..b
+    }
+}

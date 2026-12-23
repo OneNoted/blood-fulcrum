@@ -1,0 +1,47 @@
+namespace fulcrum
+
+priv fn keys(bits: u64) -> Keys { Keys { bits } }
+
+test "four buttons are independently addressable and retain levels across ticks" {
+    let w = read_plan("fulcrum 1 0\nbutton 4\nbutton 1\nbutton 2\nbutton 3")?
+    assert w.wired_keys() == keys(15)
+    let c = Solver {}
+    for value in 0..16 {
+        w.hold(keys(value))?
+        assert w.held_keys() == keys(value)
+        c.advance(mut w, 2)
+        assert w.sensors[0].log.on == (value >= 8)
+        assert w.sensors[1].log.on == (value % 2 == 1)
+        assert w.sensors[2].log.on == (value / 2 % 2 == 1)
+        assert w.sensors[3].log.on == (value / 4 % 2 == 1)
+    }
+    assert w.sensors[1].log.trips == 8 && w.sensors[1].log.held == 16
+    assert w.sensors[0].log.trips == 1 && w.sensors[0].log.streak == 16
+    assert (try w.hold(keys(16))) is .Err(.Setting) && w.held_keys() == keys(15)
+}
+
+test "pressing and releasing a button affects an actuator exactly one tick later" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\nbutton 3\njet 1 1 1 0 0 0 0 12")?
+    let c = Solver {}
+    w.hold(keys(4))?
+    c.tick(mut w)
+    assert w.sensors[0].log.on && w.relays[0].log.on && w.relays[0].log.applied == 0
+    assert w.bodies[1].v.y == 0.0
+    assert (try w.hold(keys(5))) is .Err(.Setting) && w.held_keys() == keys(4)
+    w.hold(keys(0))?
+    c.tick(mut w)
+    assert w.sensors[0].log.fell == 2 && !w.relays[0].log.on && close(w.bodies[1].v.y, 0.1)
+    c.tick(mut w)
+    assert w.relays[0].log.applied == 1 && close(w.bodies[1].v.y, 0.1)
+}
+
+test "a button can be reassigned without rewiring and cannot claim an occupied key" {
+    let w = read_plan("fulcrum 1 0\nbutton 2\nbutton 4\neditbutton 2 3")?
+    assert w.wired_keys() == keys(6) && w.sensors[1].watch is .Button { key: 3, .. }
+    assert flaw("fulcrum 1 0\nbutton 1\nbutton 1") == .Some(.Target)
+    assert flaw("fulcrum 1 0\nbutton 1\nbutton 2\neditbutton 1 2") == .Some(.Target)
+    assert flaw("fulcrum 1 0\nbutton 0") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\nbutton 5") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\nbutton 1.5") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\ntimer 1 10 2\neditbutton 1 1") == .Some(.Target)
+}

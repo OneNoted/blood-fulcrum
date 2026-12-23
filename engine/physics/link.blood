@@ -1,0 +1,100 @@
+namespace fulcrum
+
+pub const MAX_LINKS: u64 = 48
+
+@derive(Copy, Eq, std.Json)
+pub struct Motor {
+    pub speed: f64 = 0.0
+    pub torque: f64 = 0.0
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum Joint {
+    Pin { motor: Motor }
+    Rod { length: f64 }
+    Cable { length: f64 }
+    Spring { rest: f64, stiffness: f64, damping: f64 }
+    Slide { axis: Vec2, phase: f64 }
+    Gear { ratio: f64, phase: f64 }
+}
+
+pub struct Link {
+    pub a: u64
+    pub b: u64
+    pub on_a: Vec2 = xy(0.0, 0.0)
+    pub on_b: Vec2 = xy(0.0, 0.0)
+    pub joint: Joint
+}
+
+pub fn Motor.is_on(m: Motor) -> bool { m.torque > 0.0 }
+
+pub fn Link.touches(l: Link, body: u64) -> bool { l.a == body || l.b == body }
+
+pub fn Link.motor(l: Link) -> Option<Motor> {
+    match l.joint {
+        .Pin(motor) => .Some(motor),
+        _ => .None,
+    }
+}
+
+pub fn Link.is_pin(l: Link) -> bool { l.joint is .Pin(_) }
+
+pub fn World.pin(mut w: World, a: u64, b: u64, at: Vec2) -> u64 fails { Refusal } {
+    w.join(a, b, at, at, .Pin(Motor {}))?
+}
+
+pub fn World.guide(mut w: World, a: u64, b: u64, at: Vec2, along: Vec2) -> u64 fails { Refusal } {
+    let length = along.length()
+    if length < EPS { fail .Setting }
+    let axis = heading(w.body(a)?.angle).unturn(along.scaled(1.0 / length))
+    w.join(a, b, at, at, .Slide { axis, phase: w.body(b)?.angle - w.body(a)?.angle })?
+}
+
+pub fn World.gear(mut w: World, a: u64, b: u64, ratio: f64) -> u64 fails { Refusal } {
+    let phase = w.body(a)?.angle + ratio * w.body(b)?.angle
+    w.connect(Link { a, b, joint: .Gear { ratio, phase } })?
+}
+
+pub fn World.join(mut w: World, a: u64, b: u64, p: Vec2, q: Vec2, joint: Joint) -> u64 fails { Refusal } {
+    let link = Link { a, b, on_a: w.body(a)?.to_local(p), on_b: w.body(b)?.to_local(q), joint }
+    w.connect(move link)?
+}
+
+pub fn World.connect(mut w: World, move link: Link) -> u64 fails { Refusal } {
+    if w.links.len() >= MAX_LINKS { fail .Full }
+    w.check_link(link)?
+    w.links.push(move link)
+    w.links.len() - 1
+}
+
+pub fn World.check_link(w: World, link: Link) fails { Refusal } {
+    let a = w.body(link.a)?
+    let b = w.body(link.b)?
+    if link.a == link.b || (a.is_fixed() && b.is_fixed()) { fail .Target }
+    let sound = match link.joint {
+        .Pin(motor) => motor.torque >= 0.0,
+        .Rod(length) | .Cable(length) => length > 0.0,
+        .Spring { rest, stiffness, damping } => rest >= 0.0 && stiffness > 0.0 && damping >= 0.0,
+        .Slide { axis, .. } => is_unit(axis),
+        .Gear { ratio, .. } => {
+            if a.is_fixed() || b.is_fixed() { fail .Target }
+            ratio.abs() >= EPS
+        },
+    }
+    if !sound { fail .Setting }
+}
+
+pub fn World.drive(mut w: World, link: u64, motor: Motor) fails { Refusal } {
+    if link >= w.links.len() || !w.links[link].is_pin() { fail .Target }
+    if !(motor.torque >= 0.0) { fail .Setting }
+    w.links[link].joint = .Pin(motor)
+}
+
+pub fn World.are_linked(w: World, a: u64, b: u64) -> bool {
+    for l in w.links {
+        if (l.a == a && l.b == b) || (l.a == b && l.b == a) { return true }
+    }
+    false
+}
+
+pub fn is_unit(axis: Vec2) -> bool { (axis.dot(axis) - 1.0).abs() <= 1.0e-7 }

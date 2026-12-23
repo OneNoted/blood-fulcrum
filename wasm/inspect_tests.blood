@@ -1,0 +1,54 @@
+namespace fulcrum.wasm
+
+test "samples read the frame without running the machine" {
+    let data = frame_of("fulcrum 1 12\ntimer 2 5 1\nrelay 1 1 1 0 0 0 4 20")?
+    advance(mut data, 3)?
+    let w = read_frame(data)?
+    let read: Vec<(u32, u32)> = [(1, 0), (4, 0), (8, 1), (12, 1), (13, 1), (20, 1), (22, 1), (24, 1), (25, 1), (26, 1), (27, 1)]
+    for (metric, subject) in read {
+        assert near(sample(data, metric, subject)?, w.measure(fulcrum.Solver.new(), SIGNALS[metric.to_u64() - 1], subject.to_u64())?)
+    }
+    assert (try sample(data, 0, 0)) is .Err(.Input) && (try sample(data, 28, 0)) is .Err(.Input)
+    assert (try sample(data, 6, 2)) is .Err(.Input) && (try sample(data, 1, 1)) is .Err(.Input)
+    assert (try sample(data, 20, 2)) is .Err(.Input) && (try sample(data[..5000], 1, 0)) is .Err(.Short)
+}
+
+test "a probe tells what lies under the cursor and how fast it moves" {
+    let row = probe(frame_of("fulcrum 1 0\nbox 3 2 4 2 90 2 .1 .7\nvelocity 1 2 -1 3")?, fulcrum.xy(3.0, 3.0), 0.05)?
+    assert row[0] == 1.0 && row[1] == 1.0 && row[2] == 0.0 && row[3] == 0.0
+    let expected: [f64; 8] = [1.0, 0.0, -1.0, -1.0, 2.0, 0.0, 4.0, 4.0]
+    for i in 0..8 { assert near(row[9 + i], expected[i]) }
+}
+
+test "meshed wheels come with their outlines" {
+    let data = frame_of("fulcrum 1 13")?
+    let out: Vec<f64> = Vec.filled(1158, 0.0)
+    wheel(data, 2, mut out)?
+    assert out[0] == 32.0 && out[1] == 192.0 && out[2] == 1.5
+    assert (try wheel(data, 3, mut out)) is .Err(.Input)
+    wheel(frame_of("fulcrum 1 14")?, 1, mut out)?
+    assert out[0] == 0.0 && out[1] == 0.0
+}
+
+test "events and forecasts fill rows after a count" {
+    let data = frame_of("fulcrum 1 0\ntimer 1 2 1")?
+    advance(mut data, 3)?
+    let out: Vec<f64> = Vec.filled(1796, 0.0)
+    edges(data, mut out)?
+    assert out.view_of()[0..7] == [1.0, 3.0, 1.0, 1.0, 1.0, 1.0, 2.0]
+    let ball = frame_of("fulcrum 1 3")?
+    assert (try forecast(ball, 1, fulcrum.xy(1.0, 1.0), 0.0, 60, mut out)) is .Err(.Input) && out[0] == 1.0
+    forecast(ball, 2, fulcrum.xy(1.0, 1.0), 0.0, 60, mut out)?
+    assert out[0] > 30.0 && ball[1] == 0.0
+}
+
+test "shapes from outside are checked before they are swept" {
+    let input: [f64; 16] = [1.0, -6.0, 0.0, 0.5, 0.0, 0.0, 12.0, 2.0, 1.0, 5.5, 0.0, 1.0, 0.0, 0.0, -8.0, 2.0]
+    let out: [f64; 10] = [9.0; 10]
+    sweep(input, mut out)?
+    assert out[0] == 1.0 && near(out[1], 0.5) && near(out[3], 0.5) && near(out[4], 1.0) && out[9] == 0.0
+    input[3] = 0.0
+    assert (try sweep(input, mut out)) is .Err(.Input)
+    cast(frame_of("fulcrum 1 2")?, 1, fulcrum.xy(8.0, 0.0), mut out)?
+    assert out[0] == 1.0 && out[7] == 1.0 && out[8] == 2.0 && out[9] == 2.0
+}

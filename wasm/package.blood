@@ -1,0 +1,6 @@
+Package {
+    name: "fulcrum.wasm"
+    deps: [Dep { name: "fulcrum" }]
+    caps: []
+    ffi: Ffi { symbols: ["*"] }
+}

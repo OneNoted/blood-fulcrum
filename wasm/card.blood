@@ -1,0 +1,175 @@
+namespace fulcrum.wasm
+
+pub const CARD_WORDS: u64 = 128
+priv const GOALS_AT: u64 = 16
+priv const GUARDS_AT: u64 = 40
+priv const STOCK_AT: u64 = 64
+priv const TRIAL_AT: u64 = 112
+priv const SPLITS_AT: u64 = 120
+
+priv const STOCK: [(fulcrum.Item, u64); 17] = [
+    (.Disc, 3), (.Box, 4), (.Pin, 8), (.Rod, 9), (.Cable, 10), (.Spring, 11), (.Guide, 12), (.Gear, 13), (.Drive, 14),
+    (.Zone, 25), (.Beam, 26), (.Limit, 27), (.Timer, 28), (.Relay, 34), (.Jet, 35), (.Kick, 36), (.Ground, 41),
+]
+
+pub fn item_number(item: fulcrum.Item) -> u64 {
+    for (known, number) in STOCK {
+        if known == item { return number }
+    }
+    0
+}
+
+pub fn item_numbered(number: u64) -> Option<fulcrum.Item> {
+    for (item, known) in STOCK {
+        if known == number { return .Some(item) }
+    }
+    .None
+}
+
+pub fn write_card(a: fulcrum.Attempt, mut card: [f64]) {
+    for k in 0..CARD_WORDS { card[k] = 0.0 }
+    write_terms(a.order, mut card)
+    if a.order.currency is .Presses {
+        put(mut card, 14, [a.world.wired_keys().bits.to_f64(), a.world.held_keys().bits.to_f64()])
+    }
+    write_trial(a.trial, a.award(), mut card)
+}
+
+priv fn write_terms(o: fulcrum.Order, mut card: [f64]) {
+    put(mut card, 0, [
+        if o.currency is .Presses { 2.0 } else { 1.0 }, o.deadline.to_f64(), o.budget.to_f64(), o.par_cost.to_f64(),
+        o.par_ticks.to_f64(), o.spent.to_f64(), o.goals.len().to_f64(), o.terms_at.to_f64(), o.build_at.to_f64(),
+        (o.supply.bodies - 1).to_f64(), o.supply.parts.to_f64(), o.supply.links.to_f64(),
+        o.supply.sensors.to_f64(), o.supply.relays.to_f64(),
+    ])
+    for i in 0..o.goals.len() {
+        let g = o.goals[i]
+        put(mut card, GOALS_AT + 3 * i, [(g.sensor + 1).to_f64(), fulcrum.bit(g.task is .Hold), g.amount.to_f64()])
+    }
+    for sensor in o.guards { card[GUARDS_AT + sensor] = 1.0 }
+    for item in o.stock { card[STOCK_AT + item_number(item)] = item.price().to_f64() }
+}
+
+priv fn write_trial(t: fulcrum.Trial, award: fulcrum.Award, mut card: [f64]) {
+    let (outcome, blocked) = outcome_code(t.outcome)
+    put(mut card, TRIAL_AT, [
+        outcome.to_f64(), t.tick.to_f64(), t.splits.len().to_f64(), t.progress.to_f64(), blocked.to_f64(),
+        award.stars.to_f64(), award.score.to_f64(),
+    ])
+    for i in 0..t.splits.len() { card[SPLITS_AT + i] = t.splits[i].to_f64() }
+}
+
+priv fn outcome_code(outcome: Option<fulcrum.Outcome>) -> (u64, u64) {
+    match outcome {
+        .None => (0, 0),
+        .Some(.Delivered) => (1, 0),
+        .Some(.Tripped(sensor)) => (2, sensor + 1),
+        .Some(.Expired) => (3, 0),
+        .Some(.Overloaded) => (4, 0),
+        .Some(.Obstructed(part)) => (5, part + 1),
+        .Some(.Strained(link)) => (6, link + 1),
+        .Some(.OutOfPresses(presses)) => (7, presses),
+    }
+}
+
+priv fn read_outcome(code: u64, blocked: u64) -> Option<fulcrum.Outcome> fails { Rejection } {
+    if code == 0 { return .None }
+    let index = if blocked == 0 { 0 } else { blocked - 1 }
+    .Some(match code {
+        1 => .Delivered,
+        2 => .Tripped(index),
+        3 => .Expired,
+        4 => .Overloaded,
+        5 => .Obstructed(index),
+        6 => .Strained(index),
+        7 => .OutOfPresses(blocked),
+        _ => fail .State,
+    })
+}
+
+pub fn read_card(move w: fulcrum.World, card: [f64], currency: fulcrum.Currency) -> fulcrum.Attempt fails { Rejection } {
+    let order = read_order_terms(card, currency)?
+    expect_state(order.fits(w) && w.tick <= order.deadline)?
+    let trial = fulcrum.Trial {
+        tick: w.tick, progress: count(card[TRIAL_AT + 3], fulcrum.LONGEST_RUN)?,
+        outcome: read_outcome(count(card[TRIAL_AT], 7)?, count(card[TRIAL_AT + 4], fulcrum.MAX_PARTS)?)?,
+        splits: [count(card[SPLITS_AT + i], fulcrum.LONGEST_RUN)? for i in 0..count(card[TRIAL_AT + 2], order.goals.len())?],
+    }
+    let attempt = fulcrum.Attempt { world: move w, order, trial }
+    let copy: [f64; 128] = [0.0; 128]
+    write_card(attempt, mut copy)
+    for k in 0..CARD_WORDS { expect_state(copy[k] == card[k])? }
+    expect_state(is_consistent(attempt.order, attempt.trial, attempt.world))?
+    if currency is .Presses { expect_state(is_fair_game(attempt.order, attempt.world))? }
+    attempt
+}
+
+priv fn read_order_terms(card: [f64], currency: fulcrum.Currency) -> fulcrum.Order fails { Rejection } {
+    let terms = [count(card[i], fulcrum.LONGEST_FILE)? for i in 0..14]
+    let supply = fulcrum.Supply {
+        bodies: terms[9] + 1, parts: terms[10], links: terms[11], sensors: terms[12], relays: terms[13],
+    }
+    let order = fulcrum.Order {
+        currency, deadline: terms[1], budget: terms[2], par_cost: terms[3], par_ticks: terms[4], spent: terms[5],
+        supply, terms_at: terms[7], build_at: terms[8],
+        guards: [i for i in 0..fulcrum.MAX_SENSORS if card[GUARDS_AT + i] == 1.0],
+        stock: [item for (item, number) in STOCK if card[STOCK_AT + number] != 0.0],
+    }
+    expect_state(terms[6] <= fulcrum.MAX_GOALS && terms[7] < terms[8])?
+    for i in 0..terms[6] {
+        let row = card[GOALS_AT + 3 * i..GOALS_AT + 3 * i + 3]
+        let sensor = count(row[0], order.supply.sensors)?
+        let amount = count(row[2], fulcrum.LONGEST_RUN)?
+        let task: fulcrum.Task = if count(row[1], 1)? == 1 { .Hold } else { .Trip }
+        expect_state(sensor > 0 && amount > 0 && !order.guards.contains(sensor - 1))?
+        expect_state(task is .Trip || amount <= order.deadline)?
+        order.goals.push(fulcrum.Goal { task, sensor: sensor - 1, amount })
+    }
+    order
+}
+
+priv fn is_consistent(o: fulcrum.Order, t: fulcrum.Trial, w: fulcrum.World) -> bool {
+    if !has_ordered_splits(o, t) { return false }
+    let last = if t.splits.is_empty() { 0 } else { t.splits[t.splits.len() - 1] }
+    if o.goals.get_view(t.splits.len()) is .Some(goal) {
+        if t.progress >= goal.amount || (goal.task is .Hold && t.progress > t.tick - last) { return false }
+    } else if t.progress != 0 || t.tick != last {
+        return false
+    }
+    let done = t.splits.len() == o.goals.len()
+    match t.outcome {
+        .None => !done && t.tick < o.deadline,
+        .Some(.Delivered) => done,
+        .Some(.Expired) => !done && t.tick == o.deadline,
+        .Some(.Overloaded) => !done,
+        .Some(.Tripped(sensor)) => !done && o.guards.contains(sensor) && w.sensors[sensor].log.on,
+        .Some(.Obstructed(_)) | .Some(.Strained(_)) => w.tick == 0 && o.flaw(w) == t.outcome,
+        .Some(.OutOfPresses(presses)) => !done && t.tick > 0 && presses <= fulcrum.MAX_KEYS && presses + o.spent > o.budget,
+    }
+}
+
+priv fn has_ordered_splits(o: fulcrum.Order, t: fulcrum.Trial) -> bool {
+    let before: u64 = 0
+    for i in 0..t.splits.len() {
+        let split = t.splits[i]
+        if split <= before || split > t.tick { return false }
+        if o.goals[i].task is .Hold && split - before < o.goals[i].amount { return false }
+        before = split
+    }
+    true
+}
+
+priv fn is_fair_game(o: fulcrum.Order, w: fulcrum.World) -> bool {
+    let known = fulcrum.Supply.of(w)
+    let same = o.supply.bodies == known.bodies && o.supply.parts == known.parts && o.supply.links == known.links &&
+        o.supply.sensors == known.sensors && o.supply.relays == known.relays
+    if !same || w.wired_keys().is_empty() { return false }
+    let presses: u64 = 0
+    for s in w.sensors {
+        if s.watch is .Button { held, .. } {
+            if held != s.log.on { return false }
+            presses += s.log.trips
+        }
+    }
+    presses == o.spent
+}

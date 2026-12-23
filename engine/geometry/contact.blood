@@ -1,0 +1,110 @@
+namespace fulcrum
+
+@derive(Copy, std.Json)
+pub struct Site {
+    pub at: Vec2 = xy(0.0, 0.0)
+    pub depth: f64 = 0.0
+}
+
+pub struct Contact {
+    pub normal: Vec2
+    pub count: u64
+    pub sites: [Site; 2]
+}
+
+pub fn Shape.collide(a: Shape, b: Shape) -> Option<Contact> {
+    match (a.form, b.form) {
+        (.Disc(r), .Disc(q)) => discs_touch(a.at, r, b.at, q),
+        (.Box(half), .Disc(r)) => box_touches_disc(a, half, b.at, r),
+        (.Disc(r), .Box(half)) => {
+            let hit = box_touches_disc(b, half, a.at, r)?
+            .Some(Contact { normal: hit.normal.reversed(), ..hit })
+        },
+        (.Box(p), .Box(q)) => boxes_touch(a, p, b, q),
+    }
+}
+
+priv fn single(edge: Vec2, normal: Vec2, depth: f64) -> Option<Contact> {
+    if depth < -EPS { return .None }
+    let site = Site { at: edge.minus(normal.scaled(depth * 0.5)), depth: depth.max(0.0) }
+    .Some(Contact { normal, count: 1, sites: [site, Site {}] })
+}
+
+priv fn discs_touch(a: Vec2, r: f64, b: Vec2, q: f64) -> Option<Contact> {
+    let delta = b.minus(a)
+    let gap = delta.length()
+    if delta.dot(delta) > sq(r + q + EPS) { return .None }
+    let normal = if gap < EPS { xy(1.0, 0.0) } else { delta.scaled(1.0 / gap) }
+    single(a.plus(normal.scaled(r)), normal, r + q - gap)
+}
+
+priv fn box_touches_disc(a: Shape, half: Vec2, centre: Vec2, r: f64) -> Option<Contact> {
+    let c = a.axis.unturn(centre.minus(a.at))
+    let nearest = xy(c.x.clamp(-half.x, half.x), c.y.clamp(-half.y, half.y))
+    let delta = c.minus(nearest)
+    let gap = delta.length()
+    if gap > r + EPS { return .None }
+    if gap > EPS {
+        let edge = a.at.plus(a.axis.turn(nearest))
+        return single(edge, a.axis.turn(delta.scaled(1.0 / gap)), r - gap)
+    }
+    let dx = half.x - c.x.abs()
+    let dy = half.y - c.y.abs()
+    let normal = if dx <= dy { a.axis.scaled(sign(c.x)) } else { a.axis.perp().scaled(sign(c.y)) }
+    let depth = dx.min(dy)
+    single(centre.plus(normal.scaled(depth)), normal, r + depth)
+}
+
+priv fn boxes_touch(a: Shape, p: Vec2, b: Shape, q: Vec2) -> Option<Contact> {
+    let delta = b.at.minus(a.at)
+    let axes = [a.axis, a.axis.perp(), b.axis, b.axis.perp()]
+    let best: u64 = 0
+    let depth: f64 = 0.0
+    for i in 0..axes.len() {
+        let n = axes[i]
+        let overlap = reach_along(a.axis, p, n) + reach_along(b.axis, q, n) - delta.dot(n).abs()
+        if overlap < -EPS { return .None }
+        if i == 0 || overlap < depth - EPS {
+            best = i
+            depth = overlap
+        }
+    }
+    let normal = axes[best].scaled(sign(delta.dot(axes[best])))
+    let hit = if best < 2 { clip_edge(a, p, b, q, normal)? } else { clip_edge(b, q, a, p, normal.reversed())? }
+    .Some(Contact { normal, ..hit })
+}
+
+priv fn clip_edge(base: Shape, half: Vec2, other: Shape, extent: Vec2, outward: Vec2) -> Option<Contact> {
+    let tangent = outward.perp()
+    let face = base.at.plus(outward.scaled(reach_along(base.axis, half, outward)))
+    let limit = reach_along(base.axis, half, tangent)
+    let u = other.axis
+    let facing = if u.dot(outward).abs() >= u.cross(outward).abs() { u } else { u.perp() }
+    let incident = facing.scaled(-sign(facing.dot(outward)))
+    let side = incident.perp()
+    let edge = other.at.plus(incident.scaled(reach_along(u, extent, incident)))
+    let hi = reach_along(u, extent, side)
+    let lo = -hi
+    let shift = edge.minus(face).dot(tangent)
+    let slope = side.dot(tangent)
+    if slope.abs() <= EPS {
+        if shift.abs() > limit + EPS { return .None }
+    } else {
+        let a = (-limit - shift) / slope
+        let b = (limit - shift) / slope
+        lo = lo.max(a.min(b))
+        hi = hi.min(a.max(b))
+        if lo > hi + EPS { return .None }
+    }
+    let hit = Contact { normal: outward, count: 0, sites: [Site {}; 2] }
+    for i in 0..2 {
+        if i == 1 && hi - lo <= EPS { break }
+        let p = edge.plus(side.scaled(if i == 0 { lo } else { hi }))
+        let depth = face.minus(p).dot(outward)
+        if depth >= -EPS {
+            hit.sites[hit.count] = Site { at: p.plus(outward.scaled(depth * 0.5)), depth: depth.max(0.0) }
+            hit.count += 1
+        }
+    }
+    if hit.count == 0 { .None } else { .Some(hit) }
+}

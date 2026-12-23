@@ -1,0 +1,145 @@
+namespace fulcrum
+
+pub const MAX_CUES: u64 = MAX_IMPACTS + MAX_CONTACTS + MAX_LINKS + MAX_SENSORS + 2 * MAX_RELAYS
+
+@derive(Copy, Eq, Show)
+pub enum Timbre { Clack, Roll, Whir, Hiss, Chime, Click, Note }
+
+@derive(Copy)
+pub struct Cue {
+    pub timbre: Timbre
+    pub id: u64
+    pub other: u64 = 0
+    pub offset: f64 = 0.0
+    pub hz: f64
+    pub level: f64
+    pub x: f64 = 0.0
+    pub measure: f64 = 0.0
+}
+
+pub fn Solver.listen(s: Solver, w: World) -> Vec<Cue> {
+    let cues: Vec<Cue> = []
+    if w.tick == 0 { return cues }
+    for hit in s.impacts { w.hear_strike(hit, mut cues) }
+    for pair in s.pairs { s.hear_surface(w, pair, mut cues) }
+    s.hear_shafts(w, mut cues)
+    w.hear_sensors(mut cues)
+    w.hear_relays(mut cues)
+    cues.retain({ cue => cue.level > 0.0 })
+    cues
+}
+
+pub fn Attempt.listen(a: Attempt) -> Vec<Cue> {
+    let cues = a.solver.listen(a.world)
+    let notes: Vec<Cue> = match a.trial.outcome {
+        .Some(.Delivered) => [note(1, 523.25, 0.7), note(2, 659.25, 0.54), note(3, 783.99, 0.52)],
+        .Some(_) => [note(4, 146.83, 0.75), note(5, 155.56, 0.54)],
+        .None => if a.trial.splits.contains(a.trial.tick) { [note(6, 392.0, 0.5)] } else { [] },
+    }
+    cues.truncate(std.num.min(cues.len(), MAX_CUES - notes.len()))
+    cues.append_move(move notes)
+    cues
+}
+
+priv fn note(id: u64, hz: f64, level: f64) -> Cue { Cue { timbre: .Note, id, hz, level, offset: 1.0 } }
+
+priv fn saturate(value: f64, knee: f64) -> f64 { value / (value + knee) }
+
+priv fn World.hear_strike(w: World, hit: Impact, mut cues: Vec<Cue>) {
+    let (a, b) = (w.parts[hit.left], w.parts[hit.right])
+    let mobility = w.bodies[a.body].inv_mass + w.bodies[b.body].inv_mass
+    if mobility <= 0.0 || hit.push <= EPS { return }
+    let mass = 1.0 / mobility
+    let bounce = a.surface.bounce.max(b.surface.bounce)
+    cues.push(Cue {
+        timbre: .Clack, id: hit.left + 1, other: hit.right + 1, offset: hit.fraction, x: hit.point.x,
+        hz: 110.0 + (360.0 + 140.0 * bounce) / (0.25 + mass.sqrt()),
+        level: saturate(hit.push * mobility.sqrt(), 3.0), measure: hit.push,
+    })
+}
+
+priv fn Solver.hear_surface(s: Solver, w: World, pair: Pair, mut cues: Vec<Cue>) {
+    let normal = pair.patch.normal
+    let point = xy(0.0, 0.0)
+    let push: f64 = 0.0
+    let closing: f64 = 0.0
+    for i in 0..pair.patch.count {
+        let row = pair.patch.rows[i]
+        push += row.push
+        point = point.plus(row.point.scaled(row.push))
+        if row.push > EPS {
+            closing = closing.max(-closing_speed(s.start[pair.a], s.start[pair.b], row.point, normal))
+        }
+    }
+    if push <= EPS { return }
+    point = point.scaled(1.0 / push)
+    if closing > REST_SPEED {
+        w.hear_strike(Impact { fraction: 1.0, left: pair.left, right: pair.right, point, normal, push, slide: 0.0 }, mut cues)
+        return
+    }
+    let (a, b) = (w.bodies[pair.a], w.bodies[pair.b])
+    let tangent = normal.perp()
+    let travel = a.v.minus(b.v).dot(tangent).abs().max(closing_speed(a, b, point, tangent).abs())
+    if travel < 0.03 { return }
+    cues.push(Cue {
+        timbre: .Roll, id: pair.left + 1, other: pair.right + 1, x: point.x, hz: (62.0 + 38.0 * travel).min(950.0),
+        level: saturate(travel, 2.0) * saturate(push / DT, 4.0), measure: travel,
+    })
+}
+
+priv fn Solver.hear_shafts(s: Solver, w: World, mut cues: Vec<Cue>) {
+    for i in 0..w.links.len() {
+        let rate = w.rate(i).abs()
+        let motor = w.links[i].motor() ?? continue
+        if !motor.is_on() || rate <= 0.00001 { continue }
+        let load = s.load(w, i)
+        let work = (load.torque.abs() / motor.torque).min(1.0)
+        cues.push(Cue {
+            timbre: .Whir, id: i + 1, x: load.right.x, hz: (48.0 + 24.0 * rate).min(1200.0),
+            level: saturate(rate, 1.2) * (0.45 + 0.55 * work), measure: rate,
+        })
+    }
+}
+
+priv fn World.hear_sensors(w: World, mut cues: Vec<Cue>) {
+    let scale: [f64; 5] = [523.25, 659.25, 783.99, 880.0, 1046.5]
+    for i in 0..w.sensors.len() {
+        let log = w.sensors[i].log
+        if log.rose != w.tick { continue }
+        let (kind, x, hz, level): (u64, f64, f64, f64) = match w.sensors[i].watch {
+            .Zone { at, .. } => (1, at.x, scale[i % 5], 0.62),
+            .Beam { from, to, .. } => (2, 0.5 * (from.x + to.x), scale[i % 5], 0.62),
+            .Limit { link, .. } => (3, w.far_end(link).x, scale[i % 5], 0.62),
+            .Timer { .. } => (4, 0.0, scale[i % 5], 0.62),
+            .Button { key, .. } => (5, 0.0, 285.0 + 35.0 * key.to_f64(), 0.36),
+        }
+        cues.push(Cue { timbre: .Chime, id: i + 1, other: kind, offset: 1.0, x, hz, level, measure: log.value })
+    }
+}
+
+priv fn World.hear_relays(w: World, mut cues: Vec<Cue>) {
+    for i in 0..w.relays.len() {
+        let log = w.relays[i].log
+        let (kind, x): (u64, f64) = match w.relays[i].action {
+            .Drive { pin, .. } => (1, w.far_end(pin).x),
+            .Jet { body, mount, .. } => (2, w.bodies[body].to_world(mount).x),
+            .Kick { body, mount, .. } => (3, w.bodies[body].to_world(mount).x),
+        }
+        let changed = log.since == w.tick
+        if w.relays[i].action is .Jet { body, force, .. } && log.on != changed {
+            let thrust = force.length()
+            cues.push(Cue {
+                timbre: .Hiss, id: i + 1, other: body, x, hz: 190.0 + 420.0 * saturate(thrust, 25.0),
+                level: saturate(thrust, 6.0), measure: thrust,
+            })
+        }
+        if changed {
+            cues.push(Cue {
+                timbre: .Click, id: i + 1, other: kind, offset: 1.0, x, hz: if log.on { 1480.0 } else { 980.0 },
+                level: 0.48, measure: bit(log.on),
+            })
+        }
+    }
+}
+
+priv fn World.far_end(w: World, link: u64) -> Vec2 { w.bodies[w.links[link].b].to_world(w.links[link].on_b) }

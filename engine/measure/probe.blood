@@ -1,0 +1,126 @@
+namespace fulcrum
+
+@derive(Copy, Eq)
+pub enum Anchor {
+    Part { part: u64 }
+    Link { link: u64 }
+}
+
+pub struct Probe {
+    pub front: Option<u64> = .None
+    pub back: Option<u64> = .None
+    pub link: Option<u64> = .None
+    pub gap: f64
+    pub snap: Option<Anchor> = .None
+    pub at: Vec2
+    pub bounds: Bounds
+    priv nearest: f64
+}
+
+pub fn World.probe(w: World, cursor: Vec2, radius: f64) -> Probe {
+    let first = if w.bodies.len() > 1 { w.bodies[1].at } else { xy(0.0, 0.0) }
+    let bounds = if w.parts.is_empty() {
+        Bounds { low: xy(-4.0, -3.0), high: xy(4.0, 3.0) }
+    } else {
+        Bounds { low: first, high: first }
+    }
+    let found = Probe { gap: radius, at: cursor, bounds, nearest: radius * radius }
+    for s in w.sensors { found.include(s.watch) }
+    for k in 0..w.parts.len() { found.try_part(w, w.parts.len() - 1 - k, cursor) }
+    for i in 0..w.links.len() { found.try_link(w, i, cursor) }
+    found
+}
+
+pub fn Probe.snap_distance(p: Probe) -> f64 { p.nearest.sqrt() }
+
+priv fn Probe.include(mut p: Probe, watch: Watch) {
+    match watch {
+        .Zone { at, size, .. } => {
+            p.bounds.include(at.minus(size.scaled(0.5)))
+            p.bounds.include(at.plus(size.scaled(0.5)))
+        },
+        .Beam { from, to, .. } => {
+            p.bounds.include(from)
+            p.bounds.include(to)
+        },
+        _ => {},
+    }
+}
+
+priv fn Probe.try_part(mut p: Probe, w: World, part: u64, cursor: Vec2) {
+    let shape = w.shape(part)
+    let bounds = shape.bounds()
+    p.bounds.include(bounds.low)
+    p.bounds.include(bounds.high)
+    if shape.covers(cursor) {
+        if p.front is .Some(front) {
+            if p.back is .None && w.parts[front].body != w.parts[part].body { p.back = .Some(part) }
+        } else {
+            p.front = .Some(part)
+        }
+    }
+    let half = shape.half()
+    let u = shape.axis.scaled(half.x)
+    let v = shape.axis.perp().scaled(half.y)
+    let anchor: Anchor = .Part(part)
+    for offset in [xy(0.0, 0.0), u, u.reversed(), v, v.reversed()] { p.try_snap(anchor, cursor, shape.at.plus(offset)) }
+    if shape.is_disc() { return }
+    for edge in [shape.at.plus(u), shape.at.minus(u)] {
+        p.try_snap(anchor, cursor, edge.plus(v))
+        p.try_snap(anchor, cursor, edge.minus(v))
+    }
+}
+
+priv fn Probe.try_link(mut p: Probe, w: World, link: u64, cursor: Vec2) {
+    let l = w.links[link]
+    let a = w.bodies[l.a].to_world(l.on_a)
+    let b = w.bodies[l.b].to_world(l.on_b)
+    p.bounds.include(a)
+    p.bounds.include(b)
+    p.try_snap(.Link(link), cursor, a)
+    p.try_snap(.Link(link), cursor, b)
+    let gap = segment_gap(cursor, a, b)
+    if gap < p.gap || (gap == p.gap && (l.is_pin() || p.link is .None)) {
+        p.link = .Some(link)
+        p.gap = gap
+    }
+}
+
+priv fn Probe.try_snap(mut p: Probe, anchor: Anchor, cursor: Vec2, at: Vec2) {
+    let v = cursor.minus(at)
+    let d = v.dot(v)
+    if d > p.nearest || (d == p.nearest && p.snap is .Some(_)) { return }
+    p.nearest = d
+    p.at = at
+    p.snap = .Some(anchor)
+}
+
+pub fn World.sensor_near(w: World, cursor: Vec2, radius: f64) -> Option<u64> {
+    let found: Option<u64> = .None
+    let best = radius
+    for i in 0..w.sensors.len() {
+        let gap = match w.sensors[i].watch {
+            .Beam { from, to, .. } => segment_gap(cursor, from, to),
+            .Zone { at, size, .. } => rim_gap(cursor.minus(at), size.scaled(0.5)),
+            _ => continue,
+        }
+        if gap <= best {
+            best = gap
+            found = .Some(i)
+        }
+    }
+    found
+}
+
+priv fn segment_gap(p: Vec2, a: Vec2, b: Vec2) -> f64 {
+    let d = b.minus(a)
+    let q = p.minus(a)
+    if d.dot(d) < EPS { return q.length() }
+    q.minus(d.scaled((q.dot(d) / d.dot(d)).clamp(0.0, 1.0))).length()
+}
+
+priv fn rim_gap(offset: Vec2, half: Vec2) -> f64 {
+    let dx = offset.x.abs() - half.x
+    let dy = offset.y.abs() - half.y
+    if dx <= 0.0 && dy <= 0.0 { -(dx.max(dy)) } else { xy(dx.max(0.0), dy.max(0.0)).length() }
+}

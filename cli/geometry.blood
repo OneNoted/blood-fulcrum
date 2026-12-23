@@ -1,0 +1,197 @@
+namespace fulcrum.cli
+
+@derive(std.Json)
+priv struct ContactReport {
+    normal: fulcrum.Vec2
+    sites: Vec<fulcrum.Site>
+}
+
+@derive(std.Json)
+priv struct CastReport {
+    part: u64
+    body: u64
+    target: u64
+    sweep: fulcrum.Sweep
+}
+
+@derive(Copy, std.Json)
+priv struct Impulse {
+    at: fulcrum.Vec2
+    push: f64
+    slide: f64
+}
+
+@derive(std.Json)
+priv struct StrikeReport {
+    a: fulcrum.Body
+    b: fulcrum.Body
+    before: f64
+    after: f64
+    contact: Option<ContactReport>
+    impulses: Vec<Impulse>
+}
+
+priv struct Mover {
+    shape: fulcrum.Shape
+    body: fulcrum.Body
+}
+
+priv fn read_shape(mut r: fulcrum.Reader) -> fulcrum.Shape fails { fulcrum.Fault } {
+    let form = r.next_word() ?? fail r.here(.Count)
+    if form != "disc" && form != "box" { fail r.here(.Verb) }
+    let shape = r.shape(form)?
+    let half = shape.half()
+    if half.x < 0.00005 || half.y < 0.00005 { fail r.here(.Setting) }
+    shape
+}
+
+priv fn read_mover(mut r: fulcrum.Reader) -> Mover fails { fulcrum.Fault } {
+    let shape = read_shape(mut r)?
+    let density = r.number()?
+    let body = fulcrum.Body { v: r.vector()?, spin: r.number()?, ..fulcrum.Body.new(shape, density) }
+    if density < 0.0 || !body.is_sound() { fail r.here(.Setting) }
+    Mover { shape, body }
+}
+
+priv fn read_mass(line: str) -> fulcrum.Mass fails { fulcrum.Fault } {
+    let r = fulcrum.Reader.new(line)?
+    let (shape, density) = (read_shape(mut r)?, r.number()?)
+    r.end()?
+    if density <= 0.0 { fail r.here(.Setting) }
+    shape.mass(density)
+}
+
+priv fn read_contact(line: str) -> Option<fulcrum.Contact> fails { fulcrum.Fault } {
+    let r = fulcrum.Reader.new(line)?
+    let (a, b) = (read_shape(mut r)?, read_shape(mut r)?)
+    r.end()?
+    a.collide(b)
+}
+
+priv fn read_sweep(line: str) -> Option<fulcrum.Sweep> fails { fulcrum.Fault } {
+    let r = fulcrum.Reader.new(line)?
+    let (a, da) = (read_shape(mut r)?, r.vector()?)
+    let (b, db) = (read_shape(mut r)?, r.vector()?)
+    r.end()?
+    a.sweep(da, b, db)
+}
+
+pub fn show_mass(
+    words: Vec<str>,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let line = std.text.join(words, " ")
+    let m = read_mass(line) catch { fault => fail explain("arguments", line, fault) }
+    out.write_str(if json {
+        "${std.json.encode(m)}\n"
+    } else {
+        "Area ${round(m.area)} m²   mass ${round(m.mass)} kg   inertia ${round(m.inertia)} kg·m²\n"
+    })?
+}
+
+pub fn show_contact(
+    words: Vec<str>,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let line = std.text.join(words, " ")
+    let hit = read_contact(line) catch { fault => fail explain("arguments", line, fault) }
+    out.write_str(if json { std.json.encode(report_contact(hit)) } else { describe_contact(hit) })?
+    out.write_str("\n")?
+}
+
+priv fn report_contact(contact: Option<fulcrum.Contact>) -> Option<ContactReport> {
+    let hit = contact?
+    .Some(ContactReport { normal: hit.normal, sites: [hit.sites[i] for i in 0..hit.count] })
+}
+
+priv fn describe_contact(contact: Option<fulcrum.Contact>) -> str {
+    let .Some(hit) = contact else { return "Separated" }
+    let text = "Normal   ${round(hit.normal.x)}   ${round(hit.normal.y)}"
+    for i in 0..hit.count {
+        text.push("\nPoint ${i + 1}   ${point(hit.sites[i].at)} m   depth ${round(hit.sites[i].depth)} m")
+    }
+    text
+}
+
+pub fn show_sweep(
+    words: Vec<str>,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let line = std.text.join(words, " ")
+    let hit = read_sweep(line) catch { fault => fail explain("arguments", line, fault) }
+    out.write_str(if json { std.json.encode(hit) } else { describe_sweep(hit) })?
+    out.write_str("\n")?
+}
+
+priv fn describe_sweep(sweep: Option<fulcrum.Sweep>) -> str {
+    let .Some(hit) = sweep else { return "Path clear" }
+    let kind = if hit.overlap { "Initial overlap" } else { "Contact" }
+    "$kind at ${round(hit.fraction * 100.0)}%   point ${point(hit.point)} m   normal ${point(hit.normal)}"
+}
+
+pub fn cast_body(
+    w: fulcrum.World,
+    body: u64,
+    by: fulcrum.Vec2,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let cast = w.cast(body, by) catch { _ => fail refuse("choose a body on this machine and a path within 100000 m") }
+    let report: Option<CastReport> = match cast {
+        .Some(hit) => .Some(CastReport { part: hit.part + 1, body: hit.body, target: hit.target + 1, sweep: hit.sweep }),
+        .None => .None,
+    }
+    if json {
+        out.write_str("${std.json.encode(report)}\n")?
+        return
+    }
+    let .Some(hit) = report else {
+        out.write_str("Path clear\n")?
+        return
+    }
+    out.write_str("${describe_sweep(.Some(hit.sweep))}   part ${hit.part} meets part ${hit.target} on body ${hit.body}\n")?
+}
+
+pub fn show_strike(
+    words: Vec<str>,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let line = std.text.join(words, " ")
+    let report = read_strike(line) catch { fault => fail explain("arguments", line, fault) }
+    if json {
+        out.write_str("${std.json.encode(report)}\n")?
+        return
+    }
+    let text = if report.contact is .Some(_) { "" } else { "Separated\n" }
+    for i in 0..report.impulses.len() {
+        let row = report.impulses[i]
+        text.push("Impulse ${i + 1}   at ${point(row.at)} m   normal ${round(row.push)}   tangent ${round(row.slide)} N·s\n")
+    }
+    text.push("A   ${motion(report.a)}\nB   ${motion(report.b)}\n")
+    text.push("Kinetic energy   ${round(report.before)} J in   ${round(report.after)} J out\n")
+    out.write_str(text)?
+}
+
+priv fn read_strike(line: str) -> StrikeReport fails { fulcrum.Fault } {
+    let r = fulcrum.Reader.new(line)?
+    let (left, right) = (read_mover(mut r)?, read_mover(mut r)?)
+    let surface = fulcrum.Surface { bounce: r.number()?, grip: r.number()? }
+    r.end()?
+    if surface != fulcrum.Surface.new(surface.bounce, surface.grip) { fail r.here(.Setting) }
+    let (a, b) = (left.body, right.body)
+    let before = a.energy() + b.energy()
+    let contact = left.shape.collide(right.shape)
+    let impulses: Vec<Impulse> = []
+    if contact is .Some(hit) && !(a.is_fixed() && b.is_fixed()) {
+        let patch = fulcrum.strike(mut a, mut b, hit, surface)
+        for i in 0..patch.count {
+            let row = patch.rows[i]
+            impulses.push(Impulse { at: row.point, push: row.push, slide: row.slide })
+        }
+    }
+    StrikeReport { a, b, before, after: a.energy() + b.energy(), contact: report_contact(contact), impulses }
+}

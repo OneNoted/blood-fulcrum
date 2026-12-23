@@ -1,0 +1,67 @@
+namespace fulcrum
+
+priv fn tone(timbre: Timbre, x: f64, offset: f64) -> Vec<Cue> {
+    [Cue { timbre, id: 1, other: 2, hz: 240.0, level: 0.8, x, offset }]
+}
+
+priv fn peak(samples: [f64]) -> f64 {
+    let loudest: f64 = 0.0
+    for x in samples { loudest = loudest.max(x.abs()) }
+    loudest
+}
+
+test "a quarter tick impact is silent until sample 50 and rings in both channels" {
+    let mixer = Mixer.new()
+    let out = mixer.render(tone(.Clack, 0.0, 0.25))?
+    assert peak(out[0..100]) == 0.0 && peak(out[100..400]) > 0.04
+    for i in 0..BLOCK { assert out[2 * i] == out[2 * i + 1] }
+    assert peak(mixer.render([])?) > 0.01
+    for _ in 0..50 { let _ = mixer.render([])? }
+    assert peak(mixer.render([])?) == 0.0
+}
+
+test "an edge at the end of one tick starts in the next block and leans to its side" {
+    let mixer = Mixer.new()
+    assert peak(mixer.render(tone(.Chime, -3.0, 1.0))?) == 0.0
+    let out = mixer.render([])?
+    let left: f64 = 0.0
+    let right: f64 = 0.0
+    for i in 0..BLOCK {
+        left += out[2 * i] * out[2 * i]
+        right += out[2 * i + 1] * out[2 * i + 1]
+    }
+    assert left > 2.0 * right && right > 0.0
+}
+
+test "a held shaft keeps one voice and decays when removed" {
+    let mixer = Mixer.new()
+    let level: f64 = 0.0
+    for _ in 0..24 {
+        level = peak(mixer.render(tone(.Whir, 0.0, 0.0))?)
+        assert mixer.sounding() == 1 && mixer.dropped == 0
+    }
+    assert level > 0.02
+    let after = peak(mixer.render([])?)
+    assert after > 0.0 && after < level
+    for _ in 0..50 { let _ = mixer.render([])? }
+    assert mixer.sounding() == 0
+}
+
+test "more impacts than voices stay bounded and are counted" {
+    let mixer = Mixer.new()
+    let out = mixer.render([Cue { timbre: .Clack, id: i + 1, hz: 640.0, level: 1.0 } for i in 0..80])?
+    assert mixer.sounding() == VOICES && mixer.dropped == 80 - VOICES && peak(out) < 1.0
+    assert (try mixer.render([Cue { timbre: .Clack, id: 1, hz: 18000.0, level: 1.0 }])) is .Err(.Setting)
+}
+
+test "samples become signed little endian words behind a 44 byte header" {
+    let pcm = std.bytes.Bytes.new()
+    push_pcm(mut pcm, [-1.0, 0.0, 1.0, 0.5])
+    assert pcm.into_vec() == b"\x01\x80\x00\x00\xff\x7f\x00\x40"
+    let header = std.bytes.Bytes.new()
+    push_wav_header(mut header, SAMPLE_RATE)
+    let bytes = header.into_vec()
+    assert bytes.len() == 44 && bytes.view_of()[0..4] == b"RIFF" && bytes.view_of()[8..16] == b"WAVEfmt "
+    assert bytes[22] == 2 && bytes[24] == 192 && bytes[25] == 93
+    assert bytes[40] == 0 && bytes[41] == 119 && bytes[42] == 1
+}

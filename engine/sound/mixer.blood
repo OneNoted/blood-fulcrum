@@ -1,0 +1,146 @@
+namespace fulcrum
+
+pub const SAMPLE_RATE: u64 = 24_000
+pub const BLOCK: u64 = SAMPLE_RATE / TICKS_PER_SECOND
+pub const VOICES: u64 = 24
+pub const NOISE_MODULUS: u64 = 2_147_483_647
+
+pub struct Voice {
+    pub timbre: Option<Timbre> = .None
+    pub id: u64 = 0
+    pub other: u64 = 0
+    pub hz: f64 = 0.0
+    pub level: f64 = 0.0
+    pub target: f64 = 0.0
+    pub pan: f64 = 0.0
+    pub phase: Vec2 = xy(1.0, 0.0)
+    pub overtone: Vec2 = xy(1.0, 0.0)
+    pub delay: u64 = 0
+    pub noise: u64 = 1
+    pub filter: f64 = 0.0
+    pub age: u64 = 0
+}
+
+pub struct Mixer {
+    pub ticks: u64 = 0
+    pub dropped: u64 = 0
+    pub voices: Vec<Voice>
+}
+
+pub fn Mixer.new() -> Mixer { Mixer { voices: Vec.filled(VOICES, Voice {}) } }
+
+pub fn Mixer.sounding(m: Mixer) -> u64 { [v.id for v in m.voices if v.timbre is .Some(_)].len() }
+
+pub fn Mixer.render(mut m: Mixer, cues: Vec<Cue>) -> Vec<f64> fails { Refusal } {
+    if cues.len() > MAX_CUES || !cues.all({ cue => cue.is_playable() }) { fail .Setting }
+    for v in mut m.voices { v.target = 0.0 }
+    for cue in cues { m.route(cue) }
+    let stereo: Vec<f64> = Vec.filled(2 * BLOCK, 0.0)
+    for v in mut m.voices { v.render(mut stereo) }
+    for sample in mut stereo { sample = sample / (1.0 + sample.abs()) }
+    m.ticks += 1
+    stereo
+}
+
+pub fn Timbre.is_sustained(t: Timbre) -> bool { t is .Roll | .Whir | .Hiss }
+
+pub fn Cue.is_playable(c: Cue) -> bool {
+    c.id > 0 && c.id <= MAX_PARTS && c.other <= MAX_PARTS && c.offset >= 0.0 && c.offset <= 1.0 &&
+        c.level >= 0.0 && c.level <= 1.0 && c.hz >= 20.0 && c.hz <= 3000.0 && within(c.x, 1.0e9)
+}
+
+priv fn Mixer.route(mut m: Mixer, cue: Cue) {
+    if cue.level == 0.0 { return }
+    let pan = cue.x / (2.0 + cue.x.abs())
+    let held = cue.timbre.is_sustained()
+    let slot: u64 = 0
+    let quietest = std.f64.INFINITY
+    for i in 0..m.voices.len() {
+        let v = m.voices[i]
+        if held && v.timbre == .Some(cue.timbre) && v.id == cue.id && v.other == cue.other {
+            m.voices[i].target = cue.level
+            m.voices[i].hz = cue.hz
+            m.voices[i].pan = pan
+            return
+        }
+        let loudness = v.level.max(v.target)
+        if loudness < quietest {
+            slot = i
+            quietest = loudness
+        }
+    }
+    if m.voices[slot].timbre is .Some(_) {
+        m.dropped += 1
+        if quietest >= cue.level { return }
+    }
+    m.voices[slot] = Voice {
+        timbre: .Some(cue.timbre), id: cue.id, other: cue.other, hz: cue.hz, pan,
+        target: if held { cue.level } else { 0.0 },
+        level: if held { 0.0 } else { cue.level },
+        delay: (cue.offset * BLOCK.to_f64()).round().to_u64(),
+        noise: 1 + (m.ticks * 97 + cue.id * 3571 + slot * 12433) % (NOISE_MODULUS - 1),
+    }
+}
+
+priv fn Timbre.overtone(t: Timbre) -> f64 {
+    match t {
+        .Clack => 2.731,
+        .Chime => 2.003,
+        .Click => 1.591,
+        .Note => 1.5,
+        .Roll | .Whir | .Hiss => 2.0,
+    }
+}
+
+priv fn Timbre.decay(t: Timbre) -> f64 {
+    match t {
+        .Clack => 0.9981,
+        .Chime => 0.9991,
+        .Click => 0.9904,
+        .Note => 0.99945,
+        .Roll | .Whir | .Hiss => 1.0,
+    }
+}
+
+priv fn Timbre.wave(t: Timbre, a: f64, b: f64, hush: f64, noise: f64) -> f64 {
+    match t {
+        .Clack => 0.47 * a + 0.21 * b + 0.16 * noise,
+        .Roll => 0.12 * a + 0.04 * b + 0.34 * hush,
+        .Whir => 0.31 * a + 0.10 * b + 0.05 * a * b + 0.06 * hush,
+        .Hiss => 0.08 * a + 0.05 * b + 0.52 * hush + 0.09 * noise,
+        .Chime => 0.23 * a + 0.057 * b,
+        .Click => 0.24 * a + 0.17 * b + 0.32 * noise,
+        .Note => 0.32 * a + 0.16 * b,
+    }
+}
+
+priv fn Voice.render(mut v: Voice, mut stereo: Vec<f64>) {
+    let .Some(timbre) = v.timbre else { return }
+    let step = 2.0 * std.f64.PI * v.hz / SAMPLE_RATE.to_f64()
+    let fundamental = heading(step)
+    let partial = heading(step * timbre.overtone())
+    let left = (0.5 * (1.0 - v.pan)).sqrt()
+    let right = (0.5 * (1.0 + v.pan)).sqrt()
+    let decay = timbre.decay()
+    let held = timbre.is_sustained()
+    let glide = if v.target > v.level { 0.009 } else { 0.0045 }
+    let cutoff = (step * 1.7).clamp(0.06, 0.64)
+    for i in v.delay..BLOCK {
+        v.phase = fundamental.turn(v.phase)
+        v.overtone = partial.turn(v.overtone)
+        v.noise = v.noise * 48271 % NOISE_MODULUS
+        let noise = 2.0 * v.noise.to_f64() / NOISE_MODULUS.to_f64() - 1.0
+        v.filter += cutoff * (noise - v.filter)
+        v.age += 1
+        if held { v.level += glide * (v.target - v.level) }
+        let attack = v.level * (v.age.to_f64() / 12.0).min(1.0)
+        let sample = attack * timbre.wave(v.phase.y, v.overtone.y, v.filter, noise)
+        stereo[2 * i] += sample * left
+        stereo[2 * i + 1] += sample * right
+        v.level *= decay
+    }
+    v.delay = 0
+    v.phase = v.phase.scaled(1.0 / v.phase.length())
+    v.overtone = v.overtone.scaled(1.0 / v.overtone.length())
+    if v.target == 0.0 && v.level < 0.00002 { v = Voice {} }
+}

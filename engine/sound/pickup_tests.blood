@@ -1,0 +1,90 @@
+namespace fulcrum
+
+test "a projectile in free flight and a resting stack leave the pickups quiet" {
+    let a = Demo.Throw.machine()?
+    let b = Demo.Tower.machine()?
+    let c = Solver {}
+    for i in 0..180 {
+        c.tick(mut a)
+        assert c.listen(a).is_empty()
+        c.tick(mut b)
+        assert c.listen(b).is_empty()
+    }
+}
+
+test "a bouncing ball makes four strikes with successively smaller impulses" {
+    let w = Demo.Bounce.machine()?
+    let c = Solver {}
+    let strikes: u64 = 0
+    let previous = std.f64.INFINITY
+    for _ in 0..400 {
+        c.tick(mut w)
+        for sound in c.listen(w) {
+            if sound.timbre != .Clack { continue }
+            assert sound.id == 1 && sound.other == 2 && sound.measure < previous
+            assert sound.level > 0.0 && sound.level <= 1.0 && sound.hz > 0.0
+            previous = sound.measure
+            strikes += 1
+        }
+    }
+    assert strikes == 4
+}
+
+test "the pickup reports actual shaft rate even before the torque limited drive catches up" {
+    let w = Demo.Drive.machine()?
+    let c = Solver {}
+    for i in 0..360 {
+        c.tick(mut w)
+        let events = c.listen(w)
+        assert events.len() == 1 && events[0].timbre == .Whir
+        let actual = ((i + 1).to_f64() / 60.0).min(4.0)
+        assert (events[0].measure - actual).abs() < 0.000001
+        assert (events[0].hz - (48.0 + 24.0 * actual)).abs() < 0.000001
+    }
+}
+
+test "the flight soundtrack keeps each hit within the tick" {
+    let w = read_plan("fulcrum 1 0\nflight 1\ngravity 0 0\ndisc 0 0 .03 2 1 0\nbox .17 0 .04 1 0 0 1 0\nbox -.17 0 .04 1 0 0 1 0\nvelocity 1 96 0 0")?
+    let c = Solver {}
+    c.tick(mut w)
+    let sounds = c.listen(w)
+    assert sounds.len() == 3
+    for i in 0..3 {
+        let sound = sounds[i]
+        assert sound.timbre == .Clack && sound.id == 1 && sound.other == 2 + i % 2
+        assert (sound.offset - 0.15 - i.to_f64() * 0.3).abs() < 0.000001
+        assert (sound.measure - 192.0 * std.f64.PI * 0.03 * 0.03 * 2.0).abs() < 0.000001
+    }
+}
+
+test "a jet only sounds during the interval when force is actually applied" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\nbutton 1\njet 1 1 1 0 0 0 3 4")?
+    let c = Solver {}
+    w.hold(Keys { bits: 1 })?
+    c.tick(mut w)
+    let on = c.listen(w)
+    assert on.len() == 2 && on[0].timbre == .Chime && on[1].timbre == .Click
+    c.tick(mut w)
+    let high = c.listen(w)
+    assert high.len() == 1 && high[0].timbre == .Hiss && high[0].measure == 5.0
+    w.hold(Keys {})?
+    c.tick(mut w)
+    assert c.listen(w).len() == 2
+    c.tick(mut w)
+    assert c.listen(w).is_empty()
+}
+
+test "a finished goal rings one note, a win a chord and a loss two close notes" {
+    let a = read_order("fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\ntrip 1 1\nbuild\n")?.start()
+    for tick in 1..=8 {
+        a.tick()
+        let expected = match tick { 2 => 1, 8 => 3, _ => 0 }
+        assert notes_in(a.listen()) == expected
+    }
+    assert a.trial.outcome == .Some(.Delivered) && a.award().stars == 3
+    let loss = read_game("fulcrum 1 0\nbutton 1\nbutton 2\narcade 1 10 1 1 10\ntrip 1 1\nplay 1 0")?.job.start()
+    loss.press(Keys { bits: 3 })?
+    assert loss.trial.outcome == .Some(.OutOfPresses(2)) && loss.order.spent == 0 && notes_in(loss.listen()) == 2
+}
+
+priv fn notes_in(cues: Vec<Cue>) -> u64 { [cue.id for cue in cues if cue.timbre == .Note].len() }

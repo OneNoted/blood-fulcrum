@@ -1,0 +1,59 @@
+namespace fulcrum
+
+@derive(Copy, Eq, Show)
+pub enum Problem {
+    Header
+    Verb
+    Count
+    Number
+    Setting
+    Target
+    Full
+    TooLong
+    Terms
+    Goal
+    Locked
+    Budget
+    Oversized
+    Changed
+    Tape
+    Keys
+    Rules
+}
+
+@derive(Copy, Eq, Show)
+pub struct Fault {
+    pub line: u64
+    pub column: u64
+    pub problem: Problem
+}
+
+pub fn Problem.of(refusal: Refusal) -> Problem {
+    match refusal {
+        .Full => .Full,
+        .Setting => .Setting,
+        .Target => .Target,
+    }
+}
+
+pub fn Problem.text(p: Problem) -> str {
+    match p {
+        .Header => "expected one 'fulcrum 1 BASE' header with a valid preset",
+        .Verb => "unknown instruction",
+        .Count => "wrong number of arguments",
+        .Number => "invalid decimal number",
+        .Setting => "value outside the working range",
+        .Target => "invalid body, attachment or joint",
+        .Full => "machine capacity exceeded",
+        .TooLong => "file exceeds 65536 bytes",
+        .Terms => "expected order 1 TICKS BUDGET PAR_COST PAR_TICKS, allowed stock, goals and build",
+        .Goal => "invalid goal, guard, count or sensor",
+        .Locked => "part unavailable or supplied assembly locked",
+        .Budget => "construction cost exceeds the budget",
+        .Oversized => "part or actuator exceeds the stock limits",
+        .Changed => "the supplied machine or work order has changed",
+        .Tape => "expected play 1 STEPS with at most 14400 ticks and connected buttons",
+        .Keys => "expected an increasing tick and a changed mask using only connected buttons",
+        .Rules => "expected arcade 1 TICKS PRESSES PAR_PRESSES PAR_TICKS, connected buttons, goals and a play header within the deadline",
+    }
+}

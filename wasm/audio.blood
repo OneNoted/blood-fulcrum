@@ -1,0 +1,160 @@
+namespace fulcrum.wasm
+
+pub const SOUND_WORDS: u64 = 1 + 8 * fulcrum.MAX_CUES
+pub const MIXER_WORDS: u64 = 4 + VOICE_WORDS * fulcrum.VOICES
+priv const VOICE_WORDS: u64 = 14
+
+priv const TIMBRES: [fulcrum.Timbre; 7] = [.Clack, .Roll, .Whir, .Hiss, .Chime, .Click, .Note]
+
+priv fn timbre_number(timbre: fulcrum.Timbre) -> f64 {
+    match timbre {
+        .Clack => 1.0,
+        .Roll => 2.0,
+        .Whir => 3.0,
+        .Hiss => 4.0,
+        .Chime => 5.0,
+        .Click => 6.0,
+        .Note => 7.0,
+    }
+}
+
+pub fn write_cues(cues: Vec<fulcrum.Cue>, mut out: [f64]) {
+    out[0] = cues.len().to_f64()
+    for i in 0..cues.len() {
+        let c = cues[i]
+        put(mut out, 1 + 8 * i, [
+            timbre_number(c.timbre), c.id.to_f64(), c.other.to_f64(), c.offset, c.hz, c.level, c.x, c.measure,
+        ])
+    }
+}
+
+priv fn read_cues(data: [f64]) -> Vec<fulcrum.Cue> fails { Rejection } {
+    let cues: Vec<fulcrum.Cue> = []
+    for i in 0..count(data[0], fulcrum.MAX_CUES)? {
+        let row = data[1 + 8 * i..9 + 8 * i]
+        let timbre = count(row[0], TIMBRES.len())?
+        expect_input(timbre > 0 && fulcrum.within(row[7], 1.0e60))?
+        cues.push(fulcrum.Cue {
+            timbre: TIMBRES[timbre - 1], id: count(row[1], fulcrum.MAX_PARTS)?, other: count(row[2], fulcrum.MAX_PARTS)?,
+            offset: row[3], hz: row[4], level: row[5], x: row[6], measure: row[7],
+        })
+    }
+    cues
+}
+
+priv fn voice_row(v: fulcrum.Voice) -> [f64; 14] {
+    [
+        if v.timbre is .Some(timbre) { timbre_number(timbre) } else { 0.0 }, v.id.to_f64(), v.other.to_f64(),
+        v.hz, v.level, v.pan, v.phase.x, v.phase.y, v.overtone.x, v.overtone.y, v.delay.to_f64(), v.noise.to_f64(),
+        v.filter, v.age.to_f64(),
+    ]
+}
+
+priv fn write_mixer(m: fulcrum.Mixer, mut data: [f64]) {
+    put(mut data, 0, [1.0, m.ticks.to_f64(), m.dropped.to_f64(), m.sounding().to_f64()])
+    for i in 0..m.voices.len() { put(mut data, 4 + VOICE_WORDS * i, voice_row(m.voices[i])) }
+}
+
+priv fn read_mixer(data: [f64]) -> fulcrum.Mixer fails { Rejection } {
+    let mixer = fulcrum.Mixer.new()
+    if data[0] == 0.0 {
+        for x in data[..MIXER_WORDS] { expect_state(x == 0.0)? }
+        return mixer
+    }
+    expect_state(data[0] == 1.0)?
+    mixer.ticks = count(data[1], 100_000_000)?
+    mixer.dropped = count(data[2], 100_000_000 * fulcrum.MAX_CUES)?
+    for i in 0..fulcrum.VOICES {
+        let at = 4 + VOICE_WORDS * i
+        mixer.voices[i] = read_voice(data[at..at + VOICE_WORDS], mixer.ticks)?
+    }
+    expect_state(data[3] == mixer.sounding().to_f64())?
+    mixer
+}
+
+priv fn read_voice(row: [f64], ticks: u64) -> fulcrum.Voice fails { Rejection } {
+    let timbre = count(row[0], TIMBRES.len())?
+    let v = fulcrum.Voice {
+        timbre: if timbre == 0 { .None } else { .Some(TIMBRES[timbre - 1]) },
+        id: count(row[1], fulcrum.MAX_PARTS)?, other: count(row[2], fulcrum.MAX_PARTS)?,
+        hz: row[3], level: row[4], pan: row[5],
+        phase: fulcrum.xy(row[6], row[7]), overtone: fulcrum.xy(row[8], row[9]), delay: count(row[10], 0)?,
+        noise: count(row[11], fulcrum.NOISE_MODULUS - 1)?, filter: row[12], age: count(row[13], ticks * fulcrum.BLOCK)?,
+    }
+    expect_state(fulcrum.within(v.hz, 3000.0) && v.level >= 0.0 && v.level <= 1.0 && fulcrum.within(v.pan, 1.0))?
+    expect_state(fulcrum.is_unit(v.phase) && fulcrum.is_unit(v.overtone) && v.noise > 0 && fulcrum.within(v.filter, 1.0))?
+    expect_state(if timbre == 0 { v.level == 0.0 && v.age == 0 } else { v.id > 0 && v.hz >= 20.0 })?
+    v
+}
+
+pub fn mix(mut state: [f64], events: [f64], mut out: [f64]) fails { Rejection } {
+    expect_room(state.len() >= MIXER_WORDS && events.len() >= SOUND_WORDS && out.len() >= 2 * fulcrum.BLOCK)?
+    let mixer = read_mixer(state)?
+    let cues = read_cues(events) catch { _ => fail .Input }
+    let stereo = mixer.render(cues) catch { _ => fail .Input }
+    put(mut out, 0, stereo)
+    write_mixer(mixer, mut state)
+}
+
+pub fn copy_bytes(bytes: std.bytes.Bytes, mut out: [u8]) {
+    let view = bytes.view_of()
+    for i in 0..view.len() { out[i] = view[i] }
+}
+
+pub fn header(ticks: u32, mut out: [u8]) fails { Rejection } {
+    expect_room(out.len() >= 44)?
+    expect_input(ticks <= 14_400)?
+    let wav = std.bytes.Bytes.new()
+    fulcrum.push_wav_header(mut wav, ticks.to_u64() * fulcrum.BLOCK)
+    copy_bytes(wav, mut out)
+}
+
+pub fn pcm(samples: [f64], mut out: [u8]) fails { Rejection } {
+    expect_room(samples.len() * 2 <= out.len())?
+    expect_input(samples.len() % 2 == 0)?
+    for x in samples { expect_input(fulcrum.within(x, 1.0))? }
+    let bytes = std.bytes.Bytes.with_capacity(samples.len() * 2)
+    fulcrum.push_pcm(mut bytes, samples)
+    copy_bytes(bytes, mut out)
+}
+
+@export("acoustic_words")
+pub fn acoustic_words() -> u32 { SOUND_WORDS.to_u32() }
+
+@export("mixer_words")
+pub fn mixer_words() -> u32 { MIXER_WORDS.to_u32() }
+
+@export("audio_rate")
+pub fn audio_rate() -> u32 { fulcrum.SAMPLE_RATE.to_u32() }
+
+@export("listen_tick")
+pub fn listen_tick(
+    mut data: [f64],
+    body: u32,
+    lx: f64,
+    ly: f64,
+    x: f64,
+    y: f64,
+    mut impacts: [f64],
+    mut sounds: [f64],
+) -> u32 {
+    try {
+        expect_room(sounds.len() >= SOUND_WORDS)?
+        let (w, s) = step(mut data, Grip.new(body, lx, ly, x, y)?, mut impacts)?
+        write_cues(s.listen(w), mut sounds)
+        0
+    } catch {
+        r => r.code(),
+    }
+}
+
+@export("mix_audio")
+pub fn mix_audio(mut state: [f64], events: [f64], mut out: [f64]) -> u32 {
+    try { mix(mut state, events, mut out)?; 0 } catch { r => r.code() }
+}
+
+@export("audio_header")
+pub fn audio_header(ticks: u32, mut out: [u8]) -> u32 { try { header(ticks, mut out)?; 0 } catch { r => r.code() } }
+
+@export("audio_pcm")
+pub fn audio_pcm(samples: [f64], mut out: [u8]) -> u32 { try { pcm(samples, mut out)?; 0 } catch { r => r.code() } }

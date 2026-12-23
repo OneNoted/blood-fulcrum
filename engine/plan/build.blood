@@ -1,0 +1,99 @@
+namespace fulcrum
+
+pub fn read_plan(source: str) -> World fails { Fault } {
+    let r = Reader.new(source)?
+    let w = r.header()?
+    while r.next_verb() is .Some(verb) { r.build(verb, mut w)? }
+    w
+}
+
+pub fn Reader.header(mut r: Reader) -> World fails { Fault } {
+    let verb = r.next_verb() ?? ""
+    if verb != "fulcrum" { fail r.refuse(.Header) }
+    let (version, base) = (r.whole(.Header)?, r.whole(.Header)?)
+    r.end()?
+    if version != 1 || base > DEMOS.len() { fail r.refuse(.Header) }
+    if base == 0 { return World {} }
+    DEMOS[base - 1].machine() catch { _ => fail r.refuse(.Header) }
+}
+
+pub fn Reader.build(mut r: Reader, verb: str, mut w: World) fails { Fault } {
+    let step = r.instruction(verb)?
+    w.apply(move step) catch { refusal => fail r.refuse(Problem.of(refusal)) }
+}
+
+pub fn World.apply(mut w: World, move step: Instruction) fails { Refusal } {
+    match move step {
+        .Flight(on) => w.flight = if on { .Some(FlightLog {}) } else { .None },
+        .Gravity(by) => {
+            must(by.fits(100.0))?
+            w.gravity = by
+        },
+        .Place(solid) => {
+            must(solid.is_in_range())?
+            let _ = w.add(solid.shape, solid.density, solid.surface)?
+        },
+        .Attach { body, solid } => {
+            must(solid.is_in_range())?
+            w.attach(body, solid.shape, solid.density, solid.surface)?
+            must(w.bodies[body].is_sound())?
+        },
+        .Throw { body, v, spin } => {
+            if !w.is_movable(body) { fail .Target }
+            must(v.fits(100.0) && within(spin, 100.0))?
+            w.bodies[body] = Body { v, spin, ..w.bodies[body] }
+        },
+        .Join { a, b, p, q, joint } => {
+            must(p.fits(100.0) && q.fits(100.0) && is_short(joint))?
+            let _ = w.join(a, b, p, q, joint)?
+        },
+        .Guide { a, b, at, along } => {
+            must(at.fits(100.0) && along.fits(100.0))?
+            let _ = w.guide(a, b, at, along)?
+        },
+        .Gear { a, b, ratio } => {
+            must(is_gearing(ratio))?
+            let _ = w.gear(a, b, ratio)?
+        },
+        .Drive { link, motor } => {
+            must(within(motor.speed, 100.0))?
+            w.drive(link, motor)?
+        },
+        .Pose { body, at, angle } => w.pose(body, at, angle)?,
+        .Duplicate { body, at } => w.duplicate(body, at)?,
+        .Erase(body) => w.erase(body)?,
+        .Density { body, density } => w.fill(body, density)?,
+        .Reshape { part, size, density, surface } => w.reshape(part, size, density, surface)?,
+        .Trim(part) => w.trim(part)?,
+        .Unlink(link) => w.unlink(link)?,
+        .Pivot { link, at } => w.pivot(link, at)?,
+        .Ratio { link, ratio } => w.regear(link, ratio)?,
+        .Tension { link, rest, stiffness, damping } => w.retune(link, rest, stiffness, damping)?,
+        .AddSensor(watch) => { let _ = w.add_sensor(watch)? },
+        .EditSensor { sensor, watch } => w.replace_sensor(sensor, watch)?,
+        .Discard(sensor) => w.remove_sensor(sensor)?,
+        .AddRelay(relay) => { let _ = w.add_relay(move relay)? },
+        .EditRelay { index, relay } => w.replace_relay(index, move relay)?,
+        .Unwire(index) => { let _ = w.relays.remove(index) catch { _ => fail .Target } },
+    }
+}
+
+priv fn must(ok: bool) fails { Refusal } { if !ok { fail .Setting } }
+
+pub fn Solid.is_in_range(s: Solid) -> bool {
+    let half = s.shape.half()
+    s.shape.at.fits(100.0) && half.x >= 0.02 && half.x <= 25.0 && half.y >= 0.02 && half.y <= 25.0 &&
+        is_material(s.density) && s.surface.bounce >= 0.0 && s.surface.bounce <= 1.0 &&
+        s.surface.grip >= 0.0 && s.surface.grip <= 5.0
+}
+
+priv fn is_material(density: f64) -> bool { density == 0.0 || (density >= 0.1 && density <= 50.0) }
+
+priv fn is_gearing(ratio: f64) -> bool { ratio.abs() >= 0.01 && ratio.abs() <= 100.0 }
+
+priv fn is_short(joint: Joint) -> bool {
+    match joint {
+        .Rod(length) | .Cable(length) | .Spring { rest: length, .. } => length <= 200.0,
+        _ => true,
+    }
+}

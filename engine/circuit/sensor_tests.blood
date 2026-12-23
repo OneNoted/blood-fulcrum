@@ -1,0 +1,89 @@
+namespace fulcrum
+
+pub fn flaw(source: str) -> Option<Problem> {
+    match (try read_plan(source)) {
+        .Ok(_) => .None,
+        .Err(fault) => .Some(fault.problem),
+    }
+}
+
+test "a fast centre is counted once in the chosen direction across a finite beam" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc -.3 0 .1 1 0 0\nvelocity 1 96 0 0\nbeam 0 0 -1 0 1 -1\nbeam 1 0 -1 0 1 1\nbeam 1 0 2 0 3 0")?
+    let c = Solver {}
+    c.tick(mut w)
+    assert w.sensors[0].log.on && w.sensors[0].log.trips == 1 && w.sensors[0].log.body == .Some(1)
+    assert !w.sensors[1].log.on && !w.sensors[2].log.on
+    c.tick(mut w)
+    assert !w.sensors[0].log.on && w.sensors[0].log.fell == 2 && w.sensors[0].log.rose == 1
+    assert w.sensors[0].log.held == 1 && w.sensors[0].log.streak == 0
+}
+
+test "landing exactly on a beam does not double count on departure" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc -.5 0 .1 1 0 0\nvelocity 1 60 0 0\nbeam 1 0 -1 0 1 0")?
+    let c = Solver {}
+    c.advance(mut w, 2)
+    assert w.sensors[0].log.trips == 1 && w.sensors[0].log.rose == 1
+}
+
+test "decimal speed over many steps trips at the physical boundary tick" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc -8 0 .2 1 0 0\nvelocity 1 6 0 0\nbeam 0 -2 -1 -2 1 -1")?
+    let c = Solver {}
+    c.advance(mut w, 120)
+    assert w.sensors[0].log.trips == 1 && w.sensors[0].log.rose == 120
+    c.tick(mut w)
+    assert w.sensors[0].log.trips == 1 && !w.sensors[0].log.on
+}
+
+test "a zone counts each overlapping assembly once and ignores untargeted supports" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 0\ndisc -.3 0 .2 1 0 0\nadddisc 1 .3 0 .2 1 0 0\nbox 0 2 1 1 45 0 0 0\nzone 0 0 1 3 4\nzone 2 0 1 3 4")?
+    let c = Solver {}
+    c.advance(mut w, 3)
+    assert w.sensors[0].log.value == 1.0 && w.sensors[0].log.trips == 1
+    assert w.sensors[0].log.held == 3 && w.sensors[0].log.streak == 3
+    assert w.sensors[1].log.body == .Some(2) && w.sensors[1].log.on
+    w.bodies[1].at.x += 8.0
+    c.tick(mut w)
+    assert !w.sensors[0].log.on && w.sensors[0].log.fell == 4 && w.sensors[0].log.peak == 1.0
+}
+
+test "timer pulses count complete revolutions and an unfinished high interval" {
+    let w = read_plan("fulcrum 1 0\ntimer 3 10 4")?
+    let c = Solver {}
+    c.advance(mut w, 34)
+    let s = w.sensors[0].log
+    assert s.trips == 4 && s.on && s.held == 14 && s.streak == 2
+    assert s.rose == 33 && s.fell == 27
+}
+
+test "overload uses distinct thresholds to avoid chattering around a bearing load" {
+    let w = read_plan("fulcrum 1 0\nbox 0 0 1 1 0 1 0 0\npin 0 1 0 0\nlimit 1 9 6")?
+    let c = Solver {}
+    c.tick(mut w)
+    assert w.sensors[0].log.on && close(w.sensors[0].log.value, 9.81)
+    w.gravity.y = -7.0
+    c.tick(mut w)
+    assert w.sensors[0].log.on
+    w.gravity.y = -5.0
+    c.tick(mut w)
+    assert !w.sensors[0].log.on && close(w.sensors[0].log.peak, 9.81)
+    w.gravity.y = -7.0
+    c.tick(mut w)
+    assert !w.sensors[0].log.on && w.sensors[0].log.fell == 3
+}
+
+test "deleting references prunes only affected instruments and renumbers survivors" {
+    let w = read_plan("fulcrum 1 2\npin 0 1 -2 0\npin 0 2 2 0\nlimit 1 9 6\nzone 2 0 0 4 4\nbeam 1 0 -2 0 2 0\nlimit 2 40 20\ntimer 1 4 2\nerase 1\neditzone 1 0 3 -2 5 1\ndiscard 3")?
+    assert w.sensors.len() == 2
+    assert w.sensors[0].watch is .Zone { body: .None, at, .. } && at.x == 3.0
+    assert w.sensors[1].watch is .Limit { link: 0, .. }
+}
+
+test "invalid timers, beams, filters and threshold edits fail" {
+    assert flaw("fulcrum 1 0\ntimer 0 10 2") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\ntimer 1 10 10") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\ntimer 2 3.1 2") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\nbeam 0 0 1 0 1 0") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\nzone 1 0 0 1 2") == .Some(.Target)
+    assert flaw("fulcrum 1 12\nlimit 1 10 11") == .Some(.Setting)
+    assert flaw("fulcrum 1 12\nlimit 1 10 9\nedittimer 1 1 2 1") == .Some(.Target)
+}

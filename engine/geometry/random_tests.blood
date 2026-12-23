@@ -1,0 +1,114 @@
+namespace fulcrum
+
+pub fn random_number(mut t: std.Tape, lo: i64, hi: i64) -> f64 { t.int_span(lo, hi).to_f64() / 1000.0 }
+
+pub fn random_shape(mut t: std.Tape) -> Shape {
+    let at = xy(random_number(mut t, -1900, 1900), random_number(mut t, -1900, 1900))
+    if t.pick(3) == 0 { return disc(at, random_number(mut t, 16, 1600)) }
+    let (width, height) = (random_number(mut t, 32, 3200), random_number(mut t, 32, 3200))
+    box(at, width, height, random_number(mut t, -3141, 3141))
+}
+
+priv fn corners(s: Shape) -> Vec<Vec2> {
+    let half = s.half()
+    [s.at.plus(s.axis.turn(c)) for c in [half.reversed(), xy(half.x, -half.y), half, xy(-half.x, half.y)]]
+}
+
+priv fn edges(s: Shape) -> Vec<(Vec2, Vec2)> {
+    let points = corners(s)
+    [(points[i], points[(i + 1) % 4]) for i in 0..4]
+}
+
+priv fn distance_to_rim(s: Shape, p: Vec2) -> f64 {
+    if s.form is .Disc(radius) { return (p.minus(s.at).length() - radius).abs() }
+    let nearest = std.f64.INFINITY
+    for (a, b) in edges(s) { nearest = nearest.min(segment_gap(p, a, b)) }
+    nearest
+}
+
+priv fn is_left(edge: (Vec2, Vec2), p: Vec2) -> bool { edge.1.minus(edge.0).cross(p.minus(edge.0)) > 0.0 }
+
+priv fn cut(a: (Vec2, Vec2), b: (Vec2, Vec2)) -> bool {
+    is_left(a, b.0) != is_left(a, b.1) && is_left(b, a.0) != is_left(b, a.1)
+}
+
+priv fn intersect(a: Shape, b: Shape) -> bool {
+    match (a.form, b.form) {
+        (.Disc(r), .Disc(q)) => a.at.minus(b.at).length() <= r + q,
+        (.Disc(r), .Box(_)) => b.covers(a.at) || distance_to_rim(b, a.at) <= r,
+        (.Box(_), .Disc(_)) => intersect(b, a),
+        (.Box(_), .Box(_)) => {
+            if a.covers(corners(b)[0]) || b.covers(corners(a)[0]) { return true }
+            for e in edges(a) {
+                for f in edges(b) {
+                    if cut(e, f) { return true }
+                }
+            }
+            false
+        },
+    }
+}
+
+test "contacts agree with crossing edges and lie on both surfaces" (seed: u64, mut t: std.Tape) {
+    for _ in 0..60 {
+        let (a, b) = (random_shape(mut t), random_shape(mut t))
+        let contact = a.collide(b)
+        assert (contact is .Some(_)) == intersect(a, b)
+        let .Some(hit) = contact else { continue }
+        assert close(hit.normal.length(), 1.0) && hit.count > 0
+        for i in 0..hit.count {
+            let Site { at, depth } = hit.sites[i]
+            let half = hit.normal.scaled(depth * 0.5)
+            assert depth >= 0.0
+            assert distance_to_rim(a, at.plus(half)) < 1.0e-7 && distance_to_rim(b, at.minus(half)) < 1.0e-7
+        }
+    }
+}
+
+test "a sweep stops at the first touch and misses only when nothing is in the way" (seed: u64, mut t: std.Tape) {
+    for _ in 0..40 {
+        let (a, b) = (random_shape(mut t), random_shape(mut t))
+        let by = xy(random_number(mut t, -6000, 6000), random_number(mut t, -6000, 6000))
+        let still = xy(0.0, 0.0)
+        let reach = if a.sweep(by, b, still) is .Some(sweep) { sweep.fraction } else { 1.0 }
+        for step in 0..50 {
+            let before = reach * step.to_f64() / 50.0 - 1.0e-6
+            if before > 0.0 { assert a.moved(by.scaled(before)).collide(b) is .None }
+        }
+        let turned = b.sweep(still, a, by)
+        assert (if turned is .Some(sweep) { close(sweep.fraction, reach) } else { reach == 1.0 })
+    }
+}
+
+test "elastic and dull head-on impacts keep momentum and lose what restitution says" (seed: u64, mut t: std.Tape) {
+    for _ in 0..40 {
+        let (r, q) = (random_number(mut t, 100, 1600), random_number(mut t, 100, 1600))
+        let (left, right) = (disc(xy(-r, 1.0), r), disc(xy(q, 1.0), q))
+        let (u, v) = (random_number(mut t, 1000, 12000), random_number(mut t, -10000, -1000))
+        let bounce = random_number(mut t, 0, 1000)
+        let a = Body { v: xy(u, 1.0), spin: 4.0, ..Body.new(left, random_number(mut t, 1000, 10000)) }
+        let b = Body { v: xy(v, -2.0), spin: -3.0, ..Body.new(right, random_number(mut t, 1000, 10000)) }
+        let (momentum, energy) = (a.momentum().x + b.momentum().x, a.energy() + b.energy())
+        let _ = strike(mut a, mut b, touch(left, right)?, Surface.new(bounce, 0.0))
+        let lost = 0.5 * (1.0 - bounce * bounce) * (u - v) * (u - v) / (a.inv_mass + b.inv_mass)
+        assert is_close(a.momentum().x + b.momentum().x, momentum) && is_close(b.v.x - a.v.x, bounce * (u - v))
+        assert is_close(energy - a.energy() - b.energy(), lost) && a.spin == 4.0 && b.spin == -3.0
+    }
+}
+
+test "a wheel dropped on a slab slides or rolls as Coulomb friction allows" (seed: u64, mut t: std.Tape) {
+    let slab = box(xy(0.0, -1.0), 16.0, 2.0, 0.0)
+    for _ in 0..40 {
+        let radius = random_number(mut t, 200, 1000)
+        let (vx, vy) = (random_number(mut t, -7000, 7000), random_number(mut t, -7000, -1000))
+        let (spin, grip) = (random_number(mut t, -6000, 6000), random_number(mut t, 0, 1000))
+        let wheel = disc(xy(0.0, radius), radius)
+        let floor = Body.new(slab, 0.0)
+        let b = Body { v: xy(vx, vy), spin, ..Body.new(wheel, 1.0) }
+        let _ = strike(mut floor, mut b, touch(slab, wheel)?, Surface.new(0.0, grip))
+        let change = (-(vx + spin * radius) / 3.0).clamp(vy * grip, -vy * grip)
+        assert is_close(b.v.x, vx + change) && is_close(b.v.y, 0.0) && is_close(b.spin, spin + 2.0 * change / radius)
+    }
+}
+
+pub fn is_close(a: f64, b: f64) -> bool { (a - b).abs() <= 1.0e-8 * b.abs().max(1.0) }

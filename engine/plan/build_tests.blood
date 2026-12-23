@@ -1,0 +1,75 @@
+namespace fulcrum
+
+test "a text plan builds a ramp at an angle and a spinning wheel" {
+    let w = read_plan("fulcrum 1 0\ngravity 0 -9.81\nbox 1 0 8 0.25 -30 0 .1 .7\ndisc -2 3 .5 2 .3 .9\nvelocity 2 3 -2 1")?
+    assert (w.bodies.len() - 1) == 2 && w.parts.len() == 2
+    assert close(w.bodies[1].angle, -std.f64.PI / 6.0)
+    assert near(w.bodies[2].v, xy(3.0, -2.0)) && w.bodies[2].spin == 1.0
+    assert w.parts[0].surface.grip == 0.7 && w.parts[1].surface.bounce == 0.3
+}
+
+test "headers support blank lines, tabs, CRLF and an existing preset" {
+    let w = read_plan(" \r\n\tfulcrum 1 14 \r\n\r\ndrive\t1 -2 37\n")?
+    assert (w.bodies.len() - 1) == 3 && w.links.len() == 4 && w.links[0].motor() == .Some(Motor { speed: -2.0, torque: 37.0 })
+}
+
+test "the same plan can join additional solids and retain earlier world anchors" {
+    let w = read_plan("fulcrum 1 0\ndisc 0 2 .5 1 0 .8\npin 0 1 0 2\naddbox 1 1 2 2 .2 0 3 .3 .2\nadddisc 1 2 2 .4 2 .2 .3\ndrive 1 4 25\n")?
+    assert (w.bodies.len() - 1) == 1 && w.parts.len() == 3 && w.links.len() == 1
+    assert near(w.shape(1).at, xy(1.0, 2.0))
+    assert near(w.bodies[1].to_world(w.links[0].on_b), xy(0.0, 2.0))
+}
+
+test "all joint verbs use one-based body ids and a zero world anchor" {
+    let w = read_plan("fulcrum 1 2\npin 0 1 -2 0\nrod 1 2 -2 0 2 0 4\ncable 0 2 2 3 2 0 3\nspring 0 1 0 0 -2 0 2 50 .3\nguide 0 2 2 0 1 0\ngear 1 2 -3\n")?
+    assert w.links.len() == 6
+    assert w.links[0].joint is .Pin(_) && w.links[1].joint is .Rod(_) && w.links[2].joint is .Cable(_)
+    assert w.links[3].joint is .Spring { .. } && w.links[4].joint is .Slide { .. } && w.links[5].joint is .Gear { .. }
+}
+
+test "bad counts, unknown verbs, foreign headers and repeated headers are rejected" {
+    assert flaw("") == .Some(.Header)
+    assert flaw("gravity 0 0") == .Some(.Header)
+    assert flaw("fulcrum 2 0") == .Some(.Header)
+    assert flaw("fulcrum 1 19") == .Some(.Header)
+    assert flaw("fulcrum 1 0\nfulcrum 1 0") == .Some(.Header)
+    assert flaw("fulcrum 1 0\ndrop 3") == .Some(.Verb)
+    assert flaw("fulcrum 1 0\ngravity 2") == .Some(.Count)
+    assert flaw("fulcrum 1 0\ngravity 2 1 0") == .Some(.Count)
+    assert flaw("fulcrum 1 0\ngravity 0 2e22") == .Some(.Number)
+    assert flaw("fulcrum 1 0\nbox 0 0 1 -2 0 1 .7 3") == .Some(.Setting)
+    assert flaw("fulcrum 1 0\npin 0 1 2 0") == .Some(.Target)
+}
+
+test "foreign fixture ids, zero stiffness and sliding a support are errors" {
+    assert flaw("fulcrum 1 2\npin -1 2 0 1") == .Some(.Target)
+    assert flaw("fulcrum 1 2\npin 1.2 2 0 1") == .Some(.Target)
+    assert flaw("fulcrum 1 2\nspring 1 2 -2 0 2 0 4 0 2") is .Some(_)
+    assert flaw("fulcrum 1 3\nvelocity 1 1 0 0") is .Some(_)
+    assert flaw("fulcrum 1 2\nadddisc 1 0 2 .2 0 .1 0") is .Some(_)
+    assert flaw("fulcrum 1 2\ngear 1 2 0") is .Some(_)
+    assert flaw("fulcrum 1 2\ndrive 2 1 4") is .Some(_)
+}
+
+test "a damaged plan reports the line and byte column of the word at fault" {
+    assert place_of("fulcrum 1 2\n\n gravity 0 -.3.2\n") == (3, 12)
+    assert place_of("fulcrum 1 2\npin 1 2.5 0 0") == (2, 7)
+    assert place_of("fulcrum 1 2\n  gravity 200 0") == (2, 3)
+    assert place_of("fulcrum 1 2\ngravity 2") == (2, 10)
+    assert place_of("") == (1, 1)
+}
+
+priv fn place_of(source: str) -> (u64, u64) {
+    match (try read_plan(source)) {
+        .Ok(_) => (0, 0),
+        .Err(fault) => (fault.line, fault.column),
+    }
+}
+
+test "a plan longer than 65536 bytes is refused before it is read" {
+    let long = "fulcrum 1 0\n"
+    while long.len() < LONGEST_FILE { long.push(" ") }
+    assert read_plan(long)?.parts.is_empty()
+    long.push(" ")
+    assert flaw(long) == .Some(.TooLong)
+}

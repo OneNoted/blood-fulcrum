@@ -1,0 +1,90 @@
+namespace fulcrum
+
+@derive(Copy, std.Json)
+pub struct Body {
+    pub at: Vec2 = xy(0.0, 0.0)
+    pub angle: f64 = 0.0
+    pub v: Vec2 = xy(0.0, 0.0)
+    pub spin: f64 = 0.0
+    pub inv_mass: f64 = 0.0
+    pub inv_inertia: f64 = 0.0
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct Surface {
+    pub bounce: f64 = 0.1
+    pub grip: f64 = 0.5
+}
+
+pub fn Surface.new(bounce: f64, grip: f64) -> Surface {
+    Surface { bounce: bounce.clamp(0.0, 1.0), grip: grip.max(0.0) }
+}
+
+pub fn Surface.against(a: Surface, b: Surface) -> Surface {
+    Surface.new(a.bounce.max(b.bounce), (a.grip * b.grip).sqrt())
+}
+
+pub fn Body.new(shape: Shape, density: f64) -> Body {
+    let b = Body { at: shape.at, angle: shape.axis.y.atan2(shape.axis.x) }
+    if density > 0.0 {
+        let m = shape.mass(density)
+        b.inv_mass = 1.0 / m.mass
+        b.inv_inertia = 1.0 / m.inertia
+    }
+    b
+}
+
+pub fn Body.is_fixed(b: Body) -> bool { b.inv_mass == 0.0 }
+
+pub fn Body.to_world(b: Body, local: Vec2) -> Vec2 { b.at.plus(heading(b.angle).turn(local)) }
+
+pub fn Body.to_local(b: Body, at: Vec2) -> Vec2 { heading(b.angle).unturn(at.minus(b.at)) }
+
+pub fn Body.speed_at(b: Body, point: Vec2) -> Vec2 { b.v.plus(point.minus(b.at).perp().scaled(b.spin)) }
+
+pub fn Body.momentum(b: Body) -> Vec2 {
+    if b.is_fixed() { xy(0.0, 0.0) } else { b.v.scaled(1.0 / b.inv_mass) }
+}
+
+pub fn Body.angular_momentum(b: Body) -> f64 {
+    let orbit = b.at.cross(b.momentum())
+    if b.inv_inertia == 0.0 { orbit } else { orbit + b.spin / b.inv_inertia }
+}
+
+pub fn Body.energy(b: Body) -> f64 {
+    let linear = 0.5 * b.v.dot(b.momentum())
+    if b.inv_inertia == 0.0 { linear } else { linear + 0.5 * sq(b.spin) / b.inv_inertia }
+}
+
+pub fn Body.push(mut b: Body, point: Vec2, impulse: Vec2) {
+    b.v = b.v.plus(impulse.scaled(b.inv_mass))
+    b.spin += point.minus(b.at).cross(impulse) * b.inv_inertia
+}
+
+pub fn Body.nudge(mut b: Body, origin: Vec2, point: Vec2, impulse: Vec2) {
+    b.angle += point.minus(origin).cross(impulse) * b.inv_inertia
+    b.at = b.at.plus(impulse.scaled(b.inv_mass))
+}
+
+pub fn Body.is_sound(b: Body) -> bool {
+    if b.is_fixed() { return b.inv_inertia == 0.0 && b.v == xy(0.0, 0.0) && b.spin == 0.0 }
+    b.inv_mass > EPS && b.inv_inertia > EPS
+}
+
+pub fn Body.is_bounded(b: Body) -> bool {
+    let limit: f64 = 1.0e8
+    b.at.fits(limit) && within(b.angle, limit) && b.v.fits(limit) && within(b.spin, limit)
+}
+
+priv fn closing_speed(a: Body, b: Body, point: Vec2, along: Vec2) -> f64 {
+    b.speed_at(point).minus(a.speed_at(point)).dot(along)
+}
+
+priv fn mobility(a: Body, b: Body, ra: Vec2, rb: Vec2, n: Vec2) -> f64 {
+    a.inv_mass + b.inv_mass + a.inv_inertia * sq(ra.cross(n)) + b.inv_inertia * sq(rb.cross(n))
+}
+
+priv fn react(mut a: Body, mut b: Body, p: Vec2, q: Vec2, impulse: Vec2) {
+    a.push(p, impulse.reversed())
+    b.push(q, impulse)
+}

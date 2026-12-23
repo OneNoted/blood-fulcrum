@@ -1,0 +1,162 @@
+namespace fulcrum.cli
+
+@derive(std.Json)
+priv struct GoalReport {
+    task: str
+    sensor: u64
+    amount: u64
+    progress: u64
+    done_at: Option<u64>
+}
+
+@derive(std.Json)
+priv struct Verdict {
+    result: str
+    delivered: bool
+    tick: u64
+    deadline: u64
+    spent: u64
+    budget: u64
+    goals: Vec<GoalReport>
+    stars: u64
+    score: u64
+}
+
+pub fn judge(
+    order: str,
+    build: Option<str>,
+    format: Format,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let attempt = open_order(order, build)?.start()
+    if format is .Csv { out.write_str("tick,completed,sensor,progress,required,outcome,stars,score\n0,${progress(attempt)}\n")? }
+    while attempt.is_running() {
+        attempt.tick()
+        if format is .Csv { out.write_str("${attempt.trial.tick},${progress(attempt)}\n")? }
+    }
+    report(attempt, format, mut out)?
+}
+
+pub fn verify(
+    order: str,
+    entry: str,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    report(fulcrum.judge(open_same_order(order, entry)?), if json { .Json } else { .Text }, mut out)?
+}
+
+pub fn arcade(
+    game: str,
+    keys: Option<str>,
+    format: Format,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let fulcrum.Game { job, tape } = open_game(game, keys)?
+    let attempt = job.start()
+    if format is .Csv {
+        out.write_str("tick,mask,presses,completed,sensor,progress,required,outcome,stars,score\n${game_row(attempt)}\n")?
+    }
+    for held in tape.keys {
+        if !attempt.is_running() { break }
+        attempt.press(held) catch { _ => fail refuse("$game: the recording presses a button that is not there") }
+        if format is .Csv { out.write_str("${game_row(attempt)}\n")? }
+    }
+    report(attempt, format, mut out)?
+}
+
+pub fn referee(
+    game: str,
+    entry: str,
+    json: bool,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    report(open_same_game(game, entry)?.replay(), if json { .Json } else { .Text }, mut out)?
+}
+
+priv fn game_row(a: fulcrum.Attempt) -> str {
+    "${a.trial.tick},${a.world.held_keys().bits},${a.order.spent},${progress(a)}"
+}
+
+priv fn progress(a: fulcrum.Attempt) -> str {
+    let (sensor, amount): (u64, u64) = if a.order.goals.get_view(a.trial.splits.len()) is .Some(goal) {
+        (goal.sensor + 1, goal.amount)
+    } else {
+        (0, 0)
+    }
+    let award = a.award()
+    let outcome = if a.trial.outcome is .Some(end) { outcome_name(end) } else { "running" }
+    "${a.trial.splits.len()},$sensor,${a.trial.progress},$amount,$outcome,${award.stars},${award.score}"
+}
+
+priv fn outcome_name(outcome: fulcrum.Outcome) -> str {
+    match outcome {
+        .Delivered => "delivered",
+        .Tripped(_) => "tripped",
+        .Expired => "expired",
+        .Overloaded => "overloaded",
+        .Obstructed(_) => "obstructed",
+        .Strained(_) => "strained",
+        .OutOfPresses(_) => "out-of-presses",
+    }
+}
+
+priv fn describe_outcome(outcome: Option<fulcrum.Outcome>) -> str {
+    match outcome {
+        .None => "In progress",
+        .Some(.Delivered) => "Delivered",
+        .Some(.Tripped(sensor)) => "Guard S${sensor + 1} tripped",
+        .Some(.Expired) => "Deadline reached",
+        .Some(.Overloaded) => "Simulation limit reached",
+        .Some(.Obstructed(part)) => "Shape ${part + 1} starts inside another part",
+        .Some(.Strained(link)) => "Check the starting length of link ${link + 1}",
+        .Some(.OutOfPresses(_)) => "Button budget exceeded",
+    }
+}
+
+priv fn verdict(a: fulcrum.Attempt) -> Verdict {
+    let goals: Vec<GoalReport> = []
+    for i in 0..a.order.goals.len() {
+        let goal = a.order.goals[i]
+        let progress = if i == a.trial.splits.len() { a.trial.progress } else if i < a.trial.splits.len() { goal.amount } else { 0 }
+        goals.push(GoalReport {
+            task: if goal.task is .Hold { "hold" } else { "trip" }, sensor: goal.sensor + 1, amount: goal.amount,
+            progress, done_at: a.trial.splits.get_cloned(i),
+        })
+    }
+    let award = a.award()
+    Verdict {
+        result: describe_outcome(a.trial.outcome), delivered: a.trial.outcome is .Some(.Delivered),
+        tick: a.trial.tick, deadline: a.order.deadline, spent: a.order.spent, budget: a.order.budget,
+        goals: move goals, stars: award.stars, score: award.score,
+    }
+}
+
+priv fn report(
+    a: fulcrum.Attempt,
+    format: Format,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    match format {
+        .Csv => {},
+        .Json => out.write_str("${std.json.encode(verdict(a))}\n")?,
+        .Text => out.write_str(describe_verdict(a))?,
+    }
+}
+
+priv fn describe_verdict(a: fulcrum.Attempt) -> str {
+    let v = verdict(a)
+    let unit = if a.order.currency is .Presses { "presses" } else { "credits" }
+    let text = "${v.result}    ${v.tick}/${v.deadline} ticks    ${v.spent}/${v.budget} $unit"
+    for i in 0..v.goals.len() {
+        let g = v.goals[i]
+        text.push("\n  ${i + 1}   ${g.task} S${g.sensor} × ${g.amount}   ")
+        if g.done_at is .Some(tick) {
+            text.push("done at tick $tick")
+        } else {
+            text.push(if i == a.trial.splits.len() { "${g.progress}/${g.amount}" } else { "pending" })
+        }
+    }
+    text.push("\n${v.stars}/3 stars    ${v.score} points    targets ${a.order.par_cost} $unit and ${a.order.par_ticks} ticks\n")
+    text
+}

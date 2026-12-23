@@ -1,0 +1,135 @@
+namespace fulcrum
+
+test "joining solids shifts the origin to the new mass centre and preserves world attachments" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let a = box(xy(-1.0, 0.0), 2.0, 1.0, 0.67)
+    let b = box(xy(2.0, 0.0), 1.0, 1.0, 0.29)
+    let id = w.add(a, 1.0, Surface {})?
+    let p = xy(-1.0, 0.4)
+    let link = w.pin(0, id, p)?
+    w.bodies[id].spin = 3.0
+    w.attach(id, b, 1.0, Surface {})?
+    let body = w.bodies[1]
+    assert near(body.at, xy(0.0, 0.0)) && near(body.v, xy(0.0, 3.0))
+    assert close(body.inv_mass, 1.0 / 3.0)
+    assert close(1.0 / body.inv_inertia, 7.0)
+    assert near(w.shape(0).at, a.at) && near(w.shape(1).at, b.at)
+    assert near(w.shape(1).axis, b.axis)
+    assert near(body.to_world(w.links[link].on_b), p)
+}
+
+test "compound parts share a body and never push against their siblings" {
+    let w = World {}
+    let c = Solver {}
+    let slab = box(xy(0.0, 0.0), 2.0, 0.3, 0.0)
+    let wheel = disc(xy(0.0, 0.0), 1.0)
+    let id = w.add(slab, 1.0, Surface {})?
+    w.attach(id, wheel, 2.0, Surface {})?
+    assert (try w.attach(id, wheel, 0.0, Surface {})) is .Err(.Target)
+    assert (try w.attach(0, wheel, 1.0, Surface {})) is .Err(.Target)
+    assert (try w.attach(2, wheel, 1.0, Surface {})) is .Err(.Target)
+    assert w.parts.len() == 2 && (w.bodies.len() - 1) == 1
+    c.detect(w)
+    assert c.pairs.len() == 0
+    w.add(disc(xy(0.0, 1.2), 0.25), 0.0, Surface {})?
+    c.detect(w)
+    assert c.pairs.len() == 1 && c.pairs[0].left == 1
+}
+
+test "a capped rotary drive accelerates by torque over inertia without overshooting" {
+    let w = Demo.Drive.machine()?
+    let c = Solver {}
+    c.advance(mut w, 60)
+    assert close(w.bodies[1].spin, 1.0)
+    assert close(c.load(w, 0).torque, 5.0)
+    c.advance(mut w, 190)
+    assert close(w.bodies[1].spin, 4.0)
+    assert close(c.load(w, 0).torque, 0.0)
+    w.drive(0, Motor { speed: -3.0, torque: 10.0 })?
+    c.advance(mut w, 60)
+    assert close(w.bodies[1].spin, 2.0)
+    assert close(c.load(w, 0).torque, -10.0)
+}
+
+test "a motor between free rotors conserves total angular momentum" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let c = Solver {}
+    w.add(disc(xy(0.0, 0.0), 0.5), 1.0, Surface {})?
+    w.add(disc(xy(0.0, 0.0), 1.0), 1.0, Surface {})?
+    let hinge = w.pin(1, 2, xy(0.0, 0.0))?
+    w.drive(hinge, Motor { speed: 3.0, torque: 40.0 })?
+    c.advance(mut w, 30)
+    assert close(w.bodies[2].spin - w.bodies[1].spin, 3.0)
+    assert close(w.totals().angular, 0.0)
+}
+
+test "a reduction pair turns backwards at half speed with a locked phase" {
+    let w = Demo.Gears.machine()?
+    let c = Solver {}
+    c.advance(mut w, 65)
+    let a = w.bodies[1]
+    let b = w.bodies[2]
+    assert a.spin > 2.0 && (b.spin + a.spin * 0.5).abs() < 0.00001
+    assert close(a.angle + 2.0 * b.angle, 0.0)
+    assert c.pairs.len() == 0 && close(w.angle_error(2), 0.0)
+}
+
+test "negative gear ratios turn together without constraining centre positions" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let c = Solver {}
+    w.add(disc(xy(0.0, 0.0), 0.5), 1.0, Surface {})?
+    w.add(disc(xy(4.0, 0.0), 0.5), 1.0, Surface {})?
+    assert w.gear(1, 2, -1.0)? == 0
+    w.bodies[1].spin = 2.0
+    w.bodies[2].v = xy(1.0, 2.0)
+    c.advance(mut w, 30)
+    assert close(w.bodies[1].spin, 1.0) && close(w.bodies[2].spin, 1.0)
+    assert near(w.bodies[2].at, xy(4.25, 0.5))
+}
+
+test "a tilted slider removes the transverse and angular components" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let c = Solver {}
+    w.add(box(xy(0.0, 0.0), 2.0, 1.0, 0.6), 1.0, Surface {})?
+    assert w.guide(0, 1, xy(0.1, 0.2), xy(3.0, 4.0))? == 0
+    w.bodies[1].v = xy(5.0, 0.0)
+    w.bodies[1].spin = 1.0
+    c.advance(mut w, 60)
+    assert near(w.bodies[1].v, xy(1.8, 2.4))
+    assert near(w.bodies[1].at, xy(0.9, 1.2))
+    assert close(w.bodies[1].angle, 0.6) && close(w.bodies[1].spin, 0.0)
+}
+
+test "a crank slider reaches its dead centre without leaving the guide" {
+    let w = Demo.Press.machine()?
+    let c = Solver {}
+    let start = w.bodies[3].at
+    c.advance(mut w, 130)
+    assert w.bodies[3].at.x < start.x - 1.3
+    assert (w.bodies[3].at.y - start.y).abs() < 0.001
+    assert w.bodies[3].angle.abs() < 0.001
+    for i in 0..w.links.len() { assert w.length_error(i).abs() < 0.01 }
+}
+
+test "bad drive and linkage settings do not partially edit a machine" {
+    let w = Demo.Pendulum.machine()?
+    assert (try w.drive(0, Motor { speed: 2.0, torque: 3.0 })) is .Err(.Target) && (try w.drive(1, Motor {})) is .Err(.Target)
+    assert (try w.gear(0, 1, 2.0)) is .Err(.Target)
+    assert (try w.guide(0, 1, xy(0.0, 0.0), xy(0.0, 0.0))) is .Err(.Setting)
+    assert w.links.len() == 1
+}
+
+test "a train of identical gears transmits even when a mesh changes both spins equally" {
+    let w = World { gravity: xy(0.0, 0.0) }
+    let c = Solver {}
+    for i in 0..3 {
+        w.add(disc(xy(i.to_f64() * 2.0, 0.0), 1.0), 1.0, Surface {})?
+    }
+    w.gear(2, 3, 1.0)?
+    w.gear(1, 2, 1.0)?
+    w.bodies[1].spin = 3.0
+    c.tick(mut w)
+    assert (w.bodies[1].spin - 1.0).abs() < 0.000001
+    assert (w.bodies[2].spin + 1.0).abs() < 0.000001
+    assert (w.bodies[3].spin - 1.0).abs() < 0.000001
+}

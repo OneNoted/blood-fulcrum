@@ -1,0 +1,140 @@
+namespace fulcrum.wasm
+
+priv const SENSOR_WORDS: u64 = 24
+priv const RELAY_WORDS: u64 = 16
+
+pub fn sensor_at(index: u64) -> u64 { SENSORS_AT + SENSOR_WORDS * index }
+
+pub fn relay_at(index: u64) -> u64 { RELAYS_AT + RELAY_WORDS * index }
+
+pub fn write_circuit(w: fulcrum.World, s: fulcrum.Solver, mut data: [f64]) {
+    data[0] = 2.0
+    put(mut data, CORE_WORDS, [w.sensors.len().to_f64(), w.relays.len().to_f64()])
+    if w.flight is .Some(flight) {
+        put(mut data, CORE_WORDS + 2, [1.0, flight.impacts.to_f64(), flight.saturated.to_f64(), s.impacts.len().to_f64()])
+        if !s.impacts.is_empty() { put(mut data, CORE_WORDS + 6, impact_row(s.impacts[s.impacts.len() - 1])) }
+        data[CORE_WORDS + 15] = fulcrum.bit(s.stalled)
+    }
+    for i in 0..w.sensors.len() { put(mut data, sensor_at(i), sensor_row(w.sensors[i])) }
+    for i in 0..w.relays.len() { put(mut data, relay_at(i), relay_row(w.relays[i])) }
+}
+
+pub fn read_circuit(data: [f64], mut w: fulcrum.World) fails { Rejection } {
+    expect_room(data.len() >= FRAME_WORDS)?
+    let head = data[CORE_WORDS..CORE_WORDS + 16]
+    if count(head[2], 1)? == 1 {
+        let impacts = count(head[3], fulcrum.MAX_IMPACTS * w.tick)?
+        let saturated = count(head[4], w.tick)?
+        expect_state(saturated * fulcrum.MAX_IMPACTS <= impacts)?
+        w.flight = .Some(fulcrum.FlightLog { impacts, saturated })
+    }
+    for i in 0..count(head[0], fulcrum.MAX_SENSORS)? { read_sensor(data[sensor_at(i)..sensor_at(i + 1)], mut w)? }
+    for i in 0..count(head[1], fulcrum.MAX_RELAYS)? { read_relay(data[relay_at(i)..relay_at(i + 1)], mut w)? }
+    expect_state(needs_circuit(w))?
+}
+
+pub fn impact_row(hit: fulcrum.Impact) -> [f64; 9] {
+    [
+        hit.fraction, (hit.left + 1).to_f64(), (hit.right + 1).to_f64(), hit.point.x, hit.point.y,
+        hit.normal.x, hit.normal.y, hit.push, hit.slide,
+    ]
+}
+
+pub fn id_of(body: Option<u64>) -> f64 { (body ?? 0).to_f64() }
+
+priv fn sensor_row(s: fulcrum.Sensor) -> [f64; 16] {
+    let zero = fulcrum.xy(0.0, 0.0)
+    let (kind, target, a, b, sense): (f64, f64, fulcrum.Vec2, fulcrum.Vec2, f64) = match s.watch {
+        .Zone { body, at, size } => (1.0, id_of(body), at, size, 0.0),
+        .Beam { body, from, to, side } => (2.0, id_of(body), from, to, side.sign()),
+        .Limit { link, high, low } => (3.0, (link + 1).to_f64(), fulcrum.xy(high, low), zero, 0.0),
+        .Timer { first, period, width } =>
+            (4.0, 0.0, fulcrum.xy(first.to_f64(), period.to_f64()), fulcrum.xy(width.to_f64(), 0.0), 0.0),
+        .Button { key, held } => (5.0, 0.0, fulcrum.xy(key.to_f64(), 0.0), zero, fulcrum.bit(held)),
+    }
+    let l = s.log
+    [
+        kind, target, a.x, a.y, b.x, b.y, sense, fulcrum.bit(l.on), l.value, l.trips.to_f64(), l.rose.to_f64(),
+        l.fell.to_f64(), l.held.to_f64(), l.streak.to_f64(), id_of(l.body), l.peak,
+    ]
+}
+
+pub fn read_log(row: [f64]) -> fulcrum.SensorLog fails { Rejection } {
+    let most: u64 = 1 << 53
+    let body = count(row[14], fulcrum.MAX_BODIES)?
+    expect_state(row[8] >= 0.0 && row[15] >= row[8] && row[15] <= 1.0e60)?
+    fulcrum.SensorLog {
+        on: count(row[7], 1)? == 1, value: row[8], peak: row[15], trips: count(row[9], most)?,
+        rose: count(row[10], most)?, fell: count(row[11], most)?, held: count(row[12], most)?,
+        streak: count(row[13], most)?, body: if body == 0 { .None } else { .Some(body) },
+    }
+}
+
+priv fn read_watch(row: [f64]) -> fulcrum.Watch fails { Rejection } {
+    let target = count(row[1], fulcrum.MAX_BODIES)?
+    let body: Option<u64> = if target == 0 { .None } else { .Some(target) }
+    let (a, b) = (fulcrum.xy(row[2], row[3]), fulcrum.xy(row[4], row[5]))
+    match count(row[0], 5)? {
+        1 => .Zone { body, at: a, size: b },
+        2 => .Beam { body, from: a, to: b, side: fulcrum.Side.from_sign(row[6]) ?? fail .State },
+        3 => .Limit { link: if target == 0 { fail .State } else { target - 1 }, high: a.x, low: a.y },
+        4 => .Timer {
+            first: count(a.x, fulcrum.LONGEST_TIMER)?, period: count(a.y, fulcrum.LONGEST_TIMER)?,
+            width: count(b.x, fulcrum.LONGEST_TIMER)?,
+        },
+        5 => .Button { key: count(a.x, fulcrum.MAX_KEYS)?, held: count(row[6], 1)? == 1 },
+        _ => fail .State,
+    }
+}
+
+priv fn read_sensor(row: [f64], mut w: fulcrum.World) fails { Rejection } {
+    let sensor = fulcrum.Sensor { watch: read_watch(row)?, log: read_log(row)? }
+    for i in 0..16 { expect_state(sensor_row(sensor)[i] == row[i])? }
+    let l = sensor.log
+    let bound = fulcrum.MAX_BODIES + (if w.flight is .Some(_) { 2 * fulcrum.MAX_IMPACTS } else { 0 })
+    expect_state(l.trips <= bound * w.tick && l.rose <= w.tick && l.fell <= w.tick && l.held <= w.tick)?
+    expect_state(l.streak <= l.held && l.on == (l.streak > 0) && (l.body ?? 0) < w.bodies.len())?
+    expect_state((l.rose == 0) == (l.trips == 0) && (l.held == 0) == (l.trips == 0))?
+    if sensor.watch is .Button { .. } {
+        expect_state(fulcrum.bit(l.on) == l.value && l.trips <= l.held && l.peak <= 1.0)?
+    }
+    let fulcrum.Sensor { watch, log } = move sensor
+    let index = w.add_sensor(watch) catch { _ => fail .State }
+    w.sensors[index].log = move log
+}
+
+priv fn relay_row(r: fulcrum.Relay) -> [f64; 13] {
+    let (kind, target, a, b): (f64, u64, fulcrum.Vec2, fulcrum.Vec2) = match r.action {
+        .Drive { pin, off, on } =>
+            (1.0, pin + 1, fulcrum.xy(off.speed, off.torque), fulcrum.xy(on.speed, on.torque)),
+        .Jet { body, mount, force } => (2.0, body, mount, force),
+        .Kick { body, mount, impulse } => (3.0, body, mount, impulse),
+    }
+    let (mode, arg) = r.trigger.code()
+    let l = r.log
+    [
+        kind, (r.source + 1).to_f64(), target.to_f64(), mode.to_f64(), arg.to_f64(), a.x, a.y, b.x, b.y,
+        fulcrum.bit(l.on), l.since.to_f64(), l.rises.to_f64(), l.applied.to_f64(),
+    ]
+}
+
+pub fn read_relay_log(row: [f64]) -> fulcrum.RelayLog fails { Rejection } {
+    let most: u64 = 1 << 53
+    fulcrum.RelayLog {
+        on: count(row[9], 1)? == 1, since: count(row[10], most)?, rises: count(row[11], most)?,
+        applied: count(row[12], most)?,
+    }
+}
+
+priv fn read_relay(row: [f64], mut w: fulcrum.World) fails { Rejection } {
+    let source = count(row[1], fulcrum.MAX_SENSORS)?
+    let target = count(row[2], fulcrum.MAX_BODIES)?
+    let trigger = fulcrum.Trigger.from_code(count(row[3], 9)?, count(row[4], fulcrum.LONGEST_TIMER)?) ?? fail .State
+    let verb = match count(row[0], 3)? { 1 => "relay", 2 => "jet", 3 => "kick", _ => fail .State }
+    let action = fulcrum.Action.new(verb, target, fulcrum.xy(row[5], row[6]), fulcrum.xy(row[7], row[8])) ?? fail .State
+    let log = read_relay_log(row)?
+    expect_state(source > 0 && log.since <= w.tick && log.rises <= w.tick && log.applied <= w.tick)?
+    expect_state((log.since == 0) == (log.rises == 0) && !(log.on && log.since == 0))?
+    if action is .Kick { .. } { expect_state(log.applied <= log.rises)? }
+    let _ = w.add_relay(fulcrum.Relay { source: source - 1, trigger, action, log }) catch { _ => fail .State }
+}

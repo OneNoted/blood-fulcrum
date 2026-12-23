@@ -1,0 +1,162 @@
+namespace fulcrum
+
+pub fn Job.flaw_of(job: Job, extra: str) -> Option<Problem> {
+    let draft = job.clone()
+    match (try draft.extend(extra)) {
+        .Ok(_) => .None,
+        .Err(fault) => .Some(fault.problem),
+    }
+}
+
+priv fn order_flaw(source: str) -> Option<Problem> {
+    match (try read_order(source)) {
+        .Ok(_) => .None,
+        .Err(fault) => .Some(fault.problem),
+    }
+}
+
+priv fn verdict(a: Attempt) -> (Option<Outcome>, u64, u64) { (a.trial.outcome, a.trial.tick, a.award().stars) }
+
+test "a fresh sheet and a separate build reproduce a timed interception on the last tick" {
+    let job = read_order("fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\ntimer 1 200 1\nbeam 1 2 -1 2 1 -1\norder 1 121 6 4 121\nallow kick\ntrip 2 1\nbuild\n")?
+    assert job.order.supply.bodies == 2 && job.order.supply.sensors == 2 && job.order.spent == 0
+    job.extend("kick 1 1 1 0 0 0 2 0\n")?
+    assert job.order.spent == 4
+    let a = judge(move job)
+    assert verdict(a) == (.Some(.Delivered), 121, 3) && a.trial.splits == [121] && a.award().score == 1166
+    assert close(a.world.bodies[1].at.x, 2.0)
+}
+
+test "an occupied zone has to stay occupied for a whole stage after the previous target" {
+    let a = judge(read_order("fulcrum 1 0\ngravity 0 0\ndisc 0 0 1 1 0 0\ntimer 4 8 1\nzone 1 0 0 1 1\norder 1 9 2 0 6\nallow ground\ntrip 1 1\nhold 2 3\nbuild")?)
+    assert verdict(a) == (.Some(.Delivered), 7, 2) && a.trial.splits == [4, 7]
+}
+
+test "trips before the current stage and broken holds do not count" {
+    let a = judge(read_order("fulcrum 1 0\ntimer 1 3 2\ntimer 6 15 1\norder 1 15 3 1 10\nallow disc\ntrip 2 1\ntrip 1 2\nhold 1 3\nbuild")?)
+    assert verdict(a) == (.Some(.Expired), 15, 0) && a.trial.splits == [6, 10]
+    assert a.trial.progress == 0 && a.award().score == 0
+}
+
+test "a forbidden switch wins a tie with both a goal and the deadline" {
+    let a = judge(read_order("fulcrum 1 0\ntimer 3 10 1\ntimer 3 13 1\norder 1 3 4 4 3\nallow box\ntrip 1 1\navoid 2\nbuild")?)
+    assert verdict(a) == (.Some(.Tripped(1)), 3, 0) && a.trial.splits.is_empty()
+}
+
+test "a beam counts simultaneous crossings for a single stage but does not advance two" {
+    let a = judge(read_order("fulcrum 1 0\ngravity 0 0\ndisc -1 1 .1 1 0 0\ndisc -1 2 .1 1 0 0\nvelocity 1 1 0 0\nvelocity 2 1 0 0\nbeam 0 0 0 0 3 0\norder 1 150 3 3 140\nallow box disc\ntrip 1 2\ntrip 1 1\nbuild")?)
+    assert a.trial.outcome == .Some(.Expired) && a.trial.splits == [120]
+}
+
+test "kit rules protect provided parts and circuits without losing the previous edit" {
+    let job = read_order("fulcrum 1 12\ntimer 4 10 1\nrelay 1 1 1 0 0 0 2 20\norder 1 20 4 2 5\nallow ground box timer\ntrip 1 1\nbuild\nbox 8 0 1 1 0 0 .1 .1")?
+    assert job.order.spent == 2
+    assert job.flaw_of("gravity 0 0") == .Some(.Locked)
+    assert job.flaw_of("velocity 1 0 5 0") == .Some(.Locked)
+    assert job.flaw_of("disc 0 4 1 1 0 .3") == .Some(.Locked)
+    assert job.flaw_of("pose 1 2 0 0") == .Some(.Locked)
+    assert job.flaw_of("unlink 1") == .Some(.Locked)
+    assert job.flaw_of("discard 1") == .Some(.Locked)
+    assert job.flaw_of("unwire 1") == .Some(.Locked)
+    assert job.flaw_of("erase 2\ndrive 1 3 2") == .Some(.Locked)
+    assert job.world.bodies.len() == 3 && job.world.relays.len() == 1 && job.order.spent == 2
+    assert job.flaw_of("box 6 0 1 1 0 1 .1 .1") == .Some(.Budget)
+    assert job.world.bodies.len() == 3
+    job.extend("pose 2 7 0 20\nerase 2\ntimer 1 10 2")?
+    assert job.world.bodies.len() == 2 && job.world.sensors.len() == 2 && job.order.spent == 1
+}
+
+test "working stock and power limits survive revision commands" {
+    let job = read_order("fulcrum 1 0\ntimer 2 3 1\norder 1 60 15 12 30\nallow ground pin drive jet\ntrip 1 2\nbuild\nbox 0 0 1 1 0 0 .1 0")?
+    assert job.flaw_of("density 1 2") == .Some(.Locked)
+    assert job.flaw_of("reshape 1 1 1 2 .1 0") == .Some(.Locked)
+    assert job.flaw_of("reshape 1 10 1 0 .1 0") == .Some(.Oversized)
+    assert job.flaw_of("adddisc 1 3 0 1 0 0 0") == .Some(.Locked)
+    assert job.flaw_of("duplicate 1 5 5") == .Some(.Locked)
+}
+
+test "the catalogue charges for additions still present and bounds actuators" {
+    let job = read_order("fulcrum 1 0\ndisc 0 0 1 1 0 0\npin 0 1 0 0\ntimer 2 3 1\norder 1 60 20 12 30\nallow relay drive jet kick timer pin box\ntrip 1 2\nbuild\ndrive 1 -6 15\nbox 4 0 1 1 0 1 .1 0\npin 0 2 4 0\ntimer 3 4 2\nkick 1 2 1 0 0 0 1 1")?
+    assert job.order.spent == 14
+    assert job.flaw_of("editkick 1 1 2 1 0 0 0 11 11") == .Some(.Oversized)
+    assert job.flaw_of("drive 1 13 16") == .Some(.Oversized)
+    assert job.flaw_of("jet 1 2 1 0 4 0 1 1") == .Some(.Oversized)
+    job.extend("erase 2")?
+    assert job.order.spent == 5 && job.world.links.len() == 1 && job.world.relays.len() == 0
+}
+
+test "new colliding shapes cannot start a scored test deeply interpenetrating" {
+    let job = read_order("fulcrum 1 0\ndisc 0 1 1 1 0 0\ntimer 5 10 1\norder 1 20 2 2 10\nallow ground\ntrip 1 1\nbuild\nbox 0 0 3 1 0 0 0 0")?
+    assert verdict(judge(job.clone())) == (.Some(.Obstructed(1)), 0, 0)
+    job.extend("pose 2 0 -.5 0")?
+    assert judge(move job).trial.outcome == .Some(.Delivered)
+}
+
+test "malformed and contradictory sheets are located" {
+    assert order_flaw("fulcrum 1 12\n") == .Some(.Terms)
+    assert order_flaw("fulcrum 1 0\norder 1 0 2 1 1") == .Some(.Terms)
+    assert order_flaw("fulcrum 1 0\norder 1 100 2 3 1") == .Some(.Terms)
+    assert order_flaw("fulcrum 1 0\norder 1 100 2 1 1\nallow erase") == .Some(.Locked)
+    assert order_flaw("fulcrum 1 0\norder 1 100 2 1 1\nallow box\ntrip 1 1") == .Some(.Goal)
+    assert order_flaw("fulcrum 1 0\ntimer 5 10 1\norder 1 100 2 1 1\nallow box\ntrip 1 1\navoid 1\nbuild") == .Some(.Goal)
+    assert (try read_order("fulcrum 1 0\ntimer 5 10 1\norder 1 100 2 1 1\nallow box\ntrip 1 1\nbuild\n  pose 3 0 0 0")) is .Err(fault) &&
+        fault == Fault { line: 7, column: 3, problem: .Locked }
+}
+
+test "a strained link can be corrected before starting a fresh run" {
+    let job = read_order("fulcrum 1 0\ndisc 0 0 .4 1 0 0\ntimer 1 10 1\norder 1 10 8 3 2\nallow rod spring\ntrip 1 1\nbuild\nrod 0 1 0 2 0 0 .1")?
+    assert job.order.flaw(job.world) == .Some(.Strained(0))
+    assert job.flaw_of("tension 1 2 0 0\nspring 0 1 1 0 0 0 1 251 2") == .Some(.Oversized)
+    assert job.order.flaw(job.world) == .Some(.Strained(0))
+    job.extend("tension 1 2 0 0")?
+    assert judge(move job).award().stars == 3
+}
+
+test "a trial never accepts skipped ticks or changes after delivery" {
+    let job = read_order("fulcrum 1 0\ntimer 1 2 1\norder 1 10 1 1 1\nallow timer\ntrip 1 1\nbuild")?
+    let a = job.clone().start()
+    a.solver.tick(mut a.world)
+    a.trial.observe(a.world, a.order)
+    a.solver.tick(mut a.world)
+    a.trial.observe(a.world, a.order)
+    assert verdict(a) == (.Some(.Delivered), 1, 3)
+    let late = Trial {}
+    late.observe(a.world, a.order)
+    assert late.outcome == .Some(.Overloaded) && late.award(a.order) == Award {}
+    job.world.tick = 1
+    assert job.flaw_of("timer 3 4 1") == .Some(.Terms)
+}
+
+test "CRLF input preserves byte offsets, stage order and bounded counts" {
+    let source = "fulcrum 1 0\r\ntimer 1 6 1\r\n order 1 10 2 1 1\r\nallow timer\r\ntrip 1 1\r\n build\r\ntimer 2 5 1"
+    let order = read_order(source)?.order
+    assert order.spent == 1 && source[..order.terms_at] == "fulcrum 1 0\r\ntimer 1 6 1\r\n"
+    assert source[order.build_at..] == "timer 2 5 1"
+    assert order_flaw("fulcrum 1 0\ntimer 1 5 1\norder 1 120 2 2 3\nallow disc\ntrip 1 1\ntrip 1 1\ntrip 1 1\ntrip 1 1\ntrip 1 1\ntrip 1 1\ntrip 1 1\ntrip 1 1\ntrip 1 1\nbuild") == .Some(.Goal)
+    assert order_flaw("fulcrum 1 12\norder 1 120 2 2 3\nallow disc\nbuild") == .Some(.Terms)
+    assert order_flaw("fulcrum 1 0\ntimer 1 5 1\norder 1 120 2 2 3\nallow disc\nhold 1 121\nbuild") == .Some(.Goal)
+    assert order_flaw("fulcrum 1 0\ntimer 1 5 1\norder 1 120 2 2 3\nallow disc\ntrip 1 1\nbuild\nfulcrum 1 2") == .Some(.Header)
+}
+
+test "terms broken after reading cannot reach the score" {
+    let a = read_order("fulcrum 1 0\ntimer 1 2 1\norder 1 5 1 1 1\nallow timer\ntrip 1 1\nbuild")?.start()
+    a.order.budget = 0
+    a.tick()
+    assert a.trial.outcome == .Some(.Overloaded)
+}
+
+test "an entry may change spacing and construction but not the terms" {
+    let template = "fulcrum 1 0\ntimer 1 10 1\norder 1 100 2 2 30\nallow ground\ntrip 1 1\nbuild\n"
+    let entry = " \nfulcrum   1 0\r\n timer 1 10 1\r\norder\t1 100 2 2 30\nallow ground\r\ntrip 1 1\r\nbuild\nbox 1 2 1 1 0 0 0 0"
+    assert read_same_order(template, entry)?.order.spent == 2 && read_same_order(entry, template)?.order.spent == 0
+    for (from, to) in [("100 2", "101 2"), ("ground", "ground box"), ("timer 1", "timer 3"), ("trip", "hold")] {
+        assert (try read_same_order(template, template.replace(from, to))) is .Err(fault) && fault.problem == .Changed
+    }
+    assert (try read_same_order(template, "${template}discard 1")) is .Err(fault) && fault.problem == .Locked
+    assert (try read_same_order("", "")) is .Err(_)
+}
+
+test "stock items are known by the verbs of a plan" {
+    for name in ["ground", "disc", "kick", "timer"] { assert Item.parse(name)?.price() > 0 }
+    assert (try Item.parse("pose")) is .Err(_)
+}

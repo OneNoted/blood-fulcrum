@@ -1,0 +1,55 @@
+namespace fulcrum
+
+priv fn part_hit(path: Trajectory, waypoint: u64) -> Option<u64> {
+    if path.waypoints[waypoint].hit is .Some(hit) { .Some(hit.part) } else { .None }
+}
+
+test "a preview preserves the original state and contains each bend of the chosen path" {
+    let w = passage()?
+    w.flight = .None
+    w.bodies[1].v = xy(0.0, 0.0)
+    let track = w.forecast(1, xy(96.0, 0.0), 0.0, 1)?
+    assert !track.full && track.waypoints.len() == 5 && track.hits() == 3
+    assert near(track.waypoints[0].at, xy(0.0, 0.0)) && track.waypoints[0].when == 0.0
+    assert near(track.waypoints[1].at, xy(0.12, 0.0)) && part_hit(track, 1) == .Some(1)
+    assert close(track.waypoints[2].when, 0.45) && part_hit(track, 2) == .Some(2)
+    assert near(track.waypoints[4].at, xy(-0.08, 0.0)) && close(track.waypoints[4].when, 1.0)
+    assert w.tick == 0 && w.flight is .None && near(w.bodies[1].v, xy(0.0, 0.0))
+}
+
+test "a preview from the second body uses the correct side of the impact" {
+    let w = Demo.Exchange.machine()?
+    let track = w.forecast(2, xy(-2.0, 0.0), 0.0, 120)?
+    assert track.hits() == 1
+    let sample = track.waypoints[30]
+    assert close(sample.when, 60.0) && part_hit(track, 30) == .Some(0)
+    assert close(sample.at.x, 1.0)
+    assert near(track.waypoints[track.waypoints.len() - 1].at, xy(2.0, 0.0))
+}
+
+test "a two second ballistic forecast follows the analytic path at every sample" {
+    let w = Demo.Throw.machine()?
+    let plan = w.forecast(1, xy(3.0, 7.0), 1.0, 240)?
+    assert !plan.full && plan.waypoints.len() == 121 && plan.hits() == 0
+    for p in plan.waypoints {
+        let t = p.when / 120.0
+        assert near(p.at, xy(-4.0 + 3.0 * t, 3.0 + 7.0 * t - 4.905 * t * t))
+    }
+}
+
+test "dense trajectories stop at a complete record with explicit truncation" {
+    let w = passage()?
+    let path = w.forecast(1, xy(96.0, 0.0), 0.0, 240)?
+    assert path.full && path.waypoints.len() == 256 && path.waypoints[255].when < 240.0
+    for i in 1..path.waypoints.len() { assert path.waypoints[i].when >= path.waypoints[i - 1].when }
+}
+
+test "only a free disc within the speed and time limits can be aimed" {
+    let held = Demo.Pendulum.machine()?
+    assert (try held.forecast(1, xy(1.0, 1.0), 0.0, 60)) is .Err(.Target)
+    let w = Demo.Bounce.machine()?
+    assert (try w.forecast(1, xy(1.0, 1.0), 0.0, 60)) is .Err(.Target)
+    assert (try w.forecast(2, xy(1.0, 1.0), 0.0, LONGEST_FORECAST + 1)) is .Err(.Setting)
+    assert (try w.forecast(2, xy(101.0, 1.0), 0.0, 60)) is .Err(.Setting)
+    assert (try w.forecast(2, xy(1.0, std.f64.NAN), 0.0, 60)) is .Err(.Setting)
+}

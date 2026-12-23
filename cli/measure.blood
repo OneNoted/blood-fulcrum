@@ -1,0 +1,170 @@
+namespace fulcrum.cli
+
+@derive(Copy, std.Json)
+priv struct Setting {
+    ticks: u64
+    speed: f64
+    torque: f64
+}
+
+@derive(std.Json)
+priv struct Cycle {
+    pin: u64
+    settings: Vec<Setting>
+    phases: Vec<fulcrum.Reading>
+    summary: fulcrum.Reading
+}
+
+pub fn measure_shaft(
+    move w: fulcrum.World,
+    pin: u64,
+    phases: Vec<f64>,
+    format: Format,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    if pin == 0 || pin > w.links.len() || !w.links[pin - 1].is_pin() { fail refuse("choose a pin on this machine") }
+    let link = pin - 1
+    if w.is_switched(link, .None) { fail refuse("disconnect the relay before driving this pin") }
+    let cycle = Cycle { pin, settings: read_settings(phases)?, phases: [], summary: fulcrum.Meter {}.reading() }
+    let s = fulcrum.Solver.new()
+    let total = fulcrum.Meter {}
+    if format is .Csv { out.write_str("tick,phase,target,speed,torque,power,limited\n")? }
+    for k in 0..cycle.settings.len() {
+        let Setting { ticks, speed, torque } = cycle.settings[k]
+        w.drive(link, fulcrum.Motor { speed, torque }) catch { _ => fail refuse("the pin cannot be driven") }
+        let meter = fulcrum.Meter {}
+        for _ in 0..ticks {
+            let before = w.rate(link)
+            s.tick(mut w)
+            let shaft = s.shaft(w, link, before)
+            total.observe(shaft)
+            meter.observe(shaft)
+            if format is .Csv {
+                out.write_str("${w.tick},${k + 1},${shaft.target},${shaft.speed},${shaft.torque},${shaft.power},${flag(shaft.limited)}\n")?
+            }
+        }
+        cycle.phases.push(meter.reading())
+    }
+    cycle.summary = total.reading()
+    match format {
+        .Csv => {},
+        .Json => out.write_str("${std.json.encode(cycle)}\n")?,
+        .Text => out.write_str(cycle.describe())?,
+    }
+}
+
+priv fn read_settings(phases: Vec<f64>) -> Vec<Setting> fails { Refused } {
+    let settings: Vec<Setting> = []
+    let total: u64 = 0
+    if phases.is_empty() || phases.len() % 3 != 0 { fail refuse("give each phase as TICKS SPEED TORQUE") }
+    for i in 0..phases.len() / 3 {
+        let (length, speed, torque) = (phases[3 * i], phases[3 * i + 1], phases[3 * i + 2])
+        let ticks = length.to_u64()
+        total += std.num.min(ticks, fulcrum.LONGEST_RUN + 1)
+        if ticks == 0 || ticks.to_f64() != length || total > fulcrum.LONGEST_RUN {
+            fail refuse("use 1 to ${fulcrum.LONGEST_RUN} whole ticks in total")
+        }
+        if !fulcrum.within(speed, 1.0e5) || !(torque >= 0.0 && torque <= 1.0e5) {
+            fail refuse("use a speed within 100000 rad/s and a torque from 0 to 100000 N·m")
+        }
+        settings.push(Setting { ticks, speed, torque })
+    }
+    settings
+}
+
+priv fn Cycle.describe(c: Cycle) -> str {
+    let text = "Pin ${c.pin}"
+    for i in 0..c.phases.len() {
+        let Setting { speed, torque, .. } = c.settings[i]
+        text.push("\n\nPhase ${i + 1}   target ${round(speed)} rad/s   cap ${round(torque)} N·m\n${describe_reading(c.phases[i])}")
+    }
+    if c.phases.len() > 1 { text.push("\n\nTotal\n${describe_reading(c.summary)}") }
+    text.push("\n")
+    text
+}
+
+priv fn describe_reading(r: fulcrum.Reading) -> str {
+    let text = "  ${r.ticks} ticks   ${round(r.turns)} turns   ${round(r.final_speed)} rad/s"
+    text.push("\n  ${round(r.supplied)} J supplied   ${round(r.absorbed)} J absorbed   peak ${round(r.peak_power)} W")
+    text.push("\n  ${r.limited} ticks at cap   rms error ${round(r.rms_error)} rad/s")
+    text
+}
+
+pub fn flag(on: bool) -> u64 { if on { 1 } else { 0 } }
+
+pub fn record_signal(
+    move w: fulcrum.World,
+    signal: fulcrum.Signal,
+    id: u64,
+    ticks: u64,
+    stride: u64,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    if stride == 0 { fail refuse("the stride must be positive") }
+    let s = fulcrum.Solver.new()
+    out.write_str("tick,time,value\n")?
+    while true {
+        let value = w.measure(s, signal, id) catch { _ => fail refuse("this machine has no such part to measure: $id") }
+        out.write_str("${w.tick},${w.seconds()},$value\n")?
+        if w.tick >= ticks { break }
+        s.advance(mut w, std.num.min(stride, ticks - w.tick))
+    }
+}
+
+pub fn list_events(
+    move w: fulcrum.World,
+    ticks: u64,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    if w.sensors.is_empty() { fail refuse("choose a machine with sensors") }
+    let s = fulcrum.Solver.new()
+    out.write_str("tick,time,source,id,high,reading,total,body\n")?
+    for _ in 0..ticks {
+        s.tick(mut w)
+        for e in w.edges() {
+            let origin = if e.origin is .Sensor { "sensor" } else { "relay" }
+            out.write_str("${w.tick},${w.seconds()},$origin,${e.id},${flag(e.high)},${e.value},${e.total},${e.body ?? 0}\n")?
+        }
+    }
+}
+
+pub fn list_impacts(
+    move w: fulcrum.World,
+    ticks: u64,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    if w.flight is .None { fail refuse("choose a plan with 'flight 1'") }
+    let s = fulcrum.Solver.new()
+    out.write_str("tick,time,fraction,left,right,x,y,nx,ny,push,slide,stalled\n")?
+    for step in 0..ticks {
+        s.tick(mut w)
+        for hit in s.impacts {
+            let time = (step.to_f64() + hit.fraction) * fulcrum.DT
+            let fulcrum.Vec2 { x, y } = hit.point
+            let n = hit.normal
+            out.write_str("${w.tick},$time,${hit.fraction},${hit.left + 1},${hit.right + 1},$x,$y,${n.x},${n.y},${hit.push},${hit.slide},${flag(s.stalled)}\n")?
+        }
+    }
+}
+
+pub fn predict(
+    w: fulcrum.World,
+    body: u64,
+    v: fulcrum.Vec2,
+    spin: f64,
+    ticks: u64,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    let path = w.forecast(body, v, spin, ticks) catch {
+        _ => fail refuse("choose a free disc, a velocity and spin within 100 and 1 to ${fulcrum.LONGEST_FORECAST} ticks"),
+    }
+    out.write_str("time,x,y,part,contact_x,contact_y,push\n")?
+    for p in path.waypoints {
+        out.write_str("${p.when * fulcrum.DT},${p.at.x},${p.at.y}")?
+        if p.hit is .Some(hit) {
+            out.write_str(",${hit.part + 1},${hit.point.x},${hit.point.y},${hit.push}\n")?
+        } else {
+            out.write_str(",,,,\n")?
+        }
+    }
+}
