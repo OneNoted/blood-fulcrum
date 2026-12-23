@@ -1,4 +1,5 @@
 Package {
     name: "fulcrum"
+    version: "0.10.0"
     caps: []
 }
