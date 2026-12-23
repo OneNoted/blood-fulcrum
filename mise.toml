@@ -1,126 +1,18 @@
 [tasks.check]
 run = "blood check"
 
+[tasks.lint]
+run = "blood lint"
+
 [tasks.test]
-depends = ["check"]
 run = "blood test"
 
-[tasks.run]
-run = "blood run --"
-
-[tasks.test-geometry]
-run = "python3 tools/geometry.py"
-
-[tasks.test-impacts]
-run = "python3 tools/strike.py"
-
-[tasks.test-world]
-run = "python3 tools/world.py"
-
-[tasks.test-links]
-run = "python3 tools/linkage.py"
-
-[tasks.test-drives]
-run = "python3 tools/drives.py"
-
-[tasks.test-dyno]
-run = "python3 tools/dynamometer.py"
+[tasks.build]
+run = "blood build -o build/fulcrum"
 
 [tasks.wasm]
-run = [
-    "mkdir -p build",
-    "blood build -o build/fulcrum",
-    "blood build fulcrum --target wasm32-unknown-unknown --emit cdylib -o build/fulcrum.wasm",
-]
-
-[tasks.differential]
-depends = ["wasm"]
-run = "node tools/differential.mjs"
-
-[tasks.test-plans]
-depends = ["wasm"]
-run = "node tools/plans.mjs"
-
-[tasks.test-revisions]
-depends = ["wasm"]
-run = "node tools/revisions.mjs"
-
-[tasks.test-hand]
-depends = ["wasm"]
-run = "node tools/hand.mjs"
-
-[tasks.test-scope]
-depends = ["wasm"]
-run = "node tools/scope.mjs"
+run = "blood build fulcrum.wasm --target wasm32-unknown-unknown --emit cdylib -o build/fulcrum.wasm"
 
 [tasks.workshop]
 depends = ["wasm"]
-run = "node tools/workshop.mjs"
-
-[tasks.test-workshop]
-depends = ["workshop"]
-run = "node tools/workshop-test.mjs"
-
-[tasks.test-instruments]
-depends = ["wasm"]
-run = "node tools/instrument-test.mjs"
-
-[tasks.test-relays]
-depends = ["wasm"]
-run = "node tools/relay-test.mjs"
-
-[tasks.test-circuit]
-depends = ["workshop"]
-run = "node tools/circuit-test.mjs"
-
-[tasks.test-orders]
-depends = ["wasm"]
-run = "node tools/order-test.mjs"
-
-[tasks.test-order-frame]
-depends = ["wasm"]
-run = "node tools/order-frame.mjs"
-
-[tasks.test-jobs]
-depends = ["workshop"]
-run = "node tools/job-test.mjs"
-
-[tasks.test-sweeps]
-depends = ["wasm"]
-run = "node tools/sweep-test.mjs"
-
-[tasks.test-flight]
-depends = ["wasm"]
-run = "node tools/flight-test.mjs"
-
-[tasks.test-shots]
-depends = ["workshop"]
-run = "node tools/shot-test.mjs"
-
-[tasks.test-buttons]
-depends = ["wasm"]
-run = "node tools/button-test.mjs"
-
-[tasks.test-arcade]
-depends = ["wasm"]
-run = "node tools/arcade-test.mjs"
-
-[tasks.test-cabinet]
-depends = ["workshop"]
-run = "node tools/cabinet-test.mjs"
-
-[tasks.test-pickup]
-depends = ["wasm"]
-run = "node tools/pickup-test.mjs"
-
-[tasks.test-mixer]
-depends = ["wasm"]
-run = "node tools/mixer-test.mjs"
-
-[tasks.test-audio]
-depends = ["workshop"]
-run = "node tools/audio-test.mjs"
-
-[tasks.test-score-audio]
-depends = ["wasm"]
-run = "node tools/score-audio-test.mjs"
+run = "blood run fulcrum.web.main"
