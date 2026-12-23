@@ -1,189 +1,104 @@
 # Fulcrum
 
-A two-dimensional rigid body engine and mechanics workshop written in Blood. Roll a wheel down a ramp, knock apart a rack of balls or measure the impulse on a tilted beam. Run repeatable experiments at 120 Hz and export the flight of each part.
+[![CI](https://github.com/OneNoted/blood-fulcrum/actions/workflows/ci.yml/badge.svg)](https://github.com/OneNoted/blood-fulcrum/actions/workflows/ci.yml)
 
-## Open the interactive workshop
+Fulcrum is a 2D rigid-body physics engine with a drawing board in the browser: build machines from gears, springs and motors, run them and pull on them while they move.
 
-![A geared feed driving a spring-loaded carriage beside the live motor gauge and motion recorder](docs/bench.png)
+[Try it live](https://onenoted.github.io/blood-fulcrum/) · [Guides](docs/README.md) · [Releases](https://github.com/OneNoted/blood-fulcrum/releases)
 
-After the [initial setup](#build), use `mise run workshop`. Open `build/fulcrum.html` directly in a browser. The page works offline as a single file.
+[![The workshop with a geared machine on graph paper, a dial for the motor and a graph of the sliding block](site/assets/workshop.webp)](https://onenoted.github.io/blood-fulcrum/workshop/)
 
-Click the machine name for the library or **+** to draw a new assembly. Drag a running part to pull it, change a drive in the inspector or scrub back through the live trace. **Plan** opens portable text designs. See [the bench guide](docs/workshop.md) for construction, controls, measurements and file exchange.
+## What you can do with it
 
-Choose **High speed → Bank shot** in the library and press **A**. Aim a disc, [preview its rebounds](docs/workshop.md#aim-a-disc) and inspect the impact times after launch.
+- **Build a machine** in the [workshop](https://onenoted.github.io/blood-fulcrum/workshop/). Draw discs and boxes, join them with rods, springs, cables, slides and gears, and press Space. Drag a moving part to pull on it, or drag the graph to go back in time. [Guide](docs/workshop.md)
+- **Solve ten puzzles.** Each has a goal, a budget and a tray of parts. Press O in the workshop, or [start with the first](https://onenoted.github.io/blood-fulcrum/workshop/#order=parcel). [Guide](docs/orders.md)
+- **Play eight games** with real momentum in the [arcade](https://onenoted.github.io/blood-fulcrum/arcade/), and make your own from any machine. [Guide](docs/arcade.md)
+- **Measure things** on the command line: positions, forces, energy, motor work, impacts and even sound, as tables, JSON, CSV or WAV. [Guide](docs/command-line.md)
+- **Use the engine** in [a Blood program](docs/engine.md) or, as WebAssembly without imports, [in JavaScript](docs/wasm.md).
 
-Press **Y** for the [arcade](docs/arcade.md). Steer a four-jet craft through a narrow hatch, brake a crank press or balance a roller on a tilting beam. Rewind a few ticks to change a move or send a replay to a friend.
+## Install
 
-Press **O** for the [job board](docs/orders.md). Build a bumper, swing a pendulum or automate a hoist. You can turn any instrumented machine into a new puzzle and share it as a single file.
+You need nothing for the browser version. The workshop is one file that also works offline: open it, save the page, done.
 
-Press **D** to draw a sensor and wire it to a motor, jet or kicker. Open **Automation** in the library for working examples. The [wiring guide](docs/workshop.md#wire-a-machine) walks through a reversible carriage and a spring-loaded cutout.
+For the command line, take the archive for your system from the [latest release](https://github.com/OneNoted/blood-fulcrum/releases/latest): `fulcrum-linux-x86_64.tar.gz`, `fulcrum-linux-arm64.tar.gz` or `fulcrum-macos-arm64.tar.gz`.
 
-## Build
-
-Install [Blood](https://github.com/anomalyco/blood) and, for the shortcuts in [mise.toml](mise.toml), [mise](https://mise.jdx.dev/).
-
-```sh
-mise run build
-build/fulcrum --help
-mise run test
-```
-
-For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](docs/wasm.md). The module has no imports.
-
-## Listen to the mechanism
-
-Choose **Sound → Four hammers** in the machine library. Open the speaker beside the clock and enable **Live sound**. Tap 1 through 4 to send each hammer up through a beam. Try two together, then drag the timeline back and change the rhythm. The [sound controls](docs/workshop.md#record-a-machine) let you preview and save a stereo WAV even with live sound off.
-
-Render three seconds of a motor winding up with `build/fulcrum wav drive 360 spindle.wav`. The [acoustic pickup](docs/acoustics.md) measures shaft speed, contact impulses, sliding and rolling, powered jets and circuit changes. Use `build/fulcrum listen examples/echo.fcm 2` to examine the timing of individual strikes.
-
-Save a complete arcade performance with `build/fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys`. Pick a new filename for each export.
-
-## Run a machine plan
+Or build it with [Blood](https://blood-lang.org), which needs Clang 16 or newer:
 
 ```sh
-build/fulcrum run examples/drawbridge.fcm 120
-build/fulcrum run examples/bell-crank.fcm 240
-build/fulcrum run examples/steelyard.fcm 60 --json
-build/fulcrum dyno examples/line-shaft.fcm 1 60 4 40
+curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh
+export PATH="$HOME/.blood/bin:$PATH"
+git clone https://github.com/OneNoted/blood-fulcrum
+cd blood-fulcrum
+blood build
 ```
 
-Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors. Append [revisions](docs/plans.md#revisions) to change dimensions, duplicate assemblies or move bearings.
+## A first session
 
-Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc against a fixed part or another free disc. Try `build/fulcrum impacts examples/echo.fcm 1` to see all three rebounds in one tick.
+A machine is a small text file. This one is a beam on a pin with a heavy disc on the short arm and a light one on the long arm. Save it as `lever.fcm`.
 
-Try `build/fulcrum play examples/cart.fcm examples/cart.keys`. The two [button controls](docs/controls.md) accelerate the carriage to 4 m/s, let it coast and bring it to rest in the receiving zone. Use `--csv` to see the motion at every tick.
-
-## Play an arcade machine
-
-![Eight machines on the arcade shelf, including the pendulum, shuttle and four-jet docking table](docs/arcade.png)
-
-Choose **Arcade → Punch clock**. Hold Down to run the crank, then release as the slider crosses the first gate. Tap **R** to retry. Once you get a feel for the brake, try **Last tram**. You have to supply the braking force yourself.
-
-Use **Circuit → Add button** and **Wire output** to fit controls to a machine. Choose **Make game** to set goals, limits and a three-star target. **Blank game** saves the challenge. **Save run** includes your attempt.
-
-Eight [arcade games](docs/arcade.md) pair timed goals with live buttons. Run a recorded solution with `build/fulcrum arcade games/tram.fga games/runs/tram.keys`. Verify a complete entry with `build/fulcrum referee games/tram.fga my-run.fga`. Each game includes its own mechanism and rules.
-
-## Take a work order
-
-![A player-built reduction gear passes the second of three gates in the offline job board](docs/reducer.png)
-
-Ten [design puzzles](docs/orders.md) start with a supplied machine and a limited tray of parts. Get a rolling wheel across a gap, swing a pendulum between gates or stop a press before it trips a guard.
-
-```sh
-build/fulcrum judge orders/parcel.fjo
-build/fulcrum judge orders/parcel.fjo orders/answers/parcel.txt --json
+```text
+fulcrum 1 0
+box 0 2.4 6.4 .18 0 1 0 .4
+pin 0 1 0 2.4
+adddisc 1 -1.5 2.4 .25 6 0 .5
+adddisc 1 2.7 2.4 .25 3 0 .5
 ```
 
-Append your own construction instructions below `build` or keep them in a separate text file. The judge reports each goal time, the final cost and up to three stars. To check someone else’s complete solution against the supplied machine and goals, run `build/fulcrum verify orders/parcel.fjo submission.fjo`.
+The light disc sits at 2.7 m. It would balance at 3 m. Half a second later the beam has begun to tip to the left:
 
-## Run an experiment
-
-```sh
-build/fulcrum run ramp 120
-build/fulcrum run exchange 60 --json
-build/fulcrum run bounce 400 --csv > bounce.csv
+```console
+$ ./fulcrum run lever.fcm 60
+Tick 60   0.5 s    0 contacting pairs
+1    (-0.060525, 2.398801) m    0.019816 rad    (9.5e-5, -0.004797) m/s    spin 0.079261 rad/s
+Link 1   pin 0 to 1   0.0 m   28.608839 N
+Kinetic 0.03435 J    potential 68.69402 J    spring 0.0 J
 ```
 
-| Experiment | Observation |
+Write `2,4` for `2.4` in the last line and you are shown where:
+
+```console
+$ ./fulcrum run lever.fcm 60
+error: lever.fcm:5:15: invalid decimal number
+  adddisc 1 2.7 2,4 .25 3 0 .5
+                ^
+```
+
+The puzzles and games run here too. This is the first puzzle with a solution that wins all three stars:
+
+```console
+$ ./fulcrum judge orders/parcel.fjo orders/answers/parcel.txt
+Delivered    259/390 ticks    2/4 credits
+  1   hold S1 × 120   done at tick 259
+3/3 stars    1417 points    targets 2 credits and 290 ticks
+```
+
+There are [twenty machines](examples), [ten puzzles](orders) and [eight games](games) to run, and [every instruction](docs/plans.md) is explained.
+
+## How it works
+
+The engine runs at 120 ticks per second. Each tick moves the bodies, finds the parts that touch and passes impulses through contacts and joints until the speeds agree. Fast discs can be followed from impact to impact within a tick.
+
+| Folder | What is in it |
 | --- | --- |
-| throw | A spinning disc in free fall with no floor |
-| exchange | Two masses in a 1:2 ratio exchange momentum without losing energy |
-| bounce | A sliding disc rebounds from a frictionless surface |
-| ramp | A wheel rolls down a 20° incline under gravity |
-| tower | Four boxes transmit their weight to the table |
-| rack | A cue ball breaks a triangular group on a smooth table |
-| pendulum | A bob swings from a two-metre rod |
-| cable | A loose cable catches a falling wheel |
-| spring | A damped one-kilogram mass oscillates in zero gravity |
-| chain | Five hinged links hang from a cable |
-| bridge | A rolling load strikes seven suspended planks |
-| drive | A limited motor brings a flywheel up to speed |
-| gears | A smaller wheel drives a two-to-one reduction pair |
-| press | A rotating crank sends a ram down a horizontal guide |
-| eccentric | An unbalanced rotor carries a heavy rim weight |
-| turnstile | A four-arm paddle strikes a column of falling balls |
+| [engine/](engine) | The physics, sensors and relays, plan reader, puzzles, games and sound |
+| [cli/](cli) | The command line |
+| [wasm/](wasm) | The engine as a WebAssembly library with 42 calls |
+| [web/](web) | The workshop, and the Blood program that packs it into one file |
+| [site/](site) | The landing page |
 
-Give a count from 0 to 14400 ticks. The default table and JSON describe the end of the run. CSV includes initial positions and one row per body per tick, with angles in radians. JSON lists the bodies in ID order starting at one.
+If you read Blood, start with [world.blood](engine/physics/world.blood) and [solver.blood](engine/physics/solver.blood). The engine declares no capabilities, so the compiler guarantees that it does no input or output. Joints, sensors and relays are enums that carry their own settings, and a mistake in a plan is a typed failure with a line and a column. A test with an allocation budget of zero covers the solver's inner loop. The native program and the WebAssembly give the same numbers to the last bit, which is what makes a saved game checkable: `mise run oracle` compares them.
 
-Try `build/fulcrum run bridge 175` to see the load on each pin. The JSON snapshot includes world attachment positions, residual error in metres and the force on the second body in newtons.
+[mise](https://mise.jdx.dev) runs the other tasks: `mise run test`, `mise run workshop` for the offline page and `mise run site` for the website.
 
-Try `build/fulcrum run press 130` to inspect a slider near the end of its return stroke.
+## Limits
 
-Use `build/fulcrum cast exchange 1 8 0` to measure how far the first disc can travel with the second held still. The [sweep command](docs/engine.md#predict-an-impact) accepts two independent paths and finds first contact even when they end well apart.
+- Shapes are discs and boxes, or bodies joined from them. A machine holds 48 bodies, 80 parts and 48 joints.
+- Outside continuous flight, contacts are found once per tick. A thin box can pass through another at high speed.
+- Gear teeth are drawn, not simulated. A joint keeps the ratio.
+- Blood is pre-alpha, so the language and this library will change.
 
-See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
+## More
 
-## Count crossings and detect loads
+The [guides](docs/README.md) cover everything above in detail, and the [changelog](CHANGELOG.md) says what changed.
 
-```sh
-build/fulcrum run examples/reader.fcm 120 --json
-build/fulcrum scope examples/reader.fcm trips 1 150 3
-```
-
-The [reader](examples/reader.fcm) counts three lanes with finite optical beams and an occupancy zone. Its first beam trips at 0.4, 0.75 and 1 second. A load switch can also watch any link and a timer produces periodic pulses. See [instruments](docs/plans.md#instruments) for thresholds, polarity and timing.
-
-### Wire a closed loop
-
-```sh
-build/fulcrum run examples/shuttle.fcm 361
-build/fulcrum events examples/shuttle.fcm 361
-build/fulcrum scope examples/indexer.fcm spin 2 360 4
-build/fulcrum scope examples/cutout.fcm output 1 480 6
-```
-
-The [shuttle](examples/shuttle.fcm) reverses when it crosses either beam. The [indexer](examples/indexer.fcm) follows a timer. The [cutout](examples/cutout.fcm) uses a load switch and a reset latch. [Relay circuits](docs/plans.md#relay-circuits) can switch motors, fire kickers and apply sustained forces without a host program.
-
-## Trace a signal
-
-```sh
-build/fulcrum scope examples/feed.fcm x 4 720 4 > slide.csv
-build/fulcrum scope drive power 1 240 8
-build/fulcrum scope pendulum energy 0 360 12
-```
-
-Pick a machine, measurement, subject ID, run length and optional sampling stride. Length and stride count physics ticks. The CSV includes tick zero and the exact final tick even if the last interval is short. Use ID 0 to measure the whole machine, or supply the number of a body or link. See [measurements and units](docs/wasm.md#scope). For motor work over a whole cycle use the dynamometer below.
-
-The [geared feed](examples/feed.fcm) drives a slider against a spring. The smaller disc turns twice for each stroke out and back.
-
-## Put a drive on the dynamometer
-
-```sh
-build/fulcrum dyno drive 1 240 4 5 120 0 10
-build/fulcrum dyno gears 1 65 5 20 52 0 25 --json
-build/fulcrum dyno press 1 360 3 90 --csv > press.csv
-```
-
-Pick a machine and its pin number. Enter one or more phases as triples of tick count, target speed in rad/s and maximum torque in N·m. The schedule can span two minutes. A zero speed applies the brake. A zero torque lets the shaft coast.
-
-The first run sends 20 J to a flywheel and brakes it to rest. The second stops a geared pair exactly at the end of the second phase. The press trace gives the power at each tick as the connecting rod moves through both dead centres.
-
-## Measure a contact
-
-```sh
-build/fulcrum contact box 0 0 5 1 0 disc 1 1 .75
-build/fulcrum contact box -1.5 0 4 1 0 box .5 .83 2 1 -6 --json
-build/fulcrum mass disc 0 0 .4 12.5 --json
-```
-
-Use metres with x right and y up. A disc takes its centre and radius. A box takes its centre, full width, full height and counterclockwise angle in degrees. The library uses radians. The last number for `mass` is density in kg/m². The moment of inertia uses the perpendicular axis through the shape’s centre.
-
-In the first example the wheel sinks 0.25 m into a level beam. The contact is halfway between their surfaces at (1, 0.375). To separate them, move the wheel upward by the depth. The second example produces two contacts at different depths on a tilted face. The third gives a mass of about 6.28 kg and a moment of 0.503 kg·m².
-
-## Use the library
-
-Construct a `disc(centre, radius)` or `box_shape(centre, width, height, angle)`. Supply strictly positive dimensions and an `xy(x, y)` centre. `bounds` and `overlaps` give a conservative rejection test. Use `covers` to pick a point and `collide(a, b)` to get the contact normal and up to two sites. A zero count means separated. Touching includes gaps up to 10⁻¹⁰ m from roundoff.
-
-The normal points in the direction that moves the second shape away from the first. Ties use a deterministic choice. Only the first `count` entries in `sites` are meaningful. For each point, add half the depth along the normal to reach the surface of A. Subtract the same amount to reach B. The query operates at a single instant.
-
-## Resolve a strike
-
-A body is a shape followed by density, horizontal speed, vertical speed and spin in radians per second. Density zero means a fixed support. After both bodies, supply the coefficient of restitution (0–1) and friction (zero or more).
-
-```sh
-build/fulcrum strike box 0 -1 10 2 0 0 0 0 0 disc 0 1 1 1 10 -4 0 0 .25
-build/fulcrum strike disc -1 0 1 2 4 0 0 disc 1 0 1 2 -2 0 0 1 0 --json
-```
-
-The first wheel lands on a level slab. Friction costs it 1 m/s and starts it spinning at −2 rad/s. The second strike swaps the velocities of two equal discs. The normal impulse pushes B along the normal. A positive tangential impulse pushes B 90° counterclockwise from it.
-
-Use `solid(shape, density)` to create a body. Set `v` and `spin` or call `impulse(mut body, world_point, impulse_vector)`. Call `strike(mut a, mut b, collide(left, right), material(bounce, grip))` at contact. This updates velocities only. The two normal impulses on a face are solved together. Each friction impulse stays inside its own Coulomb bound.
+If you like this, try [Rivet](https://github.com/OneNoted/blood-rivet), which models solid parts and assemblies, [Farad](https://github.com/OneNoted/blood-farad), which does for circuits what this does for machines, or [Apogee](https://github.com/OneNoted/blood-apogee), a flight game. All of them belong to a [collection of programs in Blood](https://github.com/OneNoted/blood-transfusions-boogaloo).
