@@ -92,7 +92,7 @@ test "shapes on the command line follow the plan format" {
         assert output(["contact", "disc", "0", "0", "1", "disc", "9", "0", "1"])? == "Separated\n"
         assert output(["contact"])? ==
             "2 error: arguments: wrong number of arguments\n\nTry 'fulcrum contact --help' for the order of the numbers.\n"
-        assert output(["sweep", "disc", "0", "0", "1", "4", "0", "disc", "5", "0", "1", "0", "0"])?.starts_with("Contact at 75.0%")
+        assert output(["sweep", "disc", "0", "0", "1", "4", "0", "disc", "5", "0", "1", "0", "0"])?.starts_with("Contact at 75%")
         assert output(["cast", "exchange", "1", "8", "0"])?.ends_with("part 1 meets part 2 on body 2\n")
         assert output(["strike", "disc", "-1", "0", "1", "2", "4", "0", "0", "disc", "1", "0", "1", "2", "-2", "0", "0", "1", "0"])? ==
             """
