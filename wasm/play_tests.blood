@@ -56,6 +56,21 @@ test "a card that does not match its machine is refused" {
     }
 }
 
+test "a card cannot blame or watch a sensor that is not there" {
+    let source = "fulcrum 1 0\ntimer 4 20 1\ntimer 3 20 1\norder 1 10 5 1 5\nallow timer\ntrip 1 1\navoid 2\nbuild"
+    let tampered: Vec<Vec<(u64, f64)>> = [
+        [(45, 1.0)], [(45, 1.0), (112, 2.0), (116, 6.0)], [(112, 2.0), (116, 2.0)], [(40, 1.0)], [(16, 9.0)],
+    ]
+    for cells in tampered {
+        let b = order_board(source)?
+        for (cell, value) in cells { b.card[cell] = value }
+        assert (try continue_order(mut b.data, mut b.card, 2)) is .Err(.State) && b.data[1] == 0.0
+    }
+    let b = order_board(source)?
+    let _ = continue_order(mut b.data, mut b.card, 10)?
+    assert b.card[112] == 2.0 && b.card[113] == 3.0 && b.card[116] == 2.0
+}
+
 test "a game card keeps the held keys, the spent presses and the progress" {
     let b = game_board(GAME)?
     assert b.card[14] == 2.0 && b.card[15] == 0.0 && b.tape[0] == 31 && b.tape[2] == 1 && b.tape[4] == 2

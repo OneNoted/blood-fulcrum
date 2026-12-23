@@ -116,6 +116,7 @@ priv fn read_order_terms(card: [f64], currency: fulcrum.Currency) -> fulcrum.Ord
         stock: [item for (item, number) in STOCK if card[STOCK_AT + number] != 0.0],
     }
     expect_state(terms[6] <= fulcrum.MAX_GOALS && terms[7] < terms[8])?
+    expect_state(order.guards.all({ sensor => sensor < order.supply.sensors }))?
     for i in 0..terms[6] {
         let row = card[GOALS_AT + 3 * i..GOALS_AT + 3 * i + 3]
         let sensor = count(row[0], order.supply.sensors)?
