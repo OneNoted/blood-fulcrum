@@ -15,25 +15,13 @@ pub fn list_sounds(
     mut out: std.io.StdoutWriter,
 ) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
     let s = fulcrum.Solver.new()
-    out.write_str("tick,time,sound,id,other,offset,hz,level,x,measure\n")?
+    out.write_str("tick,time,kind,id,other,offset,hz,level,x,measure\n")?
     for step in 0..ticks {
         step_with(mut s, mut w, tape, step)?
         for cue in s.listen(w) {
             let time = (step.to_f64() + cue.offset) * fulcrum.DT
-            out.write_str("${w.tick},$time,${timbre_name(cue.timbre)},${cue.id},${cue.other},${cue.offset},${cue.hz},${cue.level},${cue.x},${cue.measure}\n")?
+            out.write_str("${w.tick},$time,${name_of(cue.timbre)},${cue.id},${cue.other},${cue.offset},${cue.hz},${cue.level},${cue.x},${cue.measure}\n")?
         }
-    }
-}
-
-priv fn timbre_name(timbre: fulcrum.Timbre) -> str {
-    match timbre {
-        .Clack => "clack",
-        .Roll => "roll",
-        .Whir => "whir",
-        .Hiss => "hiss",
-        .Chime => "chime",
-        .Click => "click",
-        .Note => "note",
     }
 }
 

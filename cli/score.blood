@@ -12,7 +12,8 @@ priv struct GoalReport {
 @derive(std.Json)
 priv struct Verdict {
     result: str
-    delivered: bool
+    outcome: str
+    by: Option<u64>
     tick: u64
     deadline: u64
     spent: u64
@@ -85,19 +86,26 @@ priv fn progress(a: fulcrum.Attempt) -> str {
         (0, 0)
     }
     let award = a.award()
-    let outcome = if a.trial.outcome is .Some(end) { outcome_name(end) } else { "running" }
-    "${a.trial.splits.len()},$sensor,${a.trial.progress},$amount,$outcome,${award.stars},${award.score}"
+    "${a.trial.splits.len()},$sensor,${a.trial.progress},$amount,${outcome_name(a.trial.outcome)},${award.stars},${award.score}"
 }
 
-priv fn outcome_name(outcome: fulcrum.Outcome) -> str {
+priv fn outcome_name(outcome: Option<fulcrum.Outcome>) -> str {
     match outcome {
-        .Delivered => "delivered",
-        .Tripped(_) => "tripped",
-        .Expired => "expired",
-        .Overloaded => "overloaded",
-        .Obstructed(_) => "obstructed",
-        .Strained(_) => "strained",
-        .OutOfPresses(_) => "out-of-presses",
+        .None => "running",
+        .Some(.Delivered) => "delivered",
+        .Some(.Tripped(_)) => "tripped",
+        .Some(.Expired) => "expired",
+        .Some(.Overloaded) => "overloaded",
+        .Some(.Obstructed(_)) => "obstructed",
+        .Some(.Strained(_)) => "strained",
+        .Some(.OutOfPresses(_)) => "out-of-presses",
+    }
+}
+
+priv fn culprit(outcome: Option<fulcrum.Outcome>) -> Option<u64> {
+    match outcome {
+        .Some(.Tripped(index)) | .Some(.Obstructed(index)) | .Some(.Strained(index)) => .Some(index + 1),
+        _ => .None,
     }
 }
 
@@ -126,7 +134,7 @@ priv fn verdict(a: fulcrum.Attempt) -> Verdict {
     }
     let award = a.award()
     Verdict {
-        result: describe_outcome(a.trial.outcome), delivered: a.trial.outcome is .Some(.Delivered),
+        result: describe_outcome(a.trial.outcome), outcome: outcome_name(a.trial.outcome), by: culprit(a.trial.outcome),
         tick: a.trial.tick, deadline: a.order.deadline, spent: a.order.spent, budget: a.order.budget,
         goals: move goals, stars: award.stars, score: award.score,
     }

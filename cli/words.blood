@@ -1,0 +1,29 @@
+namespace fulcrum.cli
+
+priv const PLACES: u8 = 6
+priv const SMALLEST: f64 = 0.0000005
+
+pub fn round(value: f64) -> str {
+    let text = ""
+    std.text.push_f64_trimmed(mut text, if value.abs() < SMALLEST { 0.0 } else { value }, PLACES)
+    text
+}
+
+pub fn point(p: fulcrum.Vec2) -> str { "(${round(p.x)}, ${round(p.y)})" }
+
+pub fn motion(b: fulcrum.Body) -> str { "${point(b.v)} m/s    spin ${round(b.spin)} rad/s" }
+
+pub fn flag(on: bool) -> u64 { if on { 1 } else { 0 } }
+
+pub fn name_of<T: cli.Value + std.arena.Ordinal>(value: T) -> str {
+    let names: Vec<str> = cli.Value.choices<T>()
+    names[value.index()].clone()
+}
+
+pub fn joint_name(joint: fulcrum.Joint) -> str { name_of(fulcrum.Item.of_joint(joint)) }
+
+pub fn relay_name(action: fulcrum.Action) -> str { name_of(fulcrum.Item.of_action(action)) }
+
+pub fn sensor_name(watch: fulcrum.Watch) -> str {
+    if fulcrum.Item.of_watch(watch) is .Some(item) { name_of(item) } else { "button" }
+}

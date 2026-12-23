@@ -9,13 +9,25 @@ priv struct LinkReport {
 }
 
 @derive(std.Json)
+priv struct SensorReport {
+    kind: str
+    @std.Json(flatten: true) log: fulcrum.SensorLog
+}
+
+@derive(std.Json)
+priv struct RelayReport {
+    kind: str
+    @std.Json(flatten: true) log: fulcrum.RelayLog
+}
+
+@derive(std.Json)
 priv struct Snapshot {
     tick: u64
     time: f64
     bodies: Vec<fulcrum.Body>
     links: Vec<LinkReport>
-    sensors: Vec<fulcrum.SensorLog>
-    relays: Vec<fulcrum.RelayLog>
+    sensors: Vec<SensorReport>
+    relays: Vec<RelayReport>
     flight: Option<fulcrum.FlightLog>
     contacts: u64
     omitted: u64
@@ -57,17 +69,6 @@ priv fn write_bodies(w: fulcrum.World, mut out: std.io.StdoutWriter) needs { std
     }
 }
 
-priv fn joint_name(joint: fulcrum.Joint) -> str {
-    match joint {
-        .Pin(_) => "pin",
-        .Rod(_) => "rod",
-        .Cable(_) => "cable",
-        .Spring { .. } => "spring",
-        .Slide { .. } => "guide",
-        .Gear { .. } => "gear",
-    }
-}
-
 priv fn snapshot(w: fulcrum.World, s: fulcrum.Solver) -> Snapshot {
     let link = [
         LinkReport {
@@ -77,7 +78,8 @@ priv fn snapshot(w: fulcrum.World, s: fulcrum.Solver) -> Snapshot {
     ]
     Snapshot {
         tick: w.tick, time: w.seconds(), bodies: [w.bodies[i] for i in 1..w.bodies.len()], links: move link,
-        sensors: [sensor.log.clone() for sensor in w.sensors], relays: [relay.log for relay in w.relays],
+        sensors: [SensorReport { kind: sensor_name(x.watch), log: x.log.clone() } for x in w.sensors],
+        relays: [RelayReport { kind: relay_name(x.action), log: x.log } for x in w.relays],
         flight: w.flight, contacts: s.pairs.len(), omitted: s.omitted, totals: w.totals(),
     }
 }
@@ -103,12 +105,12 @@ priv fn describe(w: fulcrum.World, s: fulcrum.Solver) -> str {
     for i in 0..w.sensors.len() {
         let log = w.sensors[i].log
         let state = if log.on { "on" } else { "off" }
-        text.push("\nSensor ${i + 1}   $state   ${round(log.value)} now   ${log.trips} trips   ${log.held} ticks high")
+        text.push("\nSensor ${i + 1}   ${sensor_name(w.sensors[i].watch)}   $state   ${round(log.value)} now   ${log.trips} trips   ${log.held} ticks high")
     }
     for i in 0..w.relays.len() {
         let log = w.relays[i].log
         let state = if log.on { "high" } else { "low" }
-        text.push("\nRelay ${i + 1}   $state   ${log.rises} rises   ${log.applied} applications")
+        text.push("\nRelay ${i + 1}   ${relay_name(w.relays[i].action)}   $state   ${log.rises} rises   ${log.applied} applications")
     }
     let sum = w.totals()
     text.push("\nKinetic ${round(sum.kinetic)} J    potential ${round(sum.potential)} J")
@@ -116,12 +118,3 @@ priv fn describe(w: fulcrum.World, s: fulcrum.Solver) -> str {
     text.push("\n")
     text
 }
-
-pub fn round(value: f64) -> f64 {
-    let v = (value * 1.0e6).round() / 1.0e6
-    if v == 0.0 { 0.0 } else { v }
-}
-
-pub fn point(p: fulcrum.Vec2) -> str { "(${round(p.x)}, ${round(p.y)})" }
-
-pub fn motion(b: fulcrum.Body) -> str { "${point(b.v)} m/s    spin ${round(b.spin)} rad/s" }

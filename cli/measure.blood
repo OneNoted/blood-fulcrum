@@ -90,8 +90,6 @@ priv fn describe_reading(r: fulcrum.Reading) -> str {
     text
 }
 
-pub fn flag(on: bool) -> u64 { if on { 1 } else { 0 } }
-
 pub fn record_signal(
     move w: fulcrum.World,
     signal: fulcrum.Signal,
@@ -102,7 +100,7 @@ pub fn record_signal(
 ) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
     if stride == 0 { fail refuse("the stride must be positive") }
     let s = fulcrum.Solver.new()
-    out.write_str("tick,time,value\n")?
+    out.write_str("tick,time,${name_of(signal)}\n")?
     loop {
         let value = w.measure(s, signal, id) catch { _ => fail refuse("this machine has no such part to measure: $id") }
         out.write_str("${w.tick},${w.seconds()},$value\n")?
@@ -158,13 +156,14 @@ pub fn predict(
     let path = w.forecast(body, v, spin, ticks) catch {
         _ => fail refuse("choose a free disc, a velocity and spin within 100 and 1 to ${fulcrum.LONGEST_FORECAST} ticks"),
     }
-    out.write_str("time,x,y,part,contact_x,contact_y,push\n")?
+    out.write_str("time,x,y,part,contact_x,contact_y,push,full,stalled\n")?
+    let ending = "${flag(path.full)},${flag(path.stalled)}"
     for p in path.waypoints {
         out.write_str("${p.when * fulcrum.DT},${p.at.x},${p.at.y}")?
         if p.hit is .Some(hit) {
-            out.write_str(",${hit.part + 1},${hit.point.x},${hit.point.y},${hit.push}\n")?
+            out.write_str(",${hit.part + 1},${hit.point.x},${hit.point.y},${hit.push},$ending\n")?
         } else {
-            out.write_str(",,,,\n")?
+            out.write_str(",,,,,$ending\n")?
         }
     }
 }

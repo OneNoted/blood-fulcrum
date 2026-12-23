@@ -1,5 +1,7 @@
 namespace fulcrum.cli
 
+priv const WIDTH: u64 = 100
+
 pub struct Refused {
     pub why: str
 }
@@ -15,8 +17,11 @@ pub fn explain(place: str, source: str, fault: fulcrum.Fault) -> Refused {
     let lines = source.lines()
     let why = "$place: ${fault.problem.text()}"
     if fault.line <= lines.len() {
-        why.push("\n  ${lines[fault.line - 1].replace("\t", " ")}\n  ")
-        for _ in 1..fault.column { why.push(" ") }
+        let line = lines[fault.line - 1].replace("\t", " ")
+        let from = line.floor_char_boundary(fault.column - std.num.min(fault.column, WIDTH / 2))
+        let to = line.floor_char_boundary(from + WIDTH)
+        why.push("\n  ${line[from..to]}\n  ")
+        for _ in from + 1..fault.column { why.push(" ") }
         why.push("^")
     }
     refuse(move why)

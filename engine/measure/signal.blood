@@ -3,7 +3,7 @@ namespace fulcrum
 @derive(Copy, Eq)
 pub enum Subject { Machine, Body, Link, Sensor, Relay }
 
-@derive(Copy, Eq, cli.Value)
+@derive(Copy, Eq, std.arena.Ordinal, cli.Value)
 pub enum Signal {
     Kinetic
     Potential

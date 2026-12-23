@@ -2,7 +2,7 @@ namespace fulcrum
 
 pub const MAX_CUES: u64 = MAX_IMPACTS + MAX_CONTACTS + MAX_LINKS + MAX_SENSORS + 2 * MAX_RELAYS
 
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.arena.Ordinal, cli.Value)
 pub enum Timbre { Clack, Roll, Whir, Hiss, Chime, Click, Note }
 
 @derive(Copy)

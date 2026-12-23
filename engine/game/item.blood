@@ -1,6 +1,6 @@
 namespace fulcrum
 
-@derive(Copy, Eq, cli.Value)
+@derive(Copy, Eq, std.arena.Ordinal, cli.Value)
 pub enum Item {
     Ground
     Disc

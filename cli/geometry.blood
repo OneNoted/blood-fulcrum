@@ -78,13 +78,19 @@ priv fn read_sweep(line: str) -> Option<fulcrum.Sweep> fails { fulcrum.Fault } {
     a.sweep(da, b, db)
 }
 
+priv fn misread(command: str, line: str, fault: fulcrum.Fault) -> Refused {
+    let refused = explain("arguments", line, fault)
+    refused.why.push("\n\nTry 'fulcrum $command --help' for the order of the numbers.")
+    refused
+}
+
 pub fn show_mass(
     words: Vec<str>,
     json: bool,
     mut out: std.io.StdoutWriter,
 ) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
     let line = std.text.join(words, " ")
-    let m = read_mass(line) catch { fault => fail explain("arguments", line, fault) }
+    let m = read_mass(line) catch { fault => fail misread("mass", line, fault) }
     out.write_str(if json {
         "${std.json.encode(m)}\n"
     } else {
@@ -98,9 +104,9 @@ pub fn show_contact(
     mut out: std.io.StdoutWriter,
 ) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
     let line = std.text.join(words, " ")
-    let hit = read_contact(line) catch { fault => fail explain("arguments", line, fault) }
-    out.write_str(if json { std.json.encode(report_contact(hit)) } else { describe_contact(hit) })?
-    out.write_str("\n")?
+    let hit = read_contact(line) catch { fault => fail misread("contact", line, fault) }
+    let report = report_contact(hit)
+    out.write_str(if json { "${std.json.encode(report)}\n" } else { describe_contact(report) })?
 }
 
 priv fn report_contact(contact: Option<fulcrum.Contact>) -> Option<ContactReport> {
@@ -108,11 +114,11 @@ priv fn report_contact(contact: Option<fulcrum.Contact>) -> Option<ContactReport
     .Some(ContactReport { normal: hit.normal, sites: [hit.sites[i] for i in 0..hit.count] })
 }
 
-priv fn describe_contact(contact: Option<fulcrum.Contact>) -> str {
-    let .Some(hit) = contact else { return "Separated" }
-    let text = "Normal   ${round(hit.normal.x)}   ${round(hit.normal.y)}"
-    for i in 0..hit.count {
-        text.push("\nPoint ${i + 1}   ${point(hit.sites[i].at)} m   depth ${round(hit.sites[i].depth)} m")
+priv fn describe_contact(contact: Option<ContactReport>) -> str {
+    let .Some(hit) = contact else { return "Separated\n" }
+    let text = "Normal   ${round(hit.normal.x)}   ${round(hit.normal.y)}\n"
+    for i in 0..hit.sites.len() {
+        text.push("Point ${i + 1}   ${point(hit.sites[i].at)} m   depth ${round(hit.sites[i].depth)} m\n")
     }
     text
 }
@@ -123,7 +129,7 @@ pub fn show_sweep(
     mut out: std.io.StdoutWriter,
 ) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
     let line = std.text.join(words, " ")
-    let hit = read_sweep(line) catch { fault => fail explain("arguments", line, fault) }
+    let hit = read_sweep(line) catch { fault => fail misread("sweep", line, fault) }
     out.write_str(if json { std.json.encode(hit) } else { describe_sweep(hit) })?
     out.write_str("\n")?
 }
@@ -163,12 +169,12 @@ pub fn show_strike(
     mut out: std.io.StdoutWriter,
 ) needs { std.sys.Stdio } fails { Refused, std.sys.IoError } {
     let line = std.text.join(words, " ")
-    let report = read_strike(line) catch { fault => fail explain("arguments", line, fault) }
+    let report = read_strike(line) catch { fault => fail misread("strike", line, fault) }
     if json {
         out.write_str("${std.json.encode(report)}\n")?
         return
     }
-    let text = if report.contact is .Some(_) { "" } else { "Separated\n" }
+    let text = describe_contact(report.contact)
     for i in 0..report.impulses.len() {
         let row = report.impulses[i]
         text.push("Impulse ${i + 1}   at ${point(row.at)} m   normal ${round(row.push)}   tangent ${round(row.slide)} N·s\n")
