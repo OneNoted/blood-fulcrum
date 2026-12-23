@@ -38,7 +38,6 @@ pub fn pull(mut w: World, mut c: Solver, id: u64, local: V, target: V, ticks: u6
     true
 }
 
-@export
 pub fn drag_ticks(mut data: [f64], ticks: u32, body: u32, lx: f64, ly: f64, x: f64, y: f64) -> u32 {
     if ticks > 14400u32 || !within(lx, 500.0) || !within(ly, 500.0) ||
        !within(x, 10000.0) || !within(y, 10000.0) { return BAD_INPUT }
@@ -52,7 +51,6 @@ pub fn drag_ticks(mut data: [f64], ticks: u32, body: u32, lx: f64, ly: f64, x: f
     OK
 }
 
-@export
 pub fn bench_kick(mut data: [f64], body: u32, x: f64, y: f64, jx: f64, jy: f64) -> u32 {
     if !within(x, 10000.0) || !within(y, 10000.0) ||
        !within(jx, 100000.0) || !within(jy, 100000.0) { return BAD_INPUT }

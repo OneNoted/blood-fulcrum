@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Edge {
+@derive(Copy)
+pub struct Edge {
     kind: u64 = 0,
     id: u64 = 0,
     high: bool = false,
@@ -37,7 +38,6 @@ pub fn events_at(w: World) -> Changes {
     events
 }
 
-@export
 pub fn bench_events(data: [f64], mut out: [f64]) -> u32 {
     if out.len() < 337 { return SHORT }
     let w = World {}
@@ -65,7 +65,7 @@ fn event_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails
     if w.sensor_count == 0 { fail Invalid { why: "choose a plan with instruments" } }
     let steps = step_count(std.sys.Env.arg(2) ?? "")?
     let c = Solver {}
-    std.sys.Stdio.println("tick,time,source,id,high,reading,total,body")
+    say("tick,time,source,id,high,reading,total,body")?
     for step in 0..steps {
         tick(mut w, mut c)
         let changes = events_at(w)
@@ -74,7 +74,7 @@ fn event_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails
             let item = changes.items[i]
             let name = if item.kind == 1 { "sensor" } else { "relay" }
             let active = if item.high { 1u64 } else { 0u64 }
-            std.sys.Stdio.println("${w.tick},$time,$name,${item.id},$active,${item.value},${item.total},${item.body}")
+            say("${w.tick},$time,$name,${item.id},$active,${item.value},${item.total},${item.body}")?
         }
     }
     ""

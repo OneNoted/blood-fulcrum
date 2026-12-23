@@ -9,7 +9,8 @@ const CLICK: u64 = 6
 const MAX_CUES: u64 = MAX_IMPACTS + MAX_CONTACTS + MAX_LINKS + MAX_SENSORS + 2 * MAX_RELAYS
 const SOUND_WORDS: u64 = 1 + 8 * MAX_CUES
 
-pub copy struct Cue {
+@derive(Copy)
+pub struct Cue {
     kind: u64 = 0,
     id: u64 = 0,
     other: u64 = 0,
@@ -52,7 +53,7 @@ fn surface_noise(w: World, c: Solver, pair: Pair, mut sounds: Pickup) {
     let patch = pair.patch
     let point = V {}
     let force = 0.0
-    let closing = 0.0
+    let closing: f64 = 0.0
     for i in 0..patch.count {
         let row = patch.rows[i]
         force += row.push
@@ -109,7 +110,7 @@ fn instrument_noise(w: World, mut sounds: Pickup) {
             let j = w.links[s.target - 1]
             x = to_world(w.bodies[j.b], j.b_local).x
         }
-        let notes = [523.25, 659.25, 783.99, 880.0, 1046.5]
+        let notes = [523.25f64, 659.25, 783.99, 880.0, 1046.5]
         let freq = if s.kind == BUTTON { 285.0 + 35.0 * s.a.x } else { notes[i % 5] }
         emit_cue(mut sounds, Cue {
             kind: CHIME, id: i + 1, other: s.kind, offset: 1.0, x: x,
@@ -150,7 +151,6 @@ pub fn listen(w: World, c: Solver) -> Pickup {
     sounds
 }
 
-@export
 pub fn acoustic_words() -> u32 { SOUND_WORDS.to_u32() }
 
 fn write_pickup(sounds: Pickup, mut out: [f64]) {

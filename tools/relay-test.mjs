@@ -95,7 +95,7 @@ for(const field of [5233,5824,5825,5826,5827,5828,5833,5834,5835,5836]) {
     assert.equal(state[field],-1)
     state[field]=original
 }
-const denied=spawnSync("transfusion",["run","--","dyno","@examples/indexer.fcm","1","20","5","80"],{timeout:10000,encoding:"utf8"})
+const denied=spawnSync("build/fulcrum",["dyno","@examples/indexer.fcm","1","20","5","80"],{timeout:10000,encoding:"utf8"})
 assert.equal(denied.status,2)
 assert.match(denied.stderr,/disconnect the relay/)
 console.log("1,440 closed-loop shuttle samples, 500 calibrated shaft speeds, "+transitions+" cutout transitions and 3,330 relay truth and momentum checks passed.")

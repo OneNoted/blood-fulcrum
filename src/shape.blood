@@ -1,18 +1,21 @@
 namespace fulcrum
 
-pub copy struct Shape {
+@derive(Copy)
+pub struct Shape {
     round: bool = false,
     at: V = V {},
     axis: V = V { x: 1.0 },
     half: V = V {},
 }
 
-pub copy struct Bounds {
+@derive(Copy)
+pub struct Bounds {
     low: V = V {},
     high: V = V {},
 }
 
-pub copy struct Properties {
+@derive(Copy, std.Json)
+pub struct Properties {
     area: f64,
     mass: f64,
     inertia: f64,

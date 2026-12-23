@@ -7,28 +7,26 @@ fn chord(mut sounds: Pickup, note: u64, pitch: f64, amount: f64) {
 pub fn listen_trial(w: World, c: Solver, t: Trial) -> Pickup {
     let sounds = listen(w, c)
     if t.outcome == DELIVERED {
-        sounds.count = sounds.count.min(MAX_CUES - 3)
+        sounds.count = std.num.min(sounds.count, MAX_CUES - 3)
         chord(mut sounds, 1, 523.25, 0.7)
         chord(mut sounds, 2, 659.25, 0.54)
         chord(mut sounds, 3, 783.99, 0.52)
     } else if t.outcome != 0 {
-        sounds.count = sounds.count.min(MAX_CUES - 2)
+        sounds.count = std.num.min(sounds.count, MAX_CUES - 2)
         chord(mut sounds, 4, 146.83, 0.75)
         chord(mut sounds, 5, 155.56, 0.54)
     } else if t.stage > 0 && t.stage <= MAX_STAGES && t.splits[t.stage - 1] == t.tick {
-        sounds.count = sounds.count.min(MAX_CUES - 1)
+        sounds.count = std.num.min(sounds.count, MAX_CUES - 1)
         chord(mut sounds, 6, 392.0, 0.5)
     }
     sounds
 }
 
-@export
 pub fn listen_game(mut data: [f64], mut card: [f64], mask: u32, mut sounds: [f64]) -> u32 {
     if sounds.len() < SOUND_WORDS { return SHORT }
     advance_scored(mut data, mut card, mask, 1u32, true, mut sounds)
 }
 
-@export
 pub fn listen_order(mut data: [f64], mut card: [f64], mut sounds: [f64]) -> u32 {
     if sounds.len() < SOUND_WORDS { return SHORT }
     advance_scored(mut data, mut card, 0u32, 1u32, false, mut sounds)

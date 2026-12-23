@@ -45,12 +45,14 @@ const FLIGHT: u64 = 42
 const PUT_BUTTON: u64 = 43
 const EDIT_BUTTON: u64 = 44
 
-copy struct Instruction {
+@derive(Copy)
+struct Instruction {
     op: u64 = 0,
     args: [f64; 12] = [0.0; 12],
 }
 
-pub copy struct Fault {
+@derive(Copy)
+pub struct Fault {
     code: u64 = 0,
     line: u64 = 0,
     column: u64 = 0,

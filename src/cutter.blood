@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Wheel {
+@derive(Copy)
+pub struct Wheel {
     part: u64 = 0,
     teeth: u64 = 0,
     radius: f64 = 0.0,
@@ -8,7 +9,8 @@ pub copy struct Wheel {
     pitch: f64 = 0.0,
 }
 
-pub copy struct WheelPair {
+@derive(Copy)
+pub struct WheelPair {
     a: Wheel = Wheel {},
     b: Wheel = Wheel {},
 }
@@ -55,8 +57,8 @@ fn rim_outline(wheel: Wheel, mut out: [f64]) {
     out[5] = wheel.part.to_f64()
     if wheel.teeth == 0 { return }
     let step = 2.0 * PI / wheel.teeth.to_f64()
-    let offsets = [-0.39, -0.31, -0.16, 0.16, 0.31, 0.39]
-    let heights = [-0.23, -0.20, 0.18, 0.18, -0.20, -0.23]
+    let offsets = [-0.39f64, -0.31, -0.16, 0.16, 0.31, 0.39]
+    let heights = [-0.23f64, -0.20, 0.18, 0.18, -0.20, -0.23]
     for i in 0..wheel.teeth {
         for j in 0..6 {
             let angle = wheel.angle + step * (i.to_f64() + offsets[j])
@@ -68,7 +70,6 @@ fn rim_outline(wheel: Wheel, mut out: [f64]) {
     }
 }
 
-@export
 pub fn bench_wheel(data: [f64], part: u32, mut out: [f64]) -> u32 {
     if out.len() < 1158 { return SHORT }
     let w = World {}

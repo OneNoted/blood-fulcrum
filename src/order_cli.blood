@@ -1,12 +1,32 @@
 namespace fulcrum
 
+@derive(std.Json)
 struct Verdict {
     result: str,
     cost: u64,
     budget: u64,
     deadline: u64,
     stages: u64,
-    trial: Trial,
+    trial: TrialReport,
+}
+
+@derive(std.Json)
+struct TrialReport {
+    outcome: u64,
+    tick: u64,
+    stage: u64,
+    progress: u64,
+    blocked: u64,
+    splits: Vec<u64>,
+    stars: u64,
+    score: u64,
+}
+
+fn trial_report(t: Trial) -> TrialReport {
+    TrialReport {
+        outcome: t.outcome, tick: t.tick, stage: t.stage, progress: t.progress, blocked: t.blocked,
+        splits: [t.splits[i] for i in 0..MAX_STAGES], stars: t.stars, score: t.score,
+    }
 }
 
 fn trial_text(t: Trial) -> str {
@@ -26,7 +46,7 @@ fn verdict(j: WorkOrder, t: Trial, json: bool) -> str {
     let summary = trial_text(t)
     if json {
         return std.json.encode(Verdict {
-            result: summary, cost: j.spent, budget: j.budget, deadline: j.deadline, stages: j.stages, trial: t,
+            result: summary, cost: j.spent, budget: j.budget, deadline: j.deadline, stages: j.stages, trial: trial_report(t),
         })
     }
     let unit = if j.arcade { "presses" } else { "credits" }
@@ -77,13 +97,13 @@ fn read_job_file(path: str, build: bool, mut w: World, mut j: WorkOrder) needs {
     }
 }
 
-fn order_trace(mut w: World, j: WorkOrder) needs { std.sys.Stdio } {
+fn order_trace(mut w: World, j: WorkOrder) needs { std.sys.Stdio } fails { std.sys.IoError } {
     let c = Solver {}
     let t = start_trial(w, j)
-    std.sys.Stdio.println("tick,completed,sensor,progress,required,blocked,outcome,stars,score")
+    say("tick,completed,sensor,progress,required,blocked,outcome,stars,score")?
     while true {
         let g = if t.stage < j.stages { j.goals[t.stage] } else { Requirement {} }
-        std.sys.Stdio.println("${t.tick},${t.stage},${g.sensor},${t.progress},${g.amount},${t.blocked},${t.outcome},${t.stars},${t.score}")
+        say("${t.tick},${t.stage},${g.sensor},${t.progress},${g.amount},${t.blocked},${t.outcome},${t.stars},${t.score}")?
         if t.outcome != 0 { break }
         trial_step(mut w, mut c, j, mut t)
     }
@@ -103,7 +123,7 @@ fn judge_command() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails
     read_job_file(path, false, mut w, mut j)?
     if extra { read_job_file(build, true, mut w, mut j)? }
     if format == "--csv" {
-        order_trace(mut w, j)
+        order_trace(mut w, j)?
         return ""
     }
     let t = judge(mut w, j)

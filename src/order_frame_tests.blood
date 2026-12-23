@@ -2,8 +2,8 @@ namespace fulcrum
 
 test "packed order advances stop exactly on a result even when a batch runs long" {
     let source = b"fulcrum 1 0\ntimer 7 30 6\norder 1 15 3 2 10\nallow ground\nhold 1 4\nbuild\nbox 0 0 2 1 0 0 0 0"
-    let data = [0.0; 6208]
-    let card = [0.0; 128]
+    let data = [0.0f64; 6208]
+    let card = [0.0f64; 128]
     let reason = [0u32; 3]
     assert order_words() == 128u32
     assert load_order(source, mut data, mut card, mut reason) == OK
@@ -19,8 +19,8 @@ test "packed order advances stop exactly on a result even when a batch runs long
 
 test "packed trial rejects a changed clock, malformed goals and a hidden guard" {
     let source = b"fulcrum 1 0\ntimer 4 20 1\ntimer 3 20 1\norder 1 10 5 1 5\nallow timer\ntrip 1 1\navoid 2\nbuild"
-    let data = [0.0; 6208]
-    let card = [0.0; 128]
+    let data = [0.0f64; 6208]
+    let card = [0.0f64; 128]
     let why = [0u32; 3]
     assert load_order(source, mut data, mut card, mut why) == OK
     assert advance_order(mut data, mut card, 14401u32) == BAD_INPUT
@@ -41,9 +41,9 @@ test "packed trial rejects a changed clock, malformed goals and a hidden guard" 
 }
 
 test "invalid work orders and short buffers preserve the current game" {
-    let data = [7.0; 6208]
-    let card = [4.0; 128]
-    let small = [0.0; 127]
+    let data = [7.0f64; 6208]
+    let card = [4.0f64; 128]
+    let small = [0.0f64; 127]
     let why = [9u32; 3]
     assert load_order(b"", mut data, mut small, mut why) == SHORT
     assert why[2] == 9u32
@@ -54,7 +54,7 @@ test "invalid work orders and short buffers preserve the current game" {
 
 test "a text-only replay starts from zero and disregards an altered score" {
     let source = b"fulcrum 1 0\ntimer 1 3 2\norder 1 20 2 1 8\nallow box\ntrip 1 3\nbuild"
-    let card = [54.0; 128]
+    let card = [54.0f64; 128]
     let why = [0u32; 3]
     assert replay_order(source, mut card, mut why) == OK
     assert card[112] == 1.0 && card[117] == 3.0 && card[118] == 1825.0

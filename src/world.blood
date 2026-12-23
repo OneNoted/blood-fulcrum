@@ -6,7 +6,8 @@ const MAX_CONTACTS: u64 = 144
 const DT: f64 = 1.0 / 120.0
 const PASSES: u64 = 26
 
-pub copy struct Part {
+@derive(Copy)
+pub struct Part {
     owner: u64 = 0,
     shape: Shape = Shape {},
     density: f64 = 0.0,
@@ -63,7 +64,8 @@ pub fn pick(w: World, point: V) -> u64 {
     0
 }
 
-pub copy struct Totals {
+@derive(Copy, std.Json)
+pub struct Totals {
     linear: V = V {},
     angular: f64 = 0.0,
     kinetic: f64 = 0.0,

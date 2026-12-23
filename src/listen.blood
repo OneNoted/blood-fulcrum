@@ -16,13 +16,13 @@ fn listen_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fail
         tape = load_keys(w, std.sys.Env.arg(3) ?? "")?
     }
     let c = Solver {}
-    std.sys.Stdio.println("tick,time,kind,id,other,offset,hz,level,x,measure")
+    say("tick,time,kind,id,other,offset,hz,level,x,measure")?
     for step in 0..steps {
         let sounds = listen_step(mut w, mut c, tape, step)
         for i in 0..sounds.count {
             let s = sounds.items[i]
             let time = (step.to_f64() + s.offset) * DT
-            std.sys.Stdio.println("${w.tick},$time,${s.kind},${s.id},${s.other},${s.offset},${s.hz},${s.level},${s.x},${s.measure}")
+            say("${w.tick},$time,${s.kind},${s.id},${s.other},${s.offset},${s.hz},${s.level},${s.x},${s.measure}")?
         }
     }
     ""

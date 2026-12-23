@@ -1,11 +1,13 @@
 namespace fulcrum
 
-copy struct Setting {
+@derive(Copy, std.Json)
+struct Setting {
     ticks: u64,
     speed: f64,
     torque: f64,
 }
 
+@derive(std.Json)
 struct Cycle {
     pin: u64,
     settings: Vec<Setting>,
@@ -53,7 +55,7 @@ fn dyno_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails 
     let all = Meter {}
     let phases: Vec<Reading> = []
     let text = "Pin $pin_id"
-    if format == "--csv" { std.sys.Stdio.println("tick,phase,target,speed,torque,power,limited") }
+    if format == "--csv" { say("tick,phase,target,speed,torque,power,limited")? }
     for k in 0..schedule.len() {
         let setting = schedule[k]
         drive(mut w, pin_id, setting.speed, setting.torque)
@@ -66,7 +68,7 @@ fn dyno_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails 
             observe(mut part, s)
             if format == "--csv" {
                 let limited = if s.limited { 1u64 } else { 0u64 }
-                std.sys.Stdio.println("${w.tick},${k + 1},${s.target},${s.speed},${s.torque},${s.power},$limited")
+                say("${w.tick},${k + 1},${s.target},${s.speed},${s.torque},${s.power},$limited")?
             }
         }
         phases.push(readings(part))

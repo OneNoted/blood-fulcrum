@@ -7,7 +7,7 @@ import subprocess
 
 
 def run(*arguments):
-    return subprocess.run(["transfusion", "run", "--", *map(str, arguments)],
+    return subprocess.run(["build/fulcrum", *map(str, arguments)],
                           text=True, capture_output=True, timeout=8)
 
 

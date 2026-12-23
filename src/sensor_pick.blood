@@ -22,7 +22,6 @@ fn zone_gap(s: Sensor, p: V) -> f64 {
     norm(xy(dx.max(0.0), dy.max(0.0)))
 }
 
-@export
 pub fn bench_sensor(data: [f64], x: f64, y: f64, radius: f64) -> u32 {
     let w = World {}
     if unpack(data, mut w) != OK || radius < 0.0 || !within(radius, 100.0) ||

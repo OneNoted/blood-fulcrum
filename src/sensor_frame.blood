@@ -4,7 +4,6 @@ const AUTOMATION_WORDS: u64 = 6208
 const SENSOR_BASE: u64 = 5248
 const SENSOR_STRIDE: u64 = 24
 
-@export
 pub fn automation_words() -> u32 { AUTOMATION_WORDS.to_u32() }
 
 fn write_sensor(s: Sensor, k: u64, mut data: [f64]) {
@@ -47,7 +46,7 @@ fn write_automation(w: World, c: Solver, mut data: [f64]) {
 fn read_sensor(data: [f64], k: u64, mut w: World, i: u64) -> bool {
     let bound = if w.flight { MAX_BODIES + 2 * MAX_IMPACTS } else { MAX_BODIES }
     if !finite_row(data, k, 8) || !natural(data[k], BUTTON) ||
-       !natural(data[k + 1], MAX_BODIES.max(MAX_LINKS)) || !natural(data[k + 7], 1) ||
+       !natural(data[k + 1], std.num.max(MAX_BODIES, MAX_LINKS)) || !natural(data[k + 7], 1) ||
        !within(data[k + 8], 1.0e60) || data[k + 8] < 0.0 || !natural(data[k + 9], bound * w.tick) ||
        !natural(data[k + 14], w.count) || !within(data[k + 15], 1.0e60) || data[k + 15] < data[k + 8] {
         return false

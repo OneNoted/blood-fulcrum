@@ -25,7 +25,7 @@ fn restore_relays(data: [f64], mut w: World) -> u32 {
     for i in 0..count {
         let k = RELAY_BASE + i * RELAY_STRIDE
         if !finite_row(data, k, 13) || !natural(data[k], KICKER) || !natural(data[k + 1], w.sensor_count) ||
-           !natural(data[k + 2], MAX_BODIES.max(MAX_LINKS)) || !natural(data[k + 3], INVERT) ||
+           !natural(data[k + 2], std.num.max(MAX_BODIES, MAX_LINKS)) || !natural(data[k + 3], INVERT) ||
            !natural(data[k + 4], 100000) || !natural(data[k + 9], 1) { return BAD_STATE }
         for j in 10..13 { if !natural(data[k + j], w.tick) { return BAD_STATE } }
         let r = Relay {

@@ -8,7 +8,6 @@ fn little_endian(mut out: [u8], at: u64, n: u64, width: u64) {
     }
 }
 
-@export
 pub fn audio_header(ticks: u32, mut out: [u8]) -> u32 {
     if out.len() < 44 { return SHORT }
     if ticks > 14400u32 { return BAD_INPUT }
@@ -28,7 +27,6 @@ pub fn audio_header(ticks: u32, mut out: [u8]) -> u32 {
     OK
 }
 
-@export
 pub fn audio_pcm(samples: [f64], mut out: [u8]) -> u32 {
     if samples.len() * 2 > out.len() { return SHORT }
     if samples.len() % 2 != 0 { return BAD_INPUT }
@@ -74,7 +72,7 @@ fn save_audio(path: str, steps: u64, mut w: World, mut j: WorkOrder, tape: Recor
     if j.arcade { trial = start_trial(w, j) }
     let mix = Mixer {}
     let header = [0u8; 44]
-    let stereo = [0.0; 400]
+    let stereo = [0.0f64; 400]
     let block = [0u8; 800]
     let wav: Vec<u8> = []
     for i in 0..44 { wav.push(0u8) }
@@ -88,7 +86,7 @@ fn save_audio(path: str, steps: u64, mut w: World, mut j: WorkOrder, tape: Recor
             }
             sounds = listen_trial(w, c, trial)
             if trial.outcome != 0 || mix.ticks + 1 == steps {
-                end = (mix.ticks + 1 + 48).min(RECORD_TICKS)
+                end = std.num.min(mix.ticks + 1 + 48, RECORD_TICKS)
             }
         }
         if !valid_run(w) || !render_audio(mut mix, sounds, mut stereo) || audio_pcm(stereo, mut block) != OK {

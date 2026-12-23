@@ -53,7 +53,7 @@ for(const [tick,time,power] of command("drive","power",1,241,15)) {
     else near(power,0)
 }
 for (const args of [["x",2,4,1],["energy",1,4,1],["bad",1,4,1],["load",1,4,0]]) {
-    const bad=spawnSync("transfusion",["run","--","scope","drive",...args.map(String)],{timeout:10000,encoding:"utf8"})
+    const bad=spawnSync("build/fulcrum",["scope","drive",...args.map(String)],{timeout:10000,encoding:"utf8"})
     assert.equal(bad.status,2)
     assert.equal(bad.stdout,"")
 }

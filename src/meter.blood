@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Shaft {
+@derive(Copy)
+pub struct Shaft {
     speed: f64,
     mean: f64,
     target: f64,
@@ -9,7 +10,8 @@ pub copy struct Shaft {
     limited: bool,
 }
 
-pub copy struct Meter {
+@derive(Copy)
+pub struct Meter {
     count: u64 = 0,
     spin: f64 = 0.0,
     travel: f64 = 0.0,
@@ -20,7 +22,8 @@ pub copy struct Meter {
     peak: f64 = 0.0,
 }
 
-pub copy struct Reading {
+@derive(Copy, std.Json)
+pub struct Reading {
     ticks: u64,
     final_speed: f64,
     turns: f64,

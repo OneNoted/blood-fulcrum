@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Pressure {
+@derive(Copy, std.Json)
+pub struct Pressure {
     point: V = V {},
     normal_mass: f64 = 0.0,
     tangent_mass: f64 = 0.0,
@@ -9,7 +10,8 @@ pub copy struct Pressure {
     slide: f64 = 0.0,
 }
 
-pub copy struct Patch {
+@derive(Copy)
+pub struct Patch {
     count: u64 = 0,
     normal: V = V {},
     grip: f64 = 0.0,

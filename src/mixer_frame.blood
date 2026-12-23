@@ -3,10 +3,8 @@ namespace fulcrum
 const VOICE_WORDS: u64 = 14
 const MIXER_WORDS: u64 = 4 + VOICES * VOICE_WORDS
 
-@export
 pub fn mixer_words() -> u32 { MIXER_WORDS.to_u32() }
 
-@export
 pub fn audio_rate() -> u32 { AUDIO_RATE.to_u32() }
 
 fn write_mixer(mix: Mixer, mut data: [f64]) {
@@ -81,7 +79,6 @@ fn read_pickup(data: [f64], mut sounds: Pickup) -> bool {
     true
 }
 
-@export
 pub fn mix_audio(mut state: [f64], events: [f64], mut out: [f64]) -> u32 {
     if state.len() < MIXER_WORDS || events.len() < SOUND_WORDS || out.len() < 2 * AUDIO_BLOCK { return SHORT }
     let mix = Mixer {}

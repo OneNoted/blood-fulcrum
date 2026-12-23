@@ -6,7 +6,8 @@ const ROD: u64 = 2
 const CABLE: u64 = 3
 const SPRING: u64 = 4
 
-pub copy struct Link {
+@derive(Copy)
+pub struct Link {
     kind: u64 = 0,
     a: u64 = 0,
     b: u64 = 0,
@@ -22,7 +23,8 @@ pub copy struct Link {
     axis: V = V {},
 }
 
-pub copy struct Load {
+@derive(Copy, std.Json)
+pub struct Load {
     kind: u64,
     left: V,
     right: V,

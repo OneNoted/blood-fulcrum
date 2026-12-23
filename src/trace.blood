@@ -40,22 +40,22 @@ fn scope_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails
     let metric = channel(name)
     if metric == 0u32 { fail Invalid { why: usage() } }
     let id = std.text.parse_u64(std.sys.Env.arg(3) ?? "") ?? fail Invalid { why: "expected a subject number" }
-    if id > MAX_BODIES.max(MAX_LINKS) { fail Invalid { why: "subject number out of range" } }
+    if id > std.num.max(MAX_BODIES, MAX_LINKS) { fail Invalid { why: "subject number out of range" } }
     let stop = step_count(std.sys.Env.arg(4) ?? "")?
     let stride = step_count(std.sys.Env.arg(5) ?? "1")?
     if stride == 0 { fail Invalid { why: "stride must be positive" } }
     let c = Solver {}
-    let data = [0.0; 6208]
-    let out = [0.0; 2]
+    let data = [0.0f64; 6208]
+    let out = [0.0f64; 2]
     loop {
         pack(w, c, mut data)
         if bench_sample(data, metric, id.to_u32(), mut out) != OK {
             fail Invalid { why: "unknown or incompatible subject $id for $name" }
         }
-        if w.tick == 0 { std.sys.Stdio.println("tick,time,$name") }
-        std.sys.Stdio.println("${w.tick},${out[0]},${out[1]}")
+        if w.tick == 0 { say("tick,time,$name")? }
+        say("${w.tick},${out[0]},${out[1]}")?
         if w.tick == stop { break }
-        advance(mut w, mut c, stride.min(stop - w.tick))
+        advance(mut w, mut c, std.num.min(stride, stop - w.tick))
     }
     ""
 }

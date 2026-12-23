@@ -17,13 +17,13 @@ fn referee_command() -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, s
     verdict(j, t, json)
 }
 
-fn game_trace(mut w: World, mut j: WorkOrder, tape: Recording) needs { std.sys.Stdio } {
+fn game_trace(mut w: World, mut j: WorkOrder, tape: Recording) needs { std.sys.Stdio } fails { std.sys.IoError } {
     let c = Solver {}
     let t = start_trial(w, j)
-    std.sys.Stdio.println("tick,mask,presses,completed,sensor,progress,required,blocked,outcome,stars,score")
+    say("tick,mask,presses,completed,sensor,progress,required,blocked,outcome,stars,score")?
     while true {
         let g = if t.stage < j.stages { j.goals[t.stage] } else { Requirement {} }
-        std.sys.Stdio.println("${t.tick},${requested_keys(w)},${j.spent},${t.stage},${g.sensor},${t.progress},${g.amount},${t.blocked},${t.outcome},${t.stars},${t.score}")
+        say("${t.tick},${requested_keys(w)},${j.spent},${t.stage},${g.sensor},${t.progress},${g.amount},${t.blocked},${t.outcome},${t.stars},${t.score}")?
         if t.outcome != 0 || t.tick == tape.ticks { break }
         let keys = tape.inputs[t.tick].to_u64()
         if !game_tick(mut w, mut c, mut j, mut t, keys) { break }
@@ -57,7 +57,7 @@ fn arcade_command() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fail
     let take = if extra { recording } else { "" }
     let tape = game_file(path, take, mut w, mut j)?
     if format == "--csv" {
-        game_trace(mut w, mut j, tape)
+        game_trace(mut w, mut j, tape)?
         return ""
     }
     let t = replay_game(mut w, mut j, tape)

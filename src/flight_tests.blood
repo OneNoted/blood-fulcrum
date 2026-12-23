@@ -94,7 +94,7 @@ test "a grazing path and a resting disc on a plane do not spend the impact budge
 }
 
 test "a flight plan survives restore without sensor rows and rejects damaged counters" {
-    let data = [0.0; 6208]
+    let data = [0.0f64; 6208]
     let diag = [0u32; 3]
     let text = b"fulcrum 1 2\nflight 1"
     assert blueprint(text, mut data, mut diag) == OK && data[0] == 2.0 && data[5234] == 1.0
@@ -102,7 +102,7 @@ test "a flight plan survives restore without sensor rows and rejects damaged cou
     data[5236] = 62.0
     assert run_ticks(mut data, 2u32) == BAD_STATE && data[1] == 61.0
     assert blueprint(b"fulcrum 1 0\nflight .5", mut data, mut diag) == BAD_INPUT
-    let small = [0.0; 5232]
+    let small = [0.0f64; 5232]
     assert blueprint(text, mut small, mut diag) == SHORT
 }
 

@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Probe {
+@derive(Copy)
+pub struct Probe {
     front: u64 = 0,
     back: u64 = 0,
     link: u64 = 0,
@@ -93,7 +94,6 @@ pub fn probe(w: World, cursor: V, radius: f64) -> Probe {
     found
 }
 
-@export
 pub fn bench_probe(data: [f64], x: f64, y: f64, radius: f64, mut out: [f64]) -> u32 {
     if out.len() < 18 { return SHORT }
     if !within(x, 100000000.0) || !within(y, 100000000.0) || !within(radius, 100.0) || radius < 0.0 {

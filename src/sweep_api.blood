@@ -43,7 +43,6 @@ fn cast_geometry(input: [f64], k: u64) -> Shape {
     box_shape(at, input[k + 3], input[k + 4], input[k + 5])
 }
 
-@export
 pub fn sweep_shapes(input: [f64], mut out: [f64]) -> u32 {
     if input.len() < 16 || out.len() < 10 { return SHORT }
     for k in 0..16 {
@@ -60,7 +59,6 @@ pub fn sweep_shapes(input: [f64], mut out: [f64]) -> u32 {
     OK
 }
 
-@export
 pub fn cast_body(data: [f64], id: u32, dx: f64, dy: f64, mut out: [f64]) -> u32 {
     if out.len() < 10 { return SHORT }
     let w = World {}

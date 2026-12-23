@@ -11,10 +11,10 @@ fn notes_in(sounds: [f64]) -> u64 {
 
 test "the order pickup gives one stage note and one winning chord" {
     let src = b"fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\ntrip 1 1\nbuild\n"
-    let data = [0.0; 6208]
-    let card = [0.0; 128]
+    let data = [0.0f64; 6208]
+    let card = [0.0f64; 128]
     let why = [0u32; 3]
-    let cues = [0.0; 2369]
+    let cues = [0.0f64; 2369]
     assert load_order(src, mut data, mut card, mut why) == OK
     for i in 1..9 {
         assert listen_order(mut data, mut card, mut cues) == OK
@@ -27,11 +27,11 @@ test "the order pickup gives one stage note and one winning chord" {
 
 test "an overdraft in a game produces a loss interval without changing the charged amount" {
     let src = b"fulcrum 1 0\nbutton 1\nbutton 2\narcade 1 10 1 1 10\ntrip 1 1\nplay 1 0"
-    let data = [0.0; 6208]
-    let card = [0.0; 128]
+    let data = [0.0f64; 6208]
+    let card = [0.0f64; 128]
     let tape = [0u32; 14403]
     let why = [0u32; 3]
-    let cues = [18.0; 2369]
+    let cues = [18.0f64; 2369]
     assert load_game(src, mut data, mut card, mut tape, mut why) == OK
     assert listen_game(mut data, mut card, 4u32, mut cues) == BAD_INPUT
     assert cues[0] == 18.0 && data[1] == 0.0
@@ -42,11 +42,11 @@ test "an overdraft in a game produces a loss interval without changing the charg
 
 test "short pickup buffers and the wrong kind of machine leave the test untouched" {
     let src = b"fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\nbuild"
-    let data = [0.0; 6208]
-    let card = [0.0; 128]
+    let data = [0.0f64; 6208]
+    let card = [0.0f64; 128]
     let why = [0u32; 3]
-    let short = [7.0; 68]
-    let cues = [2.0; 2369]
+    let short = [7.0f64; 68]
+    let cues = [2.0f64; 2369]
     assert load_order(src, mut data, mut card, mut why) == OK
     assert listen_order(mut data, mut card, mut short) == SHORT
     assert listen_game(mut data, mut card, 0u32, mut cues) == BAD_STATE

@@ -42,7 +42,7 @@ fn configure_sensor(mut w: World, ins: Instruction) -> u64 {
         s.a = xy(a[offset], a[offset + 1])
         s.b.x = a[offset + 2]
     } else {
-        if !natural(a[offset], MAX_BODIES.max(MAX_LINKS)) { return 6 }
+        if !natural(a[offset], std.num.max(MAX_BODIES, MAX_LINKS)) { return 6 }
         s.target = a[offset].to_u64()
         s.a = xy(a[offset + 1], a[offset + 2])
         s.b = xy(a[offset + 3], a[offset + 4])

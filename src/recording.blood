@@ -83,7 +83,6 @@ fn write_inputs(tape: Recording, mut out: [u32]) {
     for i in 0..tape.ticks { out[3 + i] = tape.inputs[i].to_u32() }
 }
 
-@export
 pub fn decode_recording(data: [f64], source: [u8], mut out: [u32], mut why: [u32]) -> u32 {
     if out.len() < RECORD_TICKS + 3 || why.len() < 3 { return SHORT }
     let w = World {}
@@ -120,12 +119,12 @@ fn play_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails 
     let tape = load_keys(w, path)?
     let c = Solver {}
     if format == "--csv" {
-        std.sys.Stdio.println("tick,id,x,y,angle,vx,vy,spin")
-        write_rows(w)
+        say("tick,id,x,y,angle,vx,vy,spin")?
+        write_rows(w)?
         for i in 0..tape.ticks {
             apply_keys(mut w, tape.inputs[i].to_u64())
             tick(mut w, mut c)
-            write_rows(w)
+            write_rows(w)?
         }
         return ""
     }

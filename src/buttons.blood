@@ -59,7 +59,6 @@ pub fn set_keys(mut w: World, mask: u64) -> bool {
     true
 }
 
-@export
 pub fn press_buttons(mut data: [f64], mask: u32) -> u32 {
     let w = World {}
     let status = unpack(data, mut w)

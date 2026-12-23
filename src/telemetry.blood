@@ -1,5 +1,6 @@
 namespace fulcrum
 
+@derive(std.Json)
 struct Snapshot {
     tick: u64,
     time: f64,
@@ -70,22 +71,24 @@ fn table_text(w: World, c: Solver) -> str {
     out
 }
 
-fn write_rows(w: World) needs { std.sys.Stdio } {
+fn say(line: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("$line\n")? }
+
+fn write_rows(w: World) needs { std.sys.Stdio } fails { std.sys.IoError } {
     for i in 1..w.count + 1 {
         let b = w.bodies[i]
-        std.sys.Stdio.println("${w.tick},$i,${b.at.x},${b.at.y},${b.angle},${b.v.x},${b.v.y},${b.spin}")
+        say("${w.tick},$i,${b.at.x},${b.at.y},${b.angle},${b.v.x},${b.v.y},${b.spin}")?
     }
 }
 
-fn simulate(mut w: World, steps: u64, format: str) -> str needs { std.sys.Stdio } fails { Invalid } {
+fn simulate(mut w: World, steps: u64, format: str) -> str needs { std.sys.Stdio } fails { Invalid, std.sys.IoError } {
     if format != "" && format != "--csv" && format != "--json" { fail Invalid { why: usage() } }
     let c = Solver {}
     if format == "--csv" {
-        std.sys.Stdio.println("tick,id,x,y,angle,vx,vy,spin")
-        write_rows(w)
+        say("tick,id,x,y,angle,vx,vy,spin")?
+        write_rows(w)?
         for _ in 0..steps {
             tick(mut w, mut c)
-            write_rows(w)
+            write_rows(w)?
         }
         return ""
     }

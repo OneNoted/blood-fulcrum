@@ -78,11 +78,11 @@ test "a jet only sounds during the interval when force is actually applied" {
 }
 
 test "listening to a step keeps motion independent of the microphone" {
-    let data = [0.0; 6208]
-    let muted = [0.0; 6208]
-    let air = [0.0; 290]
-    let sound = [0.0; 2369]
-    let short = [42.0; 67]
+    let data = [0.0f64; 6208]
+    let muted = [0.0f64; 6208]
+    let air = [0.0f64; 290]
+    let sound = [0.0f64; 2369]
+    let short = [42.0f64; 67]
     assert machine(4u32, mut data) == OK && machine(4u32, mut muted) == OK
     assert listen_tick(mut data, 0u32, 0.0, 0.0, 0.0, 0.0, mut air, mut short) == SHORT
     assert short[0] == 42.0 && data[1] == 0.0

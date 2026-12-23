@@ -93,8 +93,10 @@ fn slide_position(mut a: Body, mut b: Body, link: Link, j: JointStep) {
     let lateral = dot(minus(j.p, j.q), j.axis)
     let components = decompose(j, xy(lateral, -angular_error(a, b, link)))
     let load = scaled(j.axis, components.x)
-    displace(mut a, a.at, j.q, scaled(load, -1.0))
-    displace(mut b, b.at, j.q, load)
+    let u = a.at
+    let v = b.at
+    displace(mut a, u, j.q, scaled(load, -1.0))
+    displace(mut b, v, j.q, load)
     a.angle -= components.y * a.inv_inertia
     b.angle += components.y * b.inv_inertia
 }

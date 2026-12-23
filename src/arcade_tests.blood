@@ -74,7 +74,7 @@ test "a referee accepts different inputs with equivalent whitespace but rejects 
     let baseline = b"fulcrum 1 0\nbutton 1\narcade 1 8 2 1 4\nhold 1 2\nplay 1 0"
     let entry = b"fulcrum 1 0\n  button 1\narcade 1 8 2 1 4\nhold  1 2\nplay 1 4\nkeys 2 1"
     let changed = b"fulcrum 1 0\nbutton 1\narcade 1 8 2 1 4\nhold 1 1\nplay 1 4\nkeys 2 1"
-    let score = [0.0; 128]
+    let score = [0.0f64; 128]
     let why = [0u32; 3]
     assert referee(baseline, entry, mut score, mut why) == OK
     assert score[0] == 2.0 && score[113] == 3.0 && score[117] == 3.0
@@ -84,8 +84,8 @@ test "a referee accepts different inputs with equivalent whitespace but rejects 
 
 test "a running arcade card restores the actual held state, spent presses and progress" {
     let source = b"fulcrum 1 0\nbutton 2\narcade 1 100 2 1 40\nhold 1 30\nplay 1 31\nkeys 2 2"
-    let data = [0.0; 6208]
-    let card = [0.0; 128]
+    let data = [0.0f64; 6208]
+    let card = [0.0f64; 128]
     let tape = [0u32; 14403]
     let why = [0u32; 3]
     assert load_game(source, mut data, mut card, mut tape, mut why) == OK

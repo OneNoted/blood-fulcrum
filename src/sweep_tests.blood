@@ -27,7 +27,7 @@ test "a diagonal cut around a box corner follows the arc instead of the bounding
     let b = box_shape(V {}, 2.0, 2.0, 0.0)
     assert !sweep(a, xy(-1.6, -1.6), b, V {}).hit
     let c = sweep(a, xy(-4.0, -4.0), b, V {})
-    assert c.hit && close(c.fraction, (2.0 - 0.5 / 2.0.sqrt()) / 4.0)
+    assert c.hit && close(c.fraction, (2.0 - 0.5 / 2.0f64.sqrt()) / 4.0)
     assert near(c.point, xy(1.0, 1.0)) && near(c.normal, direction(-0.75 * PI))
     let swapped = sweep(b, V {}, a, xy(-4.0, -4.0))
     assert near(swapped.normal, scaled(c.normal, -1.0)) && near(swapped.point, c.point)

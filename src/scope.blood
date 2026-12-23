@@ -38,7 +38,6 @@ fn joint_signal(data: [f64], k: u64, metric: u32) -> f64 {
     }
 }
 
-@export
 pub fn bench_sample(data: [f64], metric: u32, subject: u32, mut out: [f64]) -> u32 {
     if data.len() < FRAME_WORDS || out.len() < 2 { return SHORT }
     if (data[0] != 1.0 && data[0] != 2.0) || !natural(data[1], 100000000) ||

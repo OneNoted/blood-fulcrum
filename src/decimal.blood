@@ -2,7 +2,8 @@ namespace fulcrum
 
 struct Invalid { why: str }
 
-copy struct Decimal {
+@derive(Copy)
+struct Decimal {
     ok: bool = false,
     value: f64 = 0.0,
 }

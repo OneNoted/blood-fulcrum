@@ -109,9 +109,12 @@ fn build_order(source: [u8], offset: u64, mut w: World, mut j: WorkOrder) -> Fau
 
 pub fn add_solution(source: [u8], mut w: World, mut j: WorkOrder) -> Fault {
     if w.tick != 0 || !valid_terms(j) { return Fault { line: 1, column: 1, code: 9 } }
-    let next = w
+    let next = w.clone()
     let order = j
     let issue = build_order(source, 0, mut next, mut order)
-    if issue.code == 0 { w = next; j = order }
+    if issue.code == 0 {
+        w = move next
+        j = order
+    }
     issue
 }

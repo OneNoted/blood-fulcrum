@@ -15,7 +15,8 @@ const COUNTER: u64 = 7
 const DELAY: u64 = 8
 const INVERT: u64 = 9
 
-pub copy struct Relay {
+@derive(Copy, std.Json)
+pub struct Relay {
     kind: u64 = 0,
     source: u64 = 0,
     target: u64 = 0,

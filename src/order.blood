@@ -3,7 +3,8 @@ namespace fulcrum
 const GROUND: u64 = 41
 const MAX_STAGES: u64 = 8
 
-pub copy struct Stock {
+@derive(Copy)
+pub struct Stock {
     bodies: u64 = 0,
     parts: u64 = 0,
     links: u64 = 0,
@@ -12,13 +13,15 @@ pub copy struct Stock {
     powered: [bool; 48] = [false; 48],
 }
 
-pub copy struct Requirement {
+@derive(Copy)
+pub struct Requirement {
     sensor: u64 = 0,
     amount: u64 = 0,
     hold: bool = false,
 }
 
-pub copy struct WorkOrder {
+@derive(Copy)
+pub struct WorkOrder {
     arcade: bool = false,
     build_row: u64 = 0,
     deadline: u64 = 0,
@@ -151,7 +154,7 @@ fn parse_spec(source: [u8], arcade: bool, mut w: World, mut j: WorkOrder) -> Fau
         if issue.code != 0 { return issue }
         if n == 0 {
             if j.stages == 0 || !any_stock(j) { return Fault { line: row, column: start + 1, code: 9 } }
-            j.build_at = begin.min(source.len())
+            j.build_at = std.num.min(begin, source.len())
             return build_order(source[j.build_at..source.len()], row, mut w, mut j)
         }
         let code = contract_line(word, ins, mut j)

@@ -7,7 +7,8 @@ const LIMIT: u64 = 3
 const TIMER: u64 = 4
 const BUTTON: u64 = 5
 
-pub copy struct Sensor {
+@derive(Copy, std.Json)
+pub struct Sensor {
     kind: u64 = 0,
     target: u64 = 0,
     a: V = V {},

@@ -1,20 +1,12 @@
-[tools]
-rust = "1.96.1"
-
-[tools."cargo:AfkaraLP/transfusion"]
-version = "rev:543fb88ec255ab785ac9098b5693c81f5394a580"
-locked = true
-install_env = { TRANSFUSION_RUNTIME = "0", CARGO_BUILD_JOBS = "2", CARGO_NET_GIT_FETCH_WITH_CLI = "true" }
-
 [tasks.check]
-run = "transfusion check"
+run = "blood check"
 
 [tasks.test]
 depends = ["check"]
-run = "transfusion test"
+run = "blood test"
 
 [tasks.run]
-run = "transfusion run --"
+run = "blood run --"
 
 [tasks.test-geometry]
 run = "python3 tools/geometry.py"
@@ -37,7 +29,8 @@ run = "python3 tools/dynamometer.py"
 [tasks.wasm]
 run = [
     "mkdir -p build",
-    "transfusion build fulcrum.main --target wasm32-unknown-unknown -o build/fulcrum.wasm",
+    "blood build -o build/fulcrum",
+    "blood build fulcrum --target wasm32-unknown-unknown --emit cdylib -o build/fulcrum.wasm",
 ]
 
 [tasks.differential]

@@ -38,7 +38,7 @@ fn configure_relay(mut w: World, ins: Instruction) -> u64 {
     }
     if ins.op == UNWIRE { remove_wire(mut w, id - 1); return 0 }
     let k = if edit { 1u64 } else { 0u64 }
-    if !natural(v[k], MAX_SENSORS) || !natural(v[k + 1], MAX_BODIES.max(MAX_LINKS)) { return 6 }
+    if !natural(v[k], MAX_SENSORS) || !natural(v[k + 1], std.num.max(MAX_BODIES, MAX_LINKS)) { return 6 }
     if !natural(v[k + 2], INVERT) || !natural(v[k + 3], 100000) { return 5 }
     let r = Relay {
         kind: ins.op - PUT_SWITCH + 1 - 3 * k, source: v[k].to_u64(), target: v[k + 1].to_u64(),

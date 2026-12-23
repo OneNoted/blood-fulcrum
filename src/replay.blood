@@ -14,7 +14,6 @@ fn validate_take(source: [u8], levels: [u32], mut w: World, mut j: WorkOrder) ->
     Fault {}
 }
 
-@export
 pub fn seek_game(source: [u8], levels: [u32], mut data: [f64], mut card: [f64], mut why: [u32]) -> u32 {
     if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS || why.len() < 3 { return SHORT }
     let w = World {}
@@ -71,7 +70,6 @@ fn write_take(prefix: [u8], levels: [u32], emit: bool, mut out: [u8]) -> u64 {
     at
 }
 
-@export
 pub fn record_game(source: [u8], levels: [u32], mut out: [u8], mut why: [u32]) -> u32 {
     if why.len() < 3 { return SHORT }
     let w = World {}

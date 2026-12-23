@@ -1,9 +1,7 @@
 namespace fulcrum
 
-@export
 pub fn machine_words() -> u32 { FRAME_WORDS.to_u32() }
 
-@export
 pub fn machine(id: u32, mut data: [f64]) -> u32 {
     if data.len() < FRAME_WORDS { return SHORT }
     if id > 16u32 { return BAD_INPUT }
@@ -24,7 +22,6 @@ fn valid_run(w: World) -> bool {
     true
 }
 
-@export
 pub fn run_ticks(mut data: [f64], ticks: u32) -> u32 {
     if ticks > 14400u32 { return BAD_INPUT }
     let w = World {}
@@ -37,7 +34,6 @@ pub fn run_ticks(mut data: [f64], ticks: u32) -> u32 {
     OK
 }
 
-@export
 pub fn machine_pick(data: [f64], x: f64, y: f64) -> u32 {
     let w = World {}
     if unpack(data, mut w) != OK { return 0u32 }

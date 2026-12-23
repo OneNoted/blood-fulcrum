@@ -2,7 +2,8 @@ namespace fulcrum
 
 const MAX_IMPACTS: u64 = 32
 
-pub copy struct Impact {
+@derive(Copy)
+pub struct Impact {
     fraction: f64 = 0.0,
     left: u64 = 0,
     right: u64 = 0,
@@ -130,7 +131,7 @@ fn fly(mut w: World, mut c: Solver) {
             w.bodies[id].angle += b.spin * DT
         }
     }
-    let left = 1.0
+    let left: f64 = 1.0
     while left > 0.0 {
         let hit = next_impact(w, mut c, left * DT)
         if !hit.hit {

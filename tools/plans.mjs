@@ -66,7 +66,7 @@ try {
         build(text,code)
         const file = folder+"/invalid.fcm"
         writeFileSync(file,text)
-        const p = spawnSync("transfusion",["run","--","run",file,"20"],{timeout:8000,encoding:"utf8"})
+        const p = spawnSync("build/fulcrum",["run",file,"20"],{timeout:8000,encoding:"utf8"})
         assert.equal(p.status,2)
         if(code!==8) assert(p.stderr.includes(file+":"+reason[0]+":"+reason[1]+":"),p.stderr)
     }

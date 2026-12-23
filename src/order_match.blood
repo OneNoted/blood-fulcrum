@@ -37,7 +37,6 @@ fn compare_order(template: [u8], submission: [u8], mut w: World, mut j: WorkOrde
     Fault {}
 }
 
-@export
 pub fn order_matches(template: [u8], submission: [u8]) -> u32 {
     let w = World {}
     let j = WorkOrder {}
@@ -45,11 +44,9 @@ pub fn order_matches(template: [u8], submission: [u8]) -> u32 {
     if fault.code == 0 { 1u32 } else { 0u32 }
 }
 
-@export
 pub fn item_code(name: [u8]) -> u32 {
     let op = if same_word(name, b"ground") { GROUND } else { opcode(name) }
     if stock_price(op) == 0 { 0u32 } else { op.to_u32() }
 }
 
-@export
 pub fn item_cost(op: u32) -> u32 { stock_price(op.to_u64()).to_u32() }

@@ -6,13 +6,40 @@ struct Operand {
     next: u64,
 }
 
+@derive(std.Json)
 struct CollisionReport {
     a: Body,
     b: Body,
     before: f64,
     after: f64,
-    contact: Contact,
-    impulse: Patch,
+    contact: ContactReport,
+    impulse: PatchReport,
+}
+
+@derive(std.Json)
+struct ContactReport {
+    count: u64,
+    normal: V,
+    sites: Vec<Site>,
+}
+
+@derive(std.Json)
+struct PatchReport {
+    count: u64,
+    normal: V,
+    grip: f64,
+    coupling: f64,
+    rows: Vec<Pressure>,
+}
+
+fn contact_report(hit: Contact) -> ContactReport {
+    ContactReport { count: hit.count, normal: hit.normal, sites: [hit.sites[i] for i in 0..2] }
+}
+
+fn patch_report(h: Patch) -> PatchReport {
+    PatchReport {
+        count: h.count, normal: h.normal, grip: h.grip, coupling: h.coupling, rows: [h.rows[i] for i in 0..2],
+    }
 }
 
 fn moving_arg(index: u64) -> Operand needs { std.sys.Env } fails { Invalid } {
@@ -50,7 +77,7 @@ fn strike_command() -> str needs { std.sys.Env } fails { Invalid } {
     let after = energy(a) + energy(b)
     if json {
         return std.json.encode(CollisionReport {
-            a: a, b: b, before: before, after: after, contact: hit, impulse: h,
+            a: a, b: b, before: before, after: after, contact: contact_report(hit), impulse: patch_report(h),
         })
     }
     let text = contact_text(hit)

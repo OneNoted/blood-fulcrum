@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Sweep {
+@derive(Copy, std.Json)
+pub struct Sweep {
     hit: bool = false,
     fraction: f64 = 1.0,
     overlap: bool = false,
@@ -11,7 +12,8 @@ pub copy struct Sweep {
     body: u64 = 0,
 }
 
-copy struct Crossing {
+@derive(Copy)
+struct Crossing {
     enter: f64 = 0.0,
     leave: f64 = 1.0,
 }

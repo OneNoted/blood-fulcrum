@@ -1,6 +1,7 @@
 namespace fulcrum
 
-copy struct JointStep {
+@derive(Copy)
+struct JointStep {
     p: V = V {},
     q: V = V {},
     axis: V = V {},
@@ -86,7 +87,7 @@ fn joint_impulse(link: Link, j: JointStep, relative: V) -> V {
 }
 
 fn solve_links(mut w: World, mut c: Solver) -> f64 {
-    let error = 0.0
+    let error: f64 = 0.0
     for i in 0..w.link_count {
         let link = w.links[i]
         let j = c.joints[i]
@@ -125,8 +126,10 @@ fn close_link(mut a: Body, mut b: Body, link: Link) {
         if link.kind == CABLE && d < 0.0 { return }
         load = scaled(j.axis, -d * j.inverse)
     }
-    displace(mut a, a.at, j.p, scaled(load, -1.0))
-    displace(mut b, b.at, j.q, load)
+    let u = a.at
+    let v = b.at
+    displace(mut a, u, j.p, scaled(load, -1.0))
+    displace(mut b, v, j.q, load)
 }
 
 fn project_links(mut w: World) {

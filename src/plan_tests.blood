@@ -34,7 +34,7 @@ test "all joint verbs use one-based body ids and a zero world anchor" {
 }
 
 test "a damaged plan reports a one-based byte column and preserves the previous state" {
-    let data = [32.0; 5232]
+    let data = [32.0f64; 5232]
     let why = [0u32; 3]
     assert blueprint(b"fulcrum 1 2\n\n gravity 0 -.3.2\n", mut data, mut why) == BAD_INPUT
     assert why[0] == 3u32 && why[1] == 12u32 && why[2] == 4u32
@@ -70,13 +70,13 @@ test "foreign fixture ids, zero stiffness and sliding a support are errors" {
 }
 
 test "plan size and diagnostics buffers are bounded before any write" {
-    let data = [72.0; 5232]
+    let data = [72.0f64; 5232]
     let why = [99u32; 3]
     let tiny = [100u32; 2]
     assert blueprint(b"fulcrum 1 2", mut data, mut tiny) == SHORT
     assert tiny[0] == 100u32 && data[1] == 72.0
     let huge = [32u8; 65537]
-    assert blueprint(huge.view_of(), mut data, mut why) == BAD_INPUT
+    assert blueprint(huge, mut data, mut why) == BAD_INPUT
     assert why[2] == 8u32 && data[7] == 72.0
 }
 

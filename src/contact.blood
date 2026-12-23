@@ -1,11 +1,13 @@
 namespace fulcrum
 
-pub copy struct Site {
+@derive(Copy, std.Json)
+pub struct Site {
     at: V = V {},
     depth: f64 = 0.0,
 }
 
-pub copy struct Contact {
+@derive(Copy)
+pub struct Contact {
     count: u64 = 0,
     normal: V = V {},
     sites: [Site; 2] = [Site {}; 2],

@@ -3,7 +3,8 @@ namespace fulcrum
 const TRACK_CAPACITY: u64 = 256
 const TRACK_LIMIT: u64 = 240
 
-pub copy struct Waypoint {
+@derive(Copy)
+pub struct Waypoint {
     when: f64 = 0.0,
     at: V = V {},
     part: u64 = 0,
@@ -54,7 +55,7 @@ pub fn forecast(w: World, id: u64, v: V, spin: f64, steps: u64) -> Trajectory {
     let path = Trajectory {}
     if steps == 0 || steps > TRACK_LIMIT || !world_point(v) || !within(spin, 100.0) ||
        !free_disc(w, id) { return path }
-    let sim = w
+    let sim = w.clone()
     let c = Solver {}
     sim.flight = true
     sim.bodies[id].v = v
@@ -74,14 +75,12 @@ pub fn forecast(w: World, id: u64, v: V, spin: f64, steps: u64) -> Trajectory {
     path
 }
 
-@export
 pub fn can_aim(data: [f64], body: u32) -> u32 {
     let w = World {}
     if unpack(data, mut w) != OK || !free_disc(w, body.to_u64()) { return 0u32 }
     1u32
 }
 
-@export
 pub fn aim_path(data: [f64], body: u32, vx: f64, vy: f64, spin: f64, steps: u32, mut out: [f64]) -> u32 {
     if out.len() < 4 + TRACK_CAPACITY * 7 { return SHORT }
     let w = World {}
@@ -116,12 +115,12 @@ fn aim_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails {
     let ticks = step_count(std.sys.Env.arg(6) ?? "")?
     let path = forecast(w, body, speed, spin, ticks)
     if !path.valid { fail Invalid { why: "choose a free disc, velocities within ±100 and 1 to 240 ticks" } }
-    std.sys.Stdio.println("time,x,y,part,contact_x,contact_y,push,full,stalled")
+    say("time,x,y,part,contact_x,contact_y,push,full,stalled")?
     let full = if path.full { 1u64 } else { 0u64 }
     let stalled = if path.stalled { 1u64 } else { 0u64 }
     for i in 0..path.count {
         let p = path.samples[i]
-        std.sys.Stdio.println("${p.when * DT},${p.at.x},${p.at.y},${p.part},${p.point.x},${p.point.y},${p.push},$full,$stalled")
+        say("${p.when * DT},${p.at.x},${p.at.y},${p.part},${p.point.x},${p.point.y},${p.push},$full,$stalled")?
     }
     ""
 }

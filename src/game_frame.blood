@@ -23,7 +23,6 @@ fn restore_game(w: World, card: [f64], mut j: WorkOrder, mut t: Trial) -> bool {
     spent == j.spent
 }
 
-@export
 pub fn load_game(source: [u8], mut data: [f64], mut card: [f64], mut inputs: [u32], mut why: [u32]) -> u32 {
     if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS ||
        inputs.len() < RECORD_TICKS + 3 || why.len() < 3 { return SHORT }
@@ -40,13 +39,11 @@ pub fn load_game(source: [u8], mut data: [f64], mut card: [f64], mut inputs: [u3
     OK
 }
 
-@export
 pub fn advance_game(mut data: [f64], mut card: [f64], mask: u32, ticks: u32) -> u32 {
-    let muted = [0.0; 1]
+    let muted = [0.0f64; 1]
     advance_scored(mut data, mut card, mask, ticks, true, mut muted)
 }
 
-@export
 pub fn referee(template: [u8], submission: [u8], mut card: [f64], mut why: [u32]) -> u32 {
     if card.len() < CARD_WORDS || why.len() < 3 { return SHORT }
     let w = World {}

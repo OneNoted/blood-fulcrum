@@ -12,18 +12,15 @@ fn write_impact(hit: Impact, k: u64, mut out: [f64]) {
     out[k + 8] = hit.slide
 }
 
-@export
 pub fn flight_tick(mut data: [f64], mut out: [f64]) -> u32 {
     flight_pull(mut data, 0u32, 0.0, 0.0, 0.0, 0.0, mut out)
 }
 
-@export
 pub fn flight_pull(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut out: [f64]) -> u32 {
-    let muted = [0.0; 1]
+    let muted = [0.0f64; 1]
     measured_step(mut data, body, lx, ly, x, y, mut out, false, mut muted)
 }
 
-@export
 pub fn listen_tick(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut impacts: [f64], mut sounds: [f64]) -> u32 {
     if sounds.len() < SOUND_WORDS { return SHORT }
     measured_step(mut data, body, lx, ly, x, y, mut impacts, true, mut sounds)
@@ -55,14 +52,14 @@ fn impacts_command() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fai
     if !w.flight { fail Invalid { why: "choose a plan with flight 1" } }
     let steps = step_count(std.sys.Env.arg(2) ?? "")?
     let c = Solver {}
-    std.sys.Stdio.println("tick,time,fraction,left,right,x,y,nx,ny,push,slide,stalled")
+    say("tick,time,fraction,left,right,x,y,nx,ny,push,slide,stalled")?
     for step in 0..steps {
         tick(mut w, mut c)
         let stalled = if c.air.stalled { 1u64 } else { 0u64 }
         for i in 0..c.air.count {
             let hit = c.air.records[i]
             let time = (step.to_f64() + hit.fraction) * DT
-            std.sys.Stdio.println("${w.tick},$time,${hit.fraction},${hit.left},${hit.right},${hit.point.x},${hit.point.y},${hit.normal.x},${hit.normal.y},${hit.push},${hit.slide},$stalled")
+            say("${w.tick},$time,${hit.fraction},${hit.left},${hit.right},${hit.point.x},${hit.point.y},${hit.normal.x},${hit.normal.y},${hit.push},${hit.slide},$stalled")?
         }
     }
     ""

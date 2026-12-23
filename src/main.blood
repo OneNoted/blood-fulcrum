@@ -108,17 +108,17 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { In
         let a = shape_arg(1)?
         let b = shape_arg(a.next)?
         let hit = collide(a.geometry, b.geometry)
-        if as_json(b.next)? { return std.json.encode(hit) }
+        if as_json(b.next)? { return std.json.encode(contact_report(hit)) }
         return contact_text(hit)
     }
     fail Invalid { why: usage() }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } {
+    provide { std.sys.Host } {
         try {
             let output = dispatch()?
-            if output.len() != 0 { std.sys.Stdio.println(output) }
+            if output.len() != 0 { say(output)? }
             0u8
         } catch {
             Invalid { why } => { std.sys.Stdio.eprintln("fulcrum: $why"); 2u8 },

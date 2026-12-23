@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Body {
+@derive(Copy, std.Json)
+pub struct Body {
     at: V = V {},
     angle: f64 = 0.0,
     v: V = V {},
@@ -9,7 +10,8 @@ pub copy struct Body {
     inv_inertia: f64 = 0.0,
 }
 
-pub copy struct Surface {
+@derive(Copy)
+pub struct Surface {
     bounce: f64 = 0.1,
     grip: f64 = 0.5,
 }

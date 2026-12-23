@@ -3,7 +3,8 @@ namespace fulcrum
 const PI: f64 = 3.141592653589793
 const EPS: f64 = 0.0000000001
 
-pub copy struct V {
+@derive(Copy, std.Json)
+pub struct V {
     x: f64 = 0.0,
     y: f64 = 0.0,
 }

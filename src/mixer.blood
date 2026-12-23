@@ -6,7 +6,8 @@ const VOICES: u64 = 24
 const NOISE_MODULUS: u64 = 2147483647
 const SCORE_NOTE: u64 = 7
 
-copy struct Voice {
+@derive(Copy)
+struct Voice {
     kind: u64 = 0,
     id: u64 = 0,
     other: u64 = 0,

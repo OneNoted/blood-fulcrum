@@ -127,7 +127,6 @@ pub fn assemble(source: [u8], mut w: World) -> Fault {
     issue
 }
 
-@export
 pub fn blueprint(source: [u8], mut data: [f64], mut diagnostic: [u32]) -> u32 {
     if data.len() < FRAME_WORDS || diagnostic.len() < 3 { return SHORT }
     let w = World {}

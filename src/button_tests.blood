@@ -46,7 +46,7 @@ test "a button can be reassigned without rewiring and cannot claim an occupied k
 }
 
 test "restoring a held key preserves its pending transition and simultaneous press" {
-    let data = [0.0; 6208]
+    let data = [0.0f64; 6208]
     let why = [0u32; 3]
     assert blueprint(b"fulcrum 1 0\nbutton 4\nbutton 1", mut data, mut why) == OK
     assert press_buttons(mut data, 9u32) == OK

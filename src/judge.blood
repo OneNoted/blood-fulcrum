@@ -8,7 +8,8 @@ const OBSTRUCTED: u64 = 5
 const STRAINED: u64 = 6
 const OUT_OF_KEYS: u64 = 7
 
-pub copy struct Trial {
+@derive(Copy)
+pub struct Trial {
     outcome: u64 = 0,
     tick: u64 = 0,
     stage: u64 = 0,

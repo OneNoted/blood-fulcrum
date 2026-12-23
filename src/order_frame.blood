@@ -2,7 +2,6 @@ namespace fulcrum
 
 const CARD_WORDS: u64 = 128
 
-@export
 pub fn order_words() -> u32 { CARD_WORDS.to_u32() }
 
 fn write_progress(t: Trial, mut card: [f64]) {
@@ -131,7 +130,6 @@ fn order_diagnostic(f: Fault, mut why: [u32]) {
     why[2] = f.code.to_u32()
 }
 
-@export
 pub fn load_order(source: [u8], mut data: [f64], mut card: [f64], mut why: [u32]) -> u32 {
     if data.len() < AUTOMATION_WORDS || card.len() < CARD_WORDS || why.len() < 3 { return SHORT }
     let w = World {}
@@ -145,13 +143,11 @@ pub fn load_order(source: [u8], mut data: [f64], mut card: [f64], mut why: [u32]
     OK
 }
 
-@export
 pub fn advance_order(mut data: [f64], mut card: [f64], ticks: u32) -> u32 {
-    let muted = [0.0; 1]
+    let muted = [0.0f64; 1]
     advance_scored(mut data, mut card, 0u32, ticks, false, mut muted)
 }
 
-@export
 pub fn replay_order(source: [u8], mut card: [f64], mut why: [u32]) -> u32 {
     if card.len() < CARD_WORDS || why.len() < 3 { return SHORT }
     let w = World {}

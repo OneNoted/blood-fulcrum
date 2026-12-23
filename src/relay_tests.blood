@@ -71,13 +71,13 @@ test "missing inputs, duplicate pin drivers and unsafe settings are refused" {
 }
 
 test "a saved high kicker does not fire twice after reloading" {
-    let a = [0.0; 6208]
+    let a = [0.0f64; 6208]
     let diag = [0u32; 3]
     assert blueprint(b"fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\ntimer 1 12 6\nkick 1 1 1 0 0 0 1 2", mut a, mut diag) == OK
     assert run_ticks(mut a, 1u32) == OK && a[5233] == 1.0
     assert run_ticks(mut a, 1u32) == OK && a[19] == 1.0
     assert run_ticks(mut a, 3u32) == OK && a[19] == 1.0
-    let out = [0.0; 2]
+    let out = [0.0f64; 2]
     assert bench_sample(a, channel("applied"), 1u32, mut out) == OK && out[1] == 1.0
     a[5825] = 0.0
     assert run_ticks(mut a, 1u32) == BAD_STATE && a[1] == 5.0

@@ -1,6 +1,7 @@
 namespace fulcrum
 
-pub copy struct Pair {
+@derive(Copy)
+pub struct Pair {
     a: u64 = 0,
     b: u64 = 0,
     left: u64 = 0,
@@ -102,7 +103,7 @@ fn integrate(mut w: World) {
 }
 
 fn contacts(mut w: World, mut c: Solver) -> f64 {
-    let error = 0.0
+    let error: f64 = 0.0
     for k in 0..c.count {
         let pair = c.contacts[k]
         let a = w.bodies[pair.a]
@@ -148,7 +149,7 @@ pub fn tick(mut w: World, mut c: Solver) {
     if c.count + w.link_count > 0 {
         prepare_links(w, mut c)
         let limit = PASSES
-        let tolerance = 0.0000005
+        let tolerance: f64 = 0.0000005
         for i in 0..w.link_count {
             if w.links[i].kind == GEAR {
                 limit = 60

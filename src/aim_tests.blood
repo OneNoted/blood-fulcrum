@@ -35,8 +35,8 @@ test "a two second ballistic forecast follows the analytic path at every sample"
 }
 
 test "aim rejects a support, a constrained wheel, bad times, bad velocities and short buffers" {
-    let a = [0.0; 6208]
-    let out = [91.0; 1796]
+    let a = [0.0f64; 6208]
+    let out = [91.0f64; 1796]
     assert machine(7u32, mut a) == OK
     assert aim_path(a, 1u32, 1.0, 1.0, 0.0, 60u32, mut out) == BAD_INPUT
     assert machine(3u32, mut a) == OK
@@ -44,7 +44,7 @@ test "aim rejects a support, a constrained wheel, bad times, bad velocities and 
     assert aim_path(a, 2u32, 1.0, 1.0, 0.0, 241u32, mut out) == BAD_INPUT
     assert aim_path(a, 2u32, 101.0, 1.0, 0.0, 60u32, mut out) == BAD_INPUT
     assert out[0] == 91.0
-    let short = [48.0; 1795]
+    let short = [48.0f64; 1795]
     assert aim_path(a, 2u32, 1.0, 1.0, 0.0, 60u32, mut short) == SHORT
     assert aim_path(a, 2u32, 1.0, 1.0, 0.0, 60u32, mut out) == OK && out[0] > 0.0
     assert a[1] == 0.0 && a[5234] == 0.0
