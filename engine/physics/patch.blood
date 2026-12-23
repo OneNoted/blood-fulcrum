@@ -1,6 +1,9 @@
 namespace fulcrum
 
 pub const REST_SPEED: f64 = 0.35
+priv const RECOVERY_SHARE: f64 = 0.8
+priv const RESTING_DEPTH: f64 = 0.0004
+priv const DEEPEST_RECOVERY: f64 = 0.18
 
 @derive(Copy)
 pub struct Pressure {
@@ -117,7 +120,7 @@ priv fn coupling(a: Body, b: Body, p: Vec2, q: Vec2, n: Vec2) -> f64 {
     a.inv_mass + b.inv_mass + a.inv_inertia * ha + b.inv_inertia * hb
 }
 
-priv fn recovery(depth: f64) -> f64 { 0.8 * (depth - 0.0004).clamp(0.0, 0.18) }
+priv fn recovery(depth: f64) -> f64 { RECOVERY_SHARE * (depth - RESTING_DEPTH).clamp(0.0, DEEPEST_RECOVERY) }
 
 priv fn drift(from: Body, to: Body, point: Vec2, n: Vec2) -> f64 {
     to.at.minus(from.at).dot(n) + point.minus(from.at).cross(n) * (to.angle - from.angle)

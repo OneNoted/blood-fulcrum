@@ -1,6 +1,12 @@
 namespace fulcrum
 
 pub const MAX_CONTACTS: u64 = 144
+priv const SPEED_PASSES: u64 = 26
+priv const SPEED_TOLERANCE: f64 = 5.0e-7
+priv const GEARED_PASSES: u64 = 60
+priv const GEARED_TOLERANCE: f64 = 1.0e-12
+priv const POSITION_PASSES: u64 = 5
+priv const LONE_POSITION_PASSES: u64 = 2
 
 pub struct Pair {
     pub a: u64
@@ -121,14 +127,13 @@ priv fn Solver.prepare_joints(mut s: Solver, w: World) {
 
 priv fn Solver.settle(mut s: Solver, mut w: World) {
     let geared = w.links.any({ l => l.joint is .Gear { .. } })
-    let (passes, tolerance): (u64, f64) = if geared { (60, 1.0e-12) } else { (26, 5.0e-7) }
+    let (passes, tolerance) = if geared { (GEARED_PASSES, GEARED_TOLERANCE) } else { (SPEED_PASSES, SPEED_TOLERANCE) }
     for _ in 0..passes {
         let links = s.solve_joints(mut w)
         let touches = s.solve_pairs(mut w)
         if links.max(touches) < tolerance { break }
     }
-    let sweeps: u64 = if s.pairs.len() + w.links.len() > 1 { 5 } else { 2 }
-    for _ in 0..sweeps {
+    for _ in 0..(if s.pairs.len() + w.links.len() > 1 { POSITION_PASSES } else { LONE_POSITION_PASSES }) {
         for pair in s.pairs {
             let (a, b) = (w.bodies[pair.a], w.bodies[pair.b])
             pair.patch.separate(pair.depth, mut a, mut b, (s.start[pair.a], s.start[pair.b]))
