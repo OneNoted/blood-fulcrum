@@ -16,3 +16,11 @@ run = "blood build fulcrum.wasm --target wasm32-unknown-unknown --emit cdylib -o
 [tasks.workshop]
 depends = ["wasm"]
 run = "blood run fulcrum.web.main"
+
+[tasks.oracle]
+depends = ["build", "wasm"]
+run = "node tests/oracle/same_bits.mjs"
+
+[tasks.test-page]
+depends = ["build", "workshop"]
+run = "node tests/page/page.mjs"

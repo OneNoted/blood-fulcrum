@@ -25,10 +25,6 @@ export function gestures({command,evaluate,click,shot,size,folder}) {
         })()`)
     }
     const saveShot=async name=>{ if(process.argv.includes("--shots")) await shot(name) }
-    const point=(selector,fx=.5,fy=.5)=>evaluate(`(()=>{
-        const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect()
-        return {x:r.x+r.width*${fx},y:r.y+r.height*${fy}}
-    })()`)
     const blankPoint=(x,y)=>evaluate(`(()=>{
         const r=document.getElementById("bench").getBoundingClientRect()
         const scale=Math.min(200,.82*r.width/8,.82*r.height/6)
@@ -51,7 +47,6 @@ export function gestures({command,evaluate,click,shot,size,folder}) {
         if(id) await tool(id)
         await drag(await blankPoint(x1,y1),await blankPoint(x2,y2))
     }
-    const tap=(type,points)=>command("Input.dispatchTouchEvent",{type,touchPoints:points.map(({x,y},id)=>({x,y,id}))})
     const current=()=>evaluate("Number(document.querySelector('#graph').getAttribute('aria-valuenow'))")
     const plan=async()=>{
         await press("#plans")
@@ -79,15 +74,5 @@ export function gestures({command,evaluate,click,shot,size,folder}) {
         throw Error("Incomplete download "+name)
     }
     const download=async name=>(await downloadBytes(name)).toString("utf8")
-    const openFile=async path=>{
-        const {root}=await command("DOM.getDocument")
-        const {nodeId}=await command("DOM.querySelector",{nodeId:root.nodeId,selector:"#file"})
-        await command("DOM.setFileInputFiles",{nodeId,files:[resolve(path)]})
-        for(let i=0;i<60;i++) {
-            if((await read("#error")).includes("Ready")) return
-            await new Promise(resolve=>setTimeout(resolve,12))
-        }
-        throw Error(await read("#error"))
-    }
-    return {read,value,pulse,ticks,view,press,tool,put,point,blankPoint,drag,draw,tap,current,plan,apply,startDownloads,download,downloadBytes,openFile,saveShot}
+    return {read,pulse,ticks,view,press,put,draw,current,plan,apply,startDownloads,download,downloadBytes,saveShot}
 }
