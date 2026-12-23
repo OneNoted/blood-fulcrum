@@ -1,5 +1,6 @@
 Package {
     name: "fulcrum.cli"
+    version: "0.10.0"
     src: "cli"
     entry: "fulcrum.main"
     deps: [Dep { name: "fulcrum" }]

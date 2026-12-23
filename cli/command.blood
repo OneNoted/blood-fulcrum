@@ -1,5 +1,7 @@
 namespace fulcrum.cli
 
+priv const VERSION: str = "0.10.0"
+
 @derive(cli.Command)
 @cli.Command(
     name: "fulcrum",
@@ -152,7 +154,7 @@ priv enum Command {
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     try {
         let out = std.io.StdoutWriter.new()
-        obey(cli.parse<Command>(args)?, mut out)?
+        obey(cli.parse_versioned<Command>("fulcrum", "fulcrum $VERSION", args)?, mut out)?
         out.finish()?
         0
     } catch {
