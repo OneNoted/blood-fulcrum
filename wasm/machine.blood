@@ -134,35 +134,35 @@ pub fn machine_words() -> u32 { CORE_WORDS.to_u32() }
 pub fn automation_words() -> u32 { FRAME_WORDS.to_u32() }
 
 @export("machine")
-pub fn machine(id: u32, mut data: [f64]) -> u32 { try { load_demo(id, mut data)?; 0 } catch { r => r.code() } }
+pub fn machine(id: u32, mut data: [f64]) -> u32 { status(try load_demo(id, mut data)) }
 
 @export("blueprint")
 pub fn blueprint(source: [u8], mut data: [f64], mut why: [u32]) -> u32 {
-    try { build(source, mut data, mut why)?; 0 } catch { r => r.code() }
+    status(try build(source, mut data, mut why))
 }
 
 @export("run_ticks")
-pub fn run_ticks(mut data: [f64], ticks: u32) -> u32 { try { advance(mut data, ticks)?; 0 } catch { r => r.code() } }
+pub fn run_ticks(mut data: [f64], ticks: u32) -> u32 { status(try advance(mut data, ticks)) }
 
 @export("press_buttons")
-pub fn press_buttons(mut data: [f64], mask: u32) -> u32 { try { press(mut data, mask)?; 0 } catch { r => r.code() } }
+pub fn press_buttons(mut data: [f64], mask: u32) -> u32 { status(try press(mut data, mask)) }
 
 @export("drag_ticks")
 pub fn drag_ticks(mut data: [f64], ticks: u32, body: u32, lx: f64, ly: f64, x: f64, y: f64) -> u32 {
-    try { drag(mut data, ticks, Grip.new(body, lx, ly, x, y)?)?; 0 } catch { r => r.code() }
+    status(try { drag(mut data, ticks, Grip.new(body, lx, ly, x, y)?)? })
 }
 
 @export("bench_kick")
 pub fn bench_kick(mut data: [f64], body: u32, x: f64, y: f64, jx: f64, jy: f64) -> u32 {
-    try { kick(mut data, body, fulcrum.xy(x, y), fulcrum.xy(jx, jy))?; 0 } catch { r => r.code() }
+    status(try kick(mut data, body, fulcrum.xy(x, y), fulcrum.xy(jx, jy)))
 }
 
 @export("flight_tick")
 pub fn flight_tick(mut data: [f64], mut impacts: [f64]) -> u32 {
-    try { fly(mut data, Grip.new(0, 0.0, 0.0, 0.0, 0.0)?, mut impacts)?; 0 } catch { r => r.code() }
+    status(try { fly(mut data, Grip.new(0, 0.0, 0.0, 0.0, 0.0)?, mut impacts)? })
 }
 
 @export("flight_pull")
 pub fn flight_pull(mut data: [f64], body: u32, lx: f64, ly: f64, x: f64, y: f64, mut impacts: [f64]) -> u32 {
-    try { fly(mut data, Grip.new(body, lx, ly, x, y)?, mut impacts)?; 0 } catch { r => r.code() }
+    status(try { fly(mut data, Grip.new(body, lx, ly, x, y)?, mut impacts)? })
 }

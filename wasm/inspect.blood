@@ -173,25 +173,19 @@ pub fn machine_pick(data: [f64], x: f64, y: f64) -> u32 {
 
 @export("bench_sample")
 pub fn bench_sample(data: [f64], metric: u32, subject: u32, mut out: [f64]) -> u32 {
-    try {
+    status(try {
         expect_room(out.len() >= 2)?
         let value = sample(data, metric, subject)?
         put(mut out, 0, [count(data[1], 100_000_000)?.to_f64() * fulcrum.DT, value])
-        0
-    } catch {
-        r => r.code(),
-    }
+    })
 }
 
 @export("bench_probe")
 pub fn bench_probe(data: [f64], x: f64, y: f64, radius: f64, mut out: [f64]) -> u32 {
-    try {
+    status(try {
         expect_room(out.len() >= 18)?
         put(mut out, 0, probe(data, fulcrum.xy(x, y), radius)?)
-        0
-    } catch {
-        r => r.code(),
-    }
+    })
 }
 
 @export("bench_sensor")
@@ -201,11 +195,11 @@ pub fn bench_sensor(data: [f64], x: f64, y: f64, radius: f64) -> u32 {
 
 @export("bench_wheel")
 pub fn bench_wheel(data: [f64], part: u32, mut out: [f64]) -> u32 {
-    try { wheel(data, part, mut out)?; 0 } catch { r => r.code() }
+    status(try wheel(data, part, mut out))
 }
 
 @export("bench_events")
-pub fn bench_events(data: [f64], mut out: [f64]) -> u32 { try { edges(data, mut out)?; 0 } catch { r => r.code() } }
+pub fn bench_events(data: [f64], mut out: [f64]) -> u32 { status(try edges(data, mut out)) }
 
 @export("can_aim")
 pub fn can_aim(data: [f64], body: u32) -> u32 {
@@ -215,13 +209,13 @@ pub fn can_aim(data: [f64], body: u32) -> u32 {
 
 @export("aim_path")
 pub fn aim_path(data: [f64], body: u32, vx: f64, vy: f64, spin: f64, ticks: u32, mut out: [f64]) -> u32 {
-    try { forecast(data, body, fulcrum.xy(vx, vy), spin, ticks, mut out)?; 0 } catch { r => r.code() }
+    status(try forecast(data, body, fulcrum.xy(vx, vy), spin, ticks, mut out))
 }
 
 @export("sweep_shapes")
-pub fn sweep_shapes(input: [f64], mut out: [f64]) -> u32 { try { sweep(input, mut out)?; 0 } catch { r => r.code() } }
+pub fn sweep_shapes(input: [f64], mut out: [f64]) -> u32 { status(try sweep(input, mut out)) }
 
 @export("cast_body")
 pub fn cast_body(data: [f64], body: u32, dx: f64, dy: f64, mut out: [f64]) -> u32 {
-    try { cast(data, body, fulcrum.xy(dx, dy), mut out)?; 0 } catch { r => r.code() }
+    status(try cast(data, body, fulcrum.xy(dx, dy), mut out))
 }

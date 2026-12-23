@@ -75,15 +75,15 @@ priv fn ramp_machine() -> World fails { Refusal } {
     let slope = -std.f64.PI / 9.0
     let middle = xy(0.0, 3.0)
     let rough = Surface.new(0.0, 0.8)
-    let _ = w.add(box(middle, 14.0, 0.32, slope), 0.0, rough)?
-    let _ = w.add(disc(middle.plus(heading(slope).turn(xy(-5.0, 0.66))), 0.5), 2.0, rough)?
+    w.add(box(middle, 14.0, 0.32, slope), 0.0, rough)?
+    w.add(disc(middle.plus(heading(slope).turn(xy(-5.0, 0.66))), 0.5), 2.0, rough)?
     w
 }
 
 priv fn tower_machine() -> World fails { Refusal } {
     let w = table()?
     for i in 0..4 {
-        let _ = w.add(box(xy(0.0, i.to_f64() + 0.5), 2.0, 1.0, 0.0), 1.0, Surface.new(0.0, 0.6))?
+        w.add(box(xy(0.0, i.to_f64() + 0.5), 2.0, 1.0, 0.0), 1.0, Surface.new(0.0, 0.6))?
     }
     w
 }
@@ -96,7 +96,7 @@ priv fn rack_machine() -> World fails { Refusal } {
     for row in 0..3 {
         for k in 0..=row {
             let at = xy(0.62 * row.to_f64(), 0.72 * (k.to_f64() - row.to_f64() * 0.5))
-            let _ = w.add(disc(at, 0.35), 1.0, lively)?
+            w.add(disc(at, 0.35), 1.0, lively)?
         }
     }
     w
@@ -107,7 +107,7 @@ priv fn pendulum_machine() -> World fails { Refusal } {
     let hook = xy(0.0, 4.0)
     let at = hook.plus(heading(std.f64.PI / 30.0).turn(xy(0.0, -2.0)))
     let bob = w.add(disc(at, 0.3), 4.0, Surface.new(0.1, 0.6))?
-    let _ = w.join(GROUND, bob, hook, at, .Rod(2.0))?
+    w.join(GROUND, bob, hook, at, .Rod(2.0))?
     w
 }
 
@@ -115,7 +115,7 @@ priv fn cable_machine() -> World fails { Refusal } {
     let w = World {}
     let at = xy(1.0, 4.5)
     let wheel = w.add(disc(at, 0.4), 2.0, Surface {})?
-    let _ = w.join(GROUND, wheel, xy(-1.0, 5.0), at, .Cable(3.5))?
+    w.join(GROUND, wheel, xy(-1.0, 5.0), at, .Cable(3.5))?
     w
 }
 
@@ -123,7 +123,7 @@ priv fn spring_machine() -> World fails { Refusal } {
     let w = World.weightless()
     let at = xy(2.0, 2.0)
     let block = w.add(box(at, 1.0, 1.0, 0.0), 1.0, Surface {})?
-    let _ = w.join(GROUND, block, xy(-1.0, 2.0), at, .Spring { rest: 2.0, stiffness: 16.0, damping: 0.8 })?
+    w.join(GROUND, block, xy(-1.0, 2.0), at, .Spring { rest: 2.0, stiffness: 16.0, damping: 0.8 })?
     w
 }
 
@@ -135,11 +135,7 @@ priv fn chain_machine() -> World fails { Refusal } {
     for i in 0..5 {
         let next = start.plus(heading(lean).scaled(0.92))
         let bar = w.add(box(start.plus(next).scaled(0.5), 1.10, 0.23, lean), 1.5, Surface {})?
-        let _ = if i == 0 {
-            w.join(GROUND, bar, xy(-1.0, 6.0), start, .Cable(1.0))?
-        } else {
-            w.pin(above, bar, start)?
-        }
+        if i == 0 { w.join(GROUND, bar, xy(-1.0, 6.0), start, .Cable(1.0))? } else { w.pin(above, bar, start)? }
         start = next
         above = bar
     }
@@ -154,11 +150,11 @@ priv fn bridge_machine() -> World fails { Refusal } {
         let angle = (i.to_f64() - 3.0) * 0.12
         let next = start.plus(heading(angle).scaled(1.14))
         let plank = w.add(box(start.plus(next).scaled(0.5), 1.20, 0.22, angle), 3.5, Surface.new(0.0, 0.65))?
-        let _ = w.pin(left, plank, start)?
+        w.pin(left, plank, start)?
         start = next
         left = plank
     }
-    let _ = w.pin(GROUND, left, start)?
+    w.pin(GROUND, left, start)?
     let load = w.add(disc(xy(-2.8, 3.9), 0.42), 4.0, Surface.new(0.25, 0.45))?
     w.bodies[load].v = xy(2.0, 0.0)
     w
@@ -178,8 +174,8 @@ priv fn gears_machine() -> World fails { Refusal } {
     let small = w.add(disc(p, 0.75), 2.5, Surface {})?
     let large = w.add(disc(q, 1.5), 1.0, Surface {})?
     w.motorize(small, p, Motor { speed: 5.0, torque: 20.0 })?
-    let _ = w.pin(GROUND, large, q)?
-    let _ = w.gear(small, large, 2.0)?
+    w.pin(GROUND, large, q)?
+    w.gear(small, large, 2.0)?
     w
 }
 
@@ -192,9 +188,9 @@ priv fn press_machine() -> World fails { Refusal } {
     let rod = w.add(box(wrist.plus(head).scaled(0.5), 3.44, 0.24, 0.0), 1.5, Surface {})?
     let ram = w.add(box(head, 1.1, 1.25, 0.0), 1.5, Surface {})?
     w.motorize(crank, shaft, Motor { speed: 3.0, torque: 90.0 })?
-    let _ = w.pin(crank, rod, wrist)?
-    let _ = w.pin(rod, ram, head)?
-    let _ = w.guide(GROUND, ram, head, xy(1.0, 0.0))?
+    w.pin(crank, rod, wrist)?
+    w.pin(rod, ram, head)?
+    w.guide(GROUND, ram, head, xy(1.0, 0.0))?
     w
 }
 
@@ -216,14 +212,14 @@ priv fn turnstile_machine() -> World fails { Refusal } {
     w.attach(paddle, box(hub, 3.6, 0.22, std.f64.PI * 0.5), 2.0, lively)?
     w.motorize(paddle, hub, Motor { speed: -2.0, torque: 110.0 })?
     for i in 0..4 {
-        let _ = w.add(disc(xy(-1.2, 4.0 + 0.74 * i.to_f64()), 0.32), 1.8, lively)?
+        w.add(disc(xy(-1.2, 4.0 + 0.74 * i.to_f64()), 0.32), 1.8, lively)?
     }
     w
 }
 
 priv fn table() -> World fails { Refusal } {
     let w = World {}
-    let _ = w.add(box(xy(0.0, -0.25), 16.0, 0.5, 0.0), 0.0, Surface.new(0.0, 0.85))?
+    w.add(box(xy(0.0, -0.25), 16.0, 0.5, 0.0), 0.0, Surface.new(0.0, 0.85))?
     w
 }
 

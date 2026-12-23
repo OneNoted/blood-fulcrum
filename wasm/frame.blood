@@ -12,8 +12,13 @@ priv const SITES_AT: u64 = 2928
 @derive(Copy)
 pub enum Rejection { Short, Input, State }
 
-pub fn Rejection.code(r: Rejection) -> u32 {
-    match r { .Short => 1, .Input => 2, .State => 3 }
+pub fn status(result: Result<(), Rejection>) -> u32 {
+    match result {
+        .Ok(_) => 0,
+        .Err(.Short) => 1,
+        .Err(.Input) => 2,
+        .Err(.State) => 3,
+    }
 }
 
 pub fn put(mut out: [f64], at: u64, row: [f64]) {
