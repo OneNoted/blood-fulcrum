@@ -98,7 +98,7 @@ test "shapes on the command line follow the plan format" {
             """
             Normal   1   0
             Point 1   (0, 0) m   depth 0 m
-            Impulse 1   at (0, 0) m   normal 37.699112   tangent 0 N·s
+            Impulse 1   normal 37.699112   tangent 0 N·s
             A   (-2, 0) m/s    spin 0 rad/s
             B   (4, 0) m/s    spin 0 rad/s
             Kinetic energy   62.831853 J in   62.831853 J out

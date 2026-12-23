@@ -177,7 +177,7 @@ pub fn show_strike(
     let text = describe_contact(report.contact)
     for i in 0..report.impulses.len() {
         let row = report.impulses[i]
-        text.push("Impulse ${i + 1}   at ${point(row.at)} m   normal ${round(row.push)}   tangent ${round(row.slide)} N·s\n")
+        text.push("Impulse ${i + 1}   normal ${round(row.push)}   tangent ${round(row.slide)} N·s\n")
     }
     text.push("A   ${motion(report.a)}\nB   ${motion(report.b)}\n")
     text.push("Kinetic energy   ${round(report.before)} J in   ${round(report.after)} J out\n")
