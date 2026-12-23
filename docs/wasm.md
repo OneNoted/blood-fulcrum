@@ -1,6 +1,6 @@
 # WebAssembly interface
 
-`mise run wasm` builds an import-free `build/fulcrum.wasm`. The engine is deterministic at 120 Hz. A host owns the storage for each machine, so it can copy a snapshot, alternate between several experiments or undo a change by restoring previous bytes.
+`mise run wasm` builds an import-free `build/fulcrum.wasm`. The engine is deterministic at 120 Hz. `mise run oracle` runs every demo and example natively and in WebAssembly with Node.js 22 and compares each number bit for bit. A host owns the storage for each machine, so it can copy a snapshot, alternate between several experiments or undo a change by restoring previous bytes.
 
 ```js
 const e = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
@@ -37,7 +37,7 @@ Status calls return 0 for success, 1 for a short buffer, 2 for an invalid argume
 
 For a grip, capture the front body ID and local point once on pointer down. While dragging, call `drag_ticks(p, count, ticks, body, localX, localY, targetX, targetY)` in place of `run_ticks`. Supply the moving target in world coordinates. The grip is a damped two-axis spring with natural angular frequency 22 rad/s and stiffness proportional to the body’s mass. Its implicit solution accounts for rotation at the grabbed point. The force limit equals mass times 90 m/s². Moving back to `run_ticks` releases the grip.
 
-`bench_kick(p, count, body, x, y, jx, jy)` delivers an instantaneous impulse in N·s at a world point. This changes momentum without advancing the clock. The contact and joint load outputs reset until the next tick. Both grip and kick reject fixed supports. Use `mise run test-hand` to compare against an independent inertia, point response and suspension calculation.
+`bench_kick(p, count, body, x, y, jx, jy)` delivers an instantaneous impulse in N·s at a world point. This changes momentum without advancing the clock. The contact and joint load outputs reset until the next tick. Both grip and kick reject fixed supports.
 
 ## Drawing gears
 
@@ -77,8 +77,6 @@ Pass a [plan](plans.md) to `blueprint(bytes, byteCount, p, count, diagnostics, 3
 | 6 | Invalid body, fixture or joint |
 | 7 | Machine at capacity |
 | 8 | More than 65536 bytes |
-
-Run `mise run test-plans` to compare assembled machines and diagnostics with the native file reader.
 
 ## Sensor extension
 
@@ -134,8 +132,6 @@ For an editor, `item_code(bytes, length)` looks up a stock keyword and `item_cos
 
 Stock numbers are disc 3, box 4, pin through drive 8–14 in the order pin, rod, cable, spring, guide, gear, drive, inputs 25–28 in order zone, beam, limit, timer, controllers 34–36 in order relay, jet, kick, and ground 41. The outcome codes are 0 running, 1 delivered, 2 guard tripped, 3 deadline, 4 simulation limit, 5 initial overlap and 6 strained link. The blocking ID identifies the guard, shape or link respectively.
 
-Run `mise run test-order-frame` to compare each tick with the native judge and replay every job across multiple batch sizes and saved poses.
-
 ## Layout
 
 A basic machine uses 5232 doubles. Use `automation_words()` for machines with sensors or flight enabled. Record offsets, row sizes and fields are in doubles. Read only the active rows. Fixture and link tables are zero-based. Body IDs start at one. ID zero identifies the fixed world anchor.
@@ -149,8 +145,6 @@ A basic machine uses 5232 doubles. Use `automation_words()` for machines with se
 | 2928 | 8 | Contact sites | Fixture indices A and B, unit normal x and y, position x and y, normal impulse and signed tangent impulse |
 
 A link kind is 1 for pin, 2 for rod, 3 for cable, 4 for spring, 5 for guide and 6 for gears. The part axis is the direction of local positive x. Rotating it by a quarter turn gives local y. The disc radius fills both half extents. Read [the mechanics guide](engine.md) for signs, units, constraint behaviour and limits.
-
-Use `mise run differential` with Node.js 22 or newer to compare body states, constraint diagnostics and split runs against the native CLI.
 
 ## Player inputs
 

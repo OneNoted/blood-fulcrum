@@ -1,6 +1,6 @@
 # At the bench
 
-Run `mise run workshop` with Node.js 22 or newer and open `build/fulcrum.html` directly in a modern browser. This one file contains the engine, drawings, controls and example plans. There is no server or network dependency.
+Run `mise run workshop` and open `build/fulcrum.html` directly in a modern browser. This one file contains the engine, drawings, controls and example plans. There is no server or network dependency.
 
 ## First test
 
@@ -28,7 +28,7 @@ Press Space or click **Launch** to save the settings in the plan and run. Escape
 
 Click the impact count on the drawing. The log shows up to 32 recent collisions in reverse time order. Click a row to pause on its tick. A ring shows the contact point. The CSV button here saves every impact in the last eight seconds up to the playhead. The separate CSV under the graph saves just the selected signal. Rewinding and running again replaces the later history.
 
-Try **Peg board** to land a disc in the centre pocket, **Carom** to strike a triangular cluster or **Echo** for a passage with multiple impacts per tick. Run `mise run test-shots` for trajectory, replay, download and touch checks.
+Try **Peg board** to land a disc in the centre pocket, **Carom** to strike a triangular cluster or **Echo** for a passage with multiple impacts per tick.
 
 ## Build a rotor
 
@@ -62,7 +62,7 @@ Try reducing the impulse. Select **Kicker 01**, click **Edit wiring** and change
 
 For a load-dependent circuit open **Cutout**. Watch the spring reading reach 38 N. The relay switches from drive to brake. Every two seconds a timer opens the latch for six ticks. If the switch stays high, the brake engages again.
 
-**Event CSV** exports all transitions up to the cursor in the last eight seconds of recorded history. Returning to an old pose and running replaces the events after that pose. The inspector shows the ten latest entries, newest first. The graph and graph CSV include exact transitions for active, trips, output, rises and beam or timer readings. Other signals use the normal four-tick samples. For longer recordings, start a native run with `mise run run -- events @examples/shuttle.fcm 1800`.
+**Event CSV** exports all transitions up to the cursor in the last eight seconds of recorded history. Returning to an old pose and running replaces the events after that pose. The inspector shows the ten latest entries, newest first. The graph and graph CSV include exact transitions for active, trips, output, rises and beam or timer readings. Other signals use the normal four-tick samples. For longer recordings, start a native run with `build/fulcrum events examples/shuttle.fcm 1800`.
 
 ## Play and share a work order
 
@@ -98,7 +98,7 @@ In work orders a guard, a timeout and a successful delivery each end the run. Th
 
 Open **Plan** to rename a design, edit its [instructions](plans.md), import a file, copy the text or download a `.fcm` file. Apply replaces the current design only after a successful parse. Undo and redo retain up to 100 design changes in this window. A local draft survives a reload if the browser provides storage for local files. Save a separate file before closing the page or changing devices. Neither a plan nor the draft contains the motion recording.
 
-You can also run the exported design with `mise run run -- run my-machine.fcm 120`. For a trace at every tick use `mise run run -- scope @my-machine.fcm energy 0 600`. This includes transient peaks the interactive recorder may miss.
+You can also run the exported design with `build/fulcrum run my-machine.fcm 120`. For a trace at every tick use `build/fulcrum scope my-machine.fcm energy 0 600`. This includes transient peaks the interactive recorder may miss.
 
 ## Keyboard
 
@@ -121,10 +121,4 @@ Tab moves between controls. Arrow keys nudge numeric fields. Shift multiplies a 
 
 ## Checks
 
-`mise run test-workshop` uses a fresh, isolated headless Chromium profile. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file with network requests blocked, constructs mechanisms, compares a downloaded motor trace with the native engine, exercises the full library and checks multiple viewports. Add `-- --shots` to save local screenshots in `build/screens`.
-
-`mise run test-circuit` builds an automatic reversal from a blank drawing, compares downloaded events to a native run, exercises mobile relay editing and checks the event window before and after a rewind.
-
-`mise run test-cabinet` plays all eight games with keyboard and pointer input, tries the four jets with simultaneous touches, checks replay files in the native referee and builds a new game from an empty bench.
-
-`mise run test-audio` compares downloaded stereo samples with the command line after a rewind, a change of controls and two arcade replays. It also checks a timed guard, live playback speed, mute, preview seeking and the phone layout. With Web Audio disabled it compares a silent free fall with a disc pulled into a wall by hand.
+`mise run test-page` needs Node.js 22 and Chromium. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file in a fresh headless profile with the network blocked, draws a part, runs all twenty example plans, delivers the ten work orders, wins the eight games with their recorded runs, compares a saved WAV with the command line and tries eight window sizes.

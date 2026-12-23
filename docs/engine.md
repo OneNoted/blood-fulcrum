@@ -37,9 +37,8 @@ The point is in world coordinates. For a face-to-face patch it is the midpoint b
 `cast(w, id, motion)` tries every part of body `id` against the rest of the machine at rest, skipping the body itself and directly connected neighbours. The first pair in fixture order wins ties. On a hit, `moving` and `target` are one-based part numbers and `body` identifies the other body. No joints are solved and no poses are changed.
 
 ```sh
-mise run run -- sweep disc -6 0 .5 12 2 disc 5.5 0 1 -8 2 --json
-mise run run -- cast exchange 1 8 0
-mise run test-sweeps
+build/fulcrum sweep disc -6 0 .5 12 2 disc 5.5 0 1 -8 2 --json
+build/fulcrum cast exchange 1 8 0
 ```
 
 The two moving discs first touch at (0.5, 1) halfway through the interval. The second command moves the first body of the exchange experiment eight metres east, holding the other one still. Contact occurs at 37.5% of the path.
@@ -52,14 +51,12 @@ Gravity changes speed by half a step before flight and half a step after. Within
 
 `c.air.records[0..c.air.count]` lists each impulse in order. `fraction` is measured from the beginning of the tick. Part numbers are one-based. These events are separate from `c.contacts`, which describes the end-of-tick solver. `w.impacts` accumulates all swept contacts. If a 33rd would be required in one tick, free discs stop at the last resolved position and retain their outgoing speed. This sets `c.air.stalled` and increments `w.saturations`. Widen the passage or use lower speeds when that occurs.
 
-`mise run test-flight` compares the solver to straight lines across reflected copies of a table, two-body momentum equations and a narrow channel with known impact times.
-
 ## Forecast a launch
 
 `forecast(w, id, velocity, spin, steps)` runs the entire machine in a copy with flight on. Pick a body for which `free_disc(w, id)` is true. Read `samples[0..count]` of the resulting `Trajectory` when `valid` is true. Impact rows carry a nonzero part number. Check `full` and `stalled` before using the endpoint. The [preview format](wasm.md#trajectory-preview) lists bounds and units.
 
 ```sh
-mise run run -- aim @examples/bank.fcm 1 -14.67 16.8 0 120
+build/fulcrum aim examples/bank.fcm 1 -14.67 16.8 0 120
 ```
 
 This CSV uses seconds. The rows with a nonzero part number show five contacts before the end of the first second.

@@ -6,7 +6,7 @@ A two-dimensional rigid body engine and mechanics workshop written in Blood. Rol
 
 ![A geared feed driving a spring-loaded carriage beside the live motor gauge and motion recorder](docs/bench.png)
 
-After the [initial setup](#build), use `mise run workshop` with Node.js 22 or newer. Open `build/fulcrum.html` directly in a browser. The page works offline as a single file.
+After the [initial setup](#build), use `mise run workshop`. Open `build/fulcrum.html` directly in a browser. The page works offline as a single file.
 
 Click the machine name for the library or **+** to draw a new assembly. Drag a running part to pull it, change a drive in the inspector or scrub back through the live trace. **Plan** opens portable text designs. See [the bench guide](docs/workshop.md) for construction, controls, measurements and file exchange.
 
@@ -20,39 +20,38 @@ Press **D** to draw a sensor and wire it to a motor, jet or kicker. Open **Autom
 
 ## Build
 
-Install [mise](https://mise.jdx.dev/) and review [mise.toml](mise.toml). The first install builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter.
+Install [Blood](https://github.com/anomalyco/blood) and, for the shortcuts in [mise.toml](mise.toml), [mise](https://mise.jdx.dev/).
 
 ```sh
-mise trust
-mise install
+mise run build
+build/fulcrum --help
 mise run test
-mise run run -- --help
 ```
 
-For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](docs/wasm.md). The module has no imports. `mise run differential` compares native and WebAssembly trajectories with Node.js 22 or newer.
+For an embedded simulation, use `mise run wasm` and the [WebAssembly interface](docs/wasm.md). The module has no imports.
 
 ## Listen to the mechanism
 
 Choose **Sound → Four hammers** in the machine library. Open the speaker beside the clock and enable **Live sound**. Tap 1 through 4 to send each hammer up through a beam. Try two together, then drag the timeline back and change the rhythm. The [sound controls](docs/workshop.md#record-a-machine) let you preview and save a stereo WAV even with live sound off.
 
-Render three seconds of a motor winding up with `mise run run -- wav drive 360 spindle.wav`. The [acoustic pickup](docs/acoustics.md) measures shaft speed, contact impulses, sliding and rolling, powered jets and circuit changes. Use `mise run run -- listen @examples/echo.fcm 2` to examine the timing of individual strikes.
+Render three seconds of a motor winding up with `build/fulcrum wav drive 360 spindle.wav`. The [acoustic pickup](docs/acoustics.md) measures shaft speed, contact impulses, sliding and rolling, powered jets and circuit changes. Use `build/fulcrum listen examples/echo.fcm 2` to examine the timing of individual strikes.
 
-Save a complete arcade performance with `mise run run -- score-wav games/tram.fga crossing.wav games/runs/tram.keys`. Pick a new filename for each export.
+Save a complete arcade performance with `build/fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys`. Pick a new filename for each export.
 
 ## Run a machine plan
 
 ```sh
-mise run run -- run examples/drawbridge.fcm 120
-mise run run -- run examples/bell-crank.fcm 240
-mise run run -- run examples/steelyard.fcm 60 --json
-mise run run -- dyno @examples/line-shaft.fcm 1 60 4 40
+build/fulcrum run examples/drawbridge.fcm 120
+build/fulcrum run examples/bell-crank.fcm 240
+build/fulcrum run examples/steelyard.fcm 60 --json
+build/fulcrum dyno examples/line-shaft.fcm 1 60 4 40
 ```
 
-Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors. Append [revisions](docs/plans.md#revisions) to change dimensions, duplicate assemblies or move bearings. Use `mise run test-plans` and `mise run test-revisions` to compare with the WebAssembly engine and independent mass and motion calculations.
+Machine plans are small text files. Try moving either end weight on the [balanced lever](examples/steelyard.fcm) and compare the angle after one second. Read the [plan format](docs/plans.md) to assemble and share a new mechanism, including joints and motors. Append [revisions](docs/plans.md#revisions) to change dimensions, duplicate assemblies or move bearings.
 
-Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc against a fixed part or another free disc. Try `mise run run -- impacts @examples/echo.fcm 1` to see all three rebounds in one tick.
+Opt into [continuous flight](docs/plans.md#fast-discs) to catch a fast disc against a fixed part or another free disc. Try `build/fulcrum impacts examples/echo.fcm 1` to see all three rebounds in one tick.
 
-Try `mise run run -- play @examples/cart.fcm examples/cart.keys`. The two [button controls](docs/controls.md) accelerate the carriage to 4 m/s, let it coast and bring it to rest in the receiving zone. Use `--csv` to see the motion at every tick.
+Try `build/fulcrum play examples/cart.fcm examples/cart.keys`. The two [button controls](docs/controls.md) accelerate the carriage to 4 m/s, let it coast and bring it to rest in the receiving zone. Use `--csv` to see the motion at every tick.
 
 ## Play an arcade machine
 
@@ -62,7 +61,7 @@ Choose **Arcade → Punch clock**. Hold Down to run the crank, then release as t
 
 Use **Circuit → Add button** and **Wire output** to fit controls to a machine. Choose **Make game** to set goals, limits and a three-star target. **Blank game** saves the challenge. **Save run** includes your attempt.
 
-Eight [arcade games](docs/arcade.md) pair timed goals with live buttons. Run a recorded solution with `mise run run -- arcade games/tram.fga games/runs/tram.keys`. Verify a complete entry with `mise run run -- referee games/tram.fga my-run.fga`. Each game includes its own mechanism and rules.
+Eight [arcade games](docs/arcade.md) pair timed goals with live buttons. Run a recorded solution with `build/fulcrum arcade games/tram.fga games/runs/tram.keys`. Verify a complete entry with `build/fulcrum referee games/tram.fga my-run.fga`. Each game includes its own mechanism and rules.
 
 ## Take a work order
 
@@ -71,19 +70,18 @@ Eight [arcade games](docs/arcade.md) pair timed goals with live buttons. Run a r
 Ten [design puzzles](docs/orders.md) start with a supplied machine and a limited tray of parts. Get a rolling wheel across a gap, swing a pendulum between gates or stop a press before it trips a guard.
 
 ```sh
-mise run run -- judge orders/parcel.fjo
-mise run run -- judge orders/parcel.fjo orders/answers/parcel.txt --json
-mise run test-orders
+build/fulcrum judge orders/parcel.fjo
+build/fulcrum judge orders/parcel.fjo orders/answers/parcel.txt --json
 ```
 
-Append your own construction instructions below `build` or keep them in a separate text file. The judge reports each goal time, the final cost and up to three stars. To check someone else’s complete solution against the supplied machine and goals, run `mise run run -- verify orders/parcel.fjo submission.fjo`.
+Append your own construction instructions below `build` or keep them in a separate text file. The judge reports each goal time, the final cost and up to three stars. To check someone else’s complete solution against the supplied machine and goals, run `build/fulcrum verify orders/parcel.fjo submission.fjo`.
 
 ## Run an experiment
 
 ```sh
-mise run run -- demo ramp 120
-mise run run -- demo exchange 60 --json
-mise run run -- demo bounce 400 --csv > bounce.csv
+build/fulcrum run ramp 120
+build/fulcrum run exchange 60 --json
+build/fulcrum run bounce 400 --csv > bounce.csv
 ```
 
 | Experiment | Observation |
@@ -105,66 +103,66 @@ mise run run -- demo bounce 400 --csv > bounce.csv
 | eccentric | An unbalanced rotor carries a heavy rim weight |
 | turnstile | A four-arm paddle strikes a column of falling balls |
 
-Give a count from 0 to 14400 ticks. The default table and JSON describe the end of the run. CSV includes initial positions and one row per body per tick, with angles in radians. JSON lists the bodies in ID order starting at one. Use `mise run test-world` to compare all six traces against physical predictions.
+Give a count from 0 to 14400 ticks. The default table and JSON describe the end of the run. CSV includes initial positions and one row per body per tick, with angles in radians. JSON lists the bodies in ID order starting at one.
 
-Try `mise run run -- demo bridge 175` to see the load on each pin. The JSON snapshot includes world attachment positions, residual error in metres and the force on the second body in newtons. Run `mise run test-links` to compare the period, oscillator trace and gaps in the moving suspension with independent calculations.
+Try `build/fulcrum run bridge 175` to see the load on each pin. The JSON snapshot includes world attachment positions, residual error in metres and the force on the second body in newtons.
 
-Try `mise run run -- demo press 130` to inspect a slider near the end of its return stroke. Use `mise run test-drives` to measure the crank path, motor acceleration, gear ratio and compound moment of inertia.
+Try `build/fulcrum run press 130` to inspect a slider near the end of its return stroke.
 
-Use `mise run run -- cast exchange 1 8 0` to measure how far the first disc can travel with the second held still. The [sweep command](docs/engine.md#predict-an-impact) accepts two independent paths and finds first contact even when they end well apart.
+Use `build/fulcrum cast exchange 1 8 0` to measure how far the first disc can travel with the second held still. The [sweep command](docs/engine.md#predict-an-impact) accepts two independent paths and finds first contact even when they end well apart.
 
 See the [engine guide](docs/engine.md) for units, collision semantics, public operations and limits.
 
 ## Count crossings and detect loads
 
 ```sh
-mise run run -- run examples/reader.fcm 120 --json
-mise run run -- scope @examples/reader.fcm trips 1 150 3
+build/fulcrum run examples/reader.fcm 120 --json
+build/fulcrum scope examples/reader.fcm trips 1 150 3
 ```
 
-The [reader](examples/reader.fcm) counts three lanes with finite optical beams and an occupancy zone. Its first beam trips at 0.4, 0.75 and 1 second. A load switch can also watch any link and a timer produces periodic pulses. See [instruments](docs/plans.md#instruments) for thresholds, polarity and timing. Run `mise run test-instruments` for independent event and motion checks.
+The [reader](examples/reader.fcm) counts three lanes with finite optical beams and an occupancy zone. Its first beam trips at 0.4, 0.75 and 1 second. A load switch can also watch any link and a timer produces periodic pulses. See [instruments](docs/plans.md#instruments) for thresholds, polarity and timing.
 
 ### Wire a closed loop
 
 ```sh
-mise run run -- run examples/shuttle.fcm 361
-mise run run -- events @examples/shuttle.fcm 361
-mise run run -- scope @examples/indexer.fcm spin 2 360 4
-mise run run -- scope @examples/cutout.fcm output 1 480 6
+build/fulcrum run examples/shuttle.fcm 361
+build/fulcrum events examples/shuttle.fcm 361
+build/fulcrum scope examples/indexer.fcm spin 2 360 4
+build/fulcrum scope examples/cutout.fcm output 1 480 6
 ```
 
-The [shuttle](examples/shuttle.fcm) reverses when it crosses either beam. The [indexer](examples/indexer.fcm) follows a timer. The [cutout](examples/cutout.fcm) uses a load switch and a reset latch. [Relay circuits](docs/plans.md#relay-circuits) can switch motors, fire kickers and apply sustained forces without a host program. `mise run test-relays` compares their motion and timing with independent predictions.
+The [shuttle](examples/shuttle.fcm) reverses when it crosses either beam. The [indexer](examples/indexer.fcm) follows a timer. The [cutout](examples/cutout.fcm) uses a load switch and a reset latch. [Relay circuits](docs/plans.md#relay-circuits) can switch motors, fire kickers and apply sustained forces without a host program.
 
 ## Trace a signal
 
 ```sh
-mise run run -- scope @examples/feed.fcm x 4 720 4 > slide.csv
-mise run run -- scope drive power 1 240 8
-mise run run -- scope pendulum energy 0 360 12
+build/fulcrum scope examples/feed.fcm x 4 720 4 > slide.csv
+build/fulcrum scope drive power 1 240 8
+build/fulcrum scope pendulum energy 0 360 12
 ```
 
 Pick a machine, measurement, subject ID, run length and optional sampling stride. Length and stride count physics ticks. The CSV includes tick zero and the exact final tick even if the last interval is short. Use ID 0 to measure the whole machine, or supply the number of a body or link. See [measurements and units](docs/wasm.md#scope). For motor work over a whole cycle use the dynamometer below.
 
-The [geared feed](examples/feed.fcm) drives a slider against a spring. The smaller disc turns twice for each stroke out and back. Use `mise run test-scope` to compare the carriage trace with the crank and rod geometry.
+The [geared feed](examples/feed.fcm) drives a slider against a spring. The smaller disc turns twice for each stroke out and back.
 
 ## Put a drive on the dynamometer
 
 ```sh
-mise run run -- dyno drive 1 240 4 5 120 0 10
-mise run run -- dyno gears 1 65 5 20 52 0 25 --json
-mise run run -- dyno press 1 360 3 90 --csv > press.csv
+build/fulcrum dyno drive 1 240 4 5 120 0 10
+build/fulcrum dyno gears 1 65 5 20 52 0 25 --json
+build/fulcrum dyno press 1 360 3 90 --csv > press.csv
 ```
 
 Pick a machine and its pin number. Enter one or more phases as triples of tick count, target speed in rad/s and maximum torque in N·m. The schedule can span two minutes. A zero speed applies the brake. A zero torque lets the shaft coast.
 
-The first run sends 20 J to a flywheel and brakes it to rest. The second stops a geared pair exactly at the end of the second phase. The press trace gives the power at each tick as the connecting rod moves through both dead centres. Run `mise run test-dyno` to compare with a separate torque and inertia calculation.
+The first run sends 20 J to a flywheel and brakes it to rest. The second stops a geared pair exactly at the end of the second phase. The press trace gives the power at each tick as the connecting rod moves through both dead centres.
 
 ## Measure a contact
 
 ```sh
-mise run run -- contact box 0 0 5 1 0 disc 1 1 .75
-mise run run -- contact box -1.5 0 4 1 0 box .5 .83 2 1 -6 --json
-mise run run -- mass disc 0 0 .4 12.5 --json
+build/fulcrum contact box 0 0 5 1 0 disc 1 1 .75
+build/fulcrum contact box -1.5 0 4 1 0 box .5 .83 2 1 -6 --json
+build/fulcrum mass disc 0 0 .4 12.5 --json
 ```
 
 Use metres with x right and y up. A disc takes its centre and radius. A box takes its centre, full width, full height and counterclockwise angle in degrees. The library uses radians. The last number for `mass` is density in kg/m². The moment of inertia uses the perpendicular axis through the shape’s centre.
@@ -177,19 +175,15 @@ Construct a `disc(centre, radius)` or `box_shape(centre, width, height, angle)`.
 
 The normal points in the direction that moves the second shape away from the first. Ties use a deterministic choice. Only the first `count` entries in `sites` are meaningful. For each point, add half the depth along the normal to reach the surface of A. Subtract the same amount to reach B. The query operates at a single instant.
 
-Run `mise run test-geometry` with Python 3 to compare contacts against independent edge crossings, distances and surface witnesses.
-
 ## Resolve a strike
 
 A body is a shape followed by density, horizontal speed, vertical speed and spin in radians per second. Density zero means a fixed support. After both bodies, supply the coefficient of restitution (0–1) and friction (zero or more).
 
 ```sh
-mise run run -- strike box 0 -1 10 2 0 0 0 0 0 disc 0 1 1 1 10 -4 0 0 .25
-mise run run -- strike disc -1 0 1 2 4 0 0 disc 1 0 1 2 -2 0 0 1 0 --json
+build/fulcrum strike box 0 -1 10 2 0 0 0 0 0 disc 0 1 1 1 10 -4 0 0 .25
+build/fulcrum strike disc -1 0 1 2 4 0 0 disc 1 0 1 2 -2 0 0 1 0 --json
 ```
 
 The first wheel lands on a level slab. Friction costs it 1 m/s and starts it spinning at −2 rad/s. The second strike swaps the velocities of two equal discs. The normal impulse pushes B along the normal. A positive tangential impulse pushes B 90° counterclockwise from it.
 
 Use `solid(shape, density)` to create a body. Set `v` and `spin` or call `impulse(mut body, world_point, impulse_vector)`. Call `strike(mut a, mut b, collide(left, right), material(bounce, grip))` at contact. This updates velocities only. The two normal impulses on a face are solved together. Each friction impulse stays inside its own Coulomb bound.
-
-Run `mise run test-impacts` for closed-form momentum, energy, off-centre beam and sliding wheel checks.

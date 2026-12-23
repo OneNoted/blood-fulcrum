@@ -18,17 +18,17 @@ The supplied parts stay locked. Select them to see their size, load or initial s
 
 Open [Parcel stop](../orders/parcel.fjo). A 1 kg carriage starts at x = −3 m moving right at 3 m/s. S1 watches the receiving bay. It must remain occupied for one second. S2 is a guard beyond the bay. Hitting it ends the test immediately.
 
-Try `mise run run -- judge orders/parcel.fjo`. The unmodified carriage reaches the guard after 248 ticks. Copy the file to `my-stop.fjo` and add a fixed bumper below `build`.
+Try `build/fulcrum judge orders/parcel.fjo`. The unmodified carriage reaches the guard after 248 ticks. Copy the file to `my-stop.fjo` and add a fixed bumper below `build`.
 
 ```text
 box 2.4 0 .4 1 0 0 .15 .65
 ```
 
-Run `mise run run -- judge my-stop.fjo`. This bumper costs two credits. The carriage enters S1 at tick 140 and the order completes on tick 259. Try changing bounce from .15 to .95. The box rebounds out of the bay before the required second elapses.
+Run `build/fulcrum judge my-stop.fjo`. This bumper costs two credits. The carriage enters S1 at tick 140 and the order completes on tick 259. Try changing bounce from .15 to .95. The box rebounds out of the bay before the required second elapses.
 
-A second file can provide additional instructions. For instance `mise run run -- judge orders/switchback.fjo orders/answers/switchback.txt --json` returns the result of a powered reversal. Invalid input exits with status 2. An unsuccessful test is a valid result with zero stars.
+A second file can provide additional instructions. For instance `build/fulcrum judge orders/switchback.fjo orders/answers/switchback.txt --json` returns the result of a powered reversal. Invalid input exits with status 2. An unsuccessful test is a valid result with zero stars.
 
-The `--csv` option records the judge’s progress at every tick from the initial state through the first result. Each row gives the number of completed goals, the current sensor, progress and requirement, a blocking ID, [outcome code](wasm.md#work-orders), stars and points. A new stage starts with zero progress on the row where its predecessor finished.
+The `--csv` option records the judge’s progress at every tick from the initial state through the first result. Each row gives the number of completed goals, the current sensor, progress and requirement, the outcome (`running` until there is one), stars and points. A new stage starts with zero progress on the row where its predecessor finished.
 
 ## The job board
 
@@ -50,7 +50,7 @@ Each order has a [worked build](../orders/answers) with all three stars. Alterna
 ## Check a shared entry
 
 ```sh
-mise run run -- verify orders/parcel.fjo submission.fjo --json
+build/fulcrum verify orders/parcel.fjo submission.fjo --json
 ```
 
 This compares the supplied machine and contract through the build marker, then simulates the submitted construction. Both files must be valid. The comparison ignores spacing, blank lines and line endings. Number spellings, instruction order and other tokens must match. A changed order can be played as a custom puzzle. It earns no stars on a built-in ticket.
@@ -102,8 +102,4 @@ Limit spring stiffness to 250 N/m, damping to 50 N·s/m and initial stretch or c
 
 ## Library
 
-`read_order(bytes, mut world, mut order)` commits the machine and terms together on success. `add_solution(bytes, mut world, mut order)` applies further construction atomically at tick zero. `judge(mut world, order)` leaves the machine on the tick of the first outcome. For interactive stepping call `start_trial(world, order)` once, then `trial_step(mut world, mut solver, order, mut trial)` once per tick. The step advances the mechanism and scores the result. The JSON result includes completed stages, partial progress, eight split times with unused entries zero, a blocking sensor or part where applicable, stars and points.
-
-`mise run test-orders` compares the judge with a separate observer that computes crossings, overlap, load thresholds and scores directly from poses and reactions. It also checks return times for a range of impulses against the constant-speed solution.
-
-`mise run test-order-frame` compares the native CSV with stepped and restored WebAssembly trials. `mise run test-jobs` completes all ten puzzles through the workshop controls, imports solved files, checks a saved entry natively and constructs a new two-stage order.
+`read_order(bytes, mut world, mut order)` commits the machine and terms together on success. `add_solution(bytes, mut world, mut order)` applies further construction atomically at tick zero. `judge(mut world, order)` leaves the machine on the tick of the first outcome. For interactive stepping call `start_trial(world, order)` once, then `trial_step(mut world, mut solver, order, mut trial)` once per tick. The step advances the mechanism and scores the result. The JSON result of `judge --json` lists every goal with its progress and the tick it was done, the cost, stars and points.

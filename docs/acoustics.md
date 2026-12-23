@@ -3,12 +3,14 @@
 The pickup observes one completed simulation tick. It reads actual contact impulses, shaft speed and relay changes. Use it as a trace when you want to hear where something changes without plotting every body.
 
 ```sh
-mise run run -- listen drive 360
-mise run run -- listen @examples/echo.fcm 2
-mise run run -- listen @examples/cart.fcm 252 examples/cart.keys
+build/fulcrum listen drive 360
+build/fulcrum listen examples/echo.fcm 2
+build/fulcrum listen examples/cart.fcm 252 examples/cart.keys
 ```
 
-The optional [button recording](controls.md) starts at tick one. Controls release at the end of the tape if the run continues. The CSV gives tick, absolute time in seconds, event kind, source ID, secondary ID, fraction of the tick, pitch in hertz, normalized level, horizontal position in metres and the measured value that drives the sound.
+The optional [button recording](controls.md) starts at tick one. Controls release at the end of the tape if the run continues. The CSV gives tick, absolute time in seconds, the kind of sound by name (clack, roll, whir, hiss, chime, click or note), source ID, secondary ID, fraction of the tick, pitch in hertz, normalized level, horizontal position in metres and the measured value that drives the sound.
+
+WebAssembly numbers the kinds in the same order.
 
 | Kind | Source | Secondary | Measured value |
 | --- | --- | --- | --- |
@@ -29,9 +31,9 @@ The pickup is a mapping from simulated measurements to sound controls. The frequ
 ## Export a stereo track
 
 ```sh
-mise run run -- wav drive 360 spindle.wav
-mise run run -- wav @examples/cart.fcm 252 tram.wav examples/cart.keys
-mise run run -- wav bounce 400 rebound.wav
+build/fulcrum wav drive 360 spindle.wav
+build/fulcrum wav examples/cart.fcm 252 tram.wav examples/cart.keys
+build/fulcrum wav bounce 400 rebound.wav
 ```
 
 Choose a fresh .wav path and a length between 1 and 3600 ticks. Each tick produces 200 stereo frames at 24000 Hz. The result is a standard 16-bit PCM file. Export a little more time than you need to let the final note ring out.
@@ -45,9 +47,9 @@ A strike rings at a pitch that falls with the square root of the reduced mass. I
 Open [Sound in the workshop](workshop.md#record-a-machine) to play with the pickups. The same three plans run from the command line.
 
 ```sh
-mise run run -- wav @examples/carillon.fcm 480 bells.wav
-mise run run -- listen @examples/polybeat.fcm 240
-mise run run -- wav @examples/hammers.fcm 600 chords.wav examples/hammers.keys
+build/fulcrum wav examples/carillon.fcm 480 bells.wav
+build/fulcrum listen examples/polybeat.fcm 240
+build/fulcrum wav examples/hammers.fcm 600 chords.wav examples/hammers.keys
 ```
 
 In [Polybeat](../examples/polybeat.fcm) each disc travels 5.2 metres between contacts. The speeds are 10.4, 7.8 and 5.2 metres per second. Divide the distance by each speed to find the period. After two seconds all three strike together, with the middle disc on the opposite side. The two outer lanes return to their starting ends.
@@ -57,8 +59,8 @@ In [Polybeat](../examples/polybeat.fcm) each disc travels 5.2 metres between con
 ## Score a game
 
 ```sh
-mise run run -- score-wav games/tram.fga crossing.wav games/runs/tram.keys
-mise run run -- score-wav my-run.fga my-run.wav
+build/fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys
+build/fulcrum score-wav my-run.fga my-run.wav
 ```
 
 Choose a fresh filename. Supply a [game](arcade.md) containing a run or give a separate recording as the last argument. The score starts at the first tick and ends at the earlier of the last recorded input and the result. It includes up to 48 extra blocks of decay within the two-minute file limit. Input files remain unchanged.
@@ -78,11 +80,3 @@ In WebAssembly, start with a zeroed array of `mixer_words()` doubles. Pass it to
 For WAV output, write the 44 bytes from `audio_header(ticks, output, 44)` followed by each 800-byte block from `audio_pcm(samples, 400, output, 800)`. The sample rate is available from `audio_rate()`.
 
 For a scored simulation use `listen_trial(world, solver, trial)` immediately after stepping the trial in Blood. In a WebAssembly host use [listen_order or listen_game](wasm.md#audio) to step and read once.
-
-## Check the signal
-
-Use `mise run test-pickup` to check rolling speed, motor acceleration, jet timing and the 400 impacts per second in the Echo channel. The check compares recorded and silent machine states at every tick.
-
-Run `mise run test-mixer` to compare five native WAV files with WebAssembly PCM. It measures the two strongest frequencies of a steady drive, checks the first swept impact to the sample and verifies stereo motion, silence, decay and restart.
-
-Run `mise run test-score-audio` for the eight games and ten work orders. The test compares scored and silent simulation states at every tick of a win and a loss for each machine, matches the notes to the splits and compares complete game soundtracks with the native renderer. The [browser checks](workshop.md#checks) exercise the live monitor and real downloaded files.

@@ -5,8 +5,8 @@ A button behaves like a switch wired into a machine. You set the desired level b
 ## Control a carriage
 
 ```sh
-mise run run -- play @examples/cart.fcm examples/cart.keys
-mise run run -- play @examples/cart.fcm examples/cart.keys --csv
+build/fulcrum play examples/cart.fcm examples/cart.keys
+build/fulcrum play examples/cart.fcm examples/cart.keys --csv
 ```
 
 The [carriage](../examples/cart.fcm) weighs 1 kg and starts at x = −2. Button 1 powers an 8 N jet to the left. Button 2 powers another to the right. The [recording](../examples/cart.keys) lasts two seconds.
@@ -35,9 +35,8 @@ Use one `play 1 TICKS` header for the whole recording, followed by any number of
 Add the values for simultaneous inputs. For example, 6 holds buttons 2 and 3. Every pressed key must be connected to the machine. One button can supply several relays. A release costs no additional press. Switching from 1 to 6 releases the first key and presses two others.
 
 ```sh
-mise run run -- play @examples/vector.fcm examples/vector.keys --json
-mise run run -- play @examples/clutch.fcm examples/clutch.keys --csv
-mise run test-buttons
+build/fulcrum play examples/vector.fcm examples/vector.keys --json
+build/fulcrum play examples/clutch.fcm examples/clutch.keys --csv
 ```
 
 The thrust rig moves along both axes and stops in the target. The flywheel accelerates to 3 rad/s, brakes to a stop and turns again. The test compares every pose to integrated jet forces and the rotational inertia of the wheel.
