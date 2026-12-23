@@ -2,7 +2,7 @@
 
 `./fulcrum --help` lists the commands and `./fulcrum COMMAND --help` explains one. Commands that take a MACHINE accept a [plan file](plans.md) or the name of a demo. Lengths of runs count ticks, 120 to the second, from 0 to 14400.
 
-A mistake in a file or an argument is shown at its place and ends with status 2, and so does the name of a plan that is not there. Status 1 means that a file could not be read or written. A lost puzzle or game is a valid result with status 0.
+A mistake in a file or an argument is shown at its place and ends with status 2, and so does the name of a plan that is not there. Status 1 means that a file could not be read or written. A lost puzzle or game is a valid result with status 0. Its JSON has the `outcome` in one word and, in `by`, the number of the sensor, part or link that ended the test.
 
 ## Run a machine
 
@@ -13,7 +13,7 @@ A mistake in a file or an argument is shown at its place and ends with status 2,
 ./fulcrum run examples/steelyard.fcm 60
 ```
 
-The table and the JSON describe the end of the run. The CSV starts with the initial positions and has one row for each body and tick, with angles in radians.
+The table and the JSON describe the end of the run. The CSV starts with the initial positions and has one row for each body and tick, with angles in radians. In the JSON every joint, sensor and relay has its kind next to its state.
 
 | Demo | What to watch |
 | --- | --- |
@@ -50,7 +50,7 @@ The table and the JSON describe the end of the run. The CSV starts with the init
 ./fulcrum scope pendulum energy 0 360 12
 ```
 
-Give a machine, a signal, the number of the body, link, sensor or relay, the length of the run and, if you like, the number of ticks between samples. Use number 0 for the whole machine. The CSV always includes tick zero and the last tick. The [table of signals](wasm.md#scope) has the units.
+Give a machine, a signal, the number of the body, link, sensor or relay, the length of the run and, if you like, the number of ticks between samples. Use number 0 for the whole machine. The last column of the CSV has the name of the signal. Tick zero and the last tick are always included. The [table of signals](wasm.md#scope) has the units.
 
 ```sh
 ./fulcrum run examples/reader.fcm 120 --json
@@ -100,7 +100,7 @@ The first run gives a flywheel 20 J and takes them back. The second stops a gear
 ./fulcrum aim examples/bank.fcm 1 -14.67 16.8 0 120
 ```
 
-`impacts` lists every impact within a tick for discs in [continuous flight](engine.md#continuous-flight). `aim` takes a body, a velocity, a spin and a number of ticks, and predicts the path without changing the machine.
+`impacts` lists every impact within a tick for discs in [continuous flight](engine.md#continuous-flight). `aim` takes a body, a velocity, a spin and a number of ticks, and predicts the path without changing the machine. Its last two columns are 1 when the path ends early: `full` after 256 points, `stalled` when the disc meets more than 32 impacts within one tick.
 
 ## Measure shapes and collisions
 
@@ -118,4 +118,4 @@ A disc is its centre and radius. A box is its centre, full width, full height an
 - `contact` finds where two shapes touch, how deep, and in which direction to part them. The wheel above sinks 0.25 m into the beam.
 - `sweep` finds when two moving shapes first touch, as a fraction of their paths.
 - `cast` does the same for one body of a machine while everything else stands still.
-- `strike` collides two bodies once. The two equal discs above swap their velocities.
+- `strike` shows where two bodies touch, collides them once and gives the impulses. The two equal discs above swap their velocities.

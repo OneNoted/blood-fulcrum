@@ -7,7 +7,8 @@
 - The engine is a package of its own, without input or output, that other Blood programs can use. Its machine parts are types: `Joint`, `Watch`, `Action` and `Instruction`, in place of numbered kinds.
 - A mistake in a plan, order, game or recording is shown with its line and a mark under the word.
 - `demo NAME` is now `run NAME`, and plans are named without `@`. `run`, `judge`, `arcade` and the others explain themselves with `--help`.
-- JSON output changed. A verdict is flat with a list of goals, forces are in `links[].load`, and joints, outcomes and sounds have names instead of numbers.
+- JSON output changed. A verdict is flat with a list of goals, forces are in `links[].load`, and joints, sensors, relays and outcomes have names instead of numbers. Shapes that do not touch give `null`.
+- In CSV, sounds and outcomes are named too, and `aim` leaves the contact columns empty where there is no contact.
 - Without a command the program ends with status 2 and a usage error.
 - A tick in WebAssembly takes about a tenth of the time it took before.
 - Native and WebAssembly runs give the same numbers to the last bit.

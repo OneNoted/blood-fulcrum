@@ -49,9 +49,9 @@ The light disc sits at 2.7 m. It would balance at 3 m. Half a second later the b
 ```console
 $ ./fulcrum run lever.fcm 60
 Tick 60   0.5 s    0 contacting pairs
-1    (-0.060525, 2.398801) m    0.019816 rad    (9.5e-5, -0.004797) m/s    spin 0.079261 rad/s
-Link 1   pin 0 to 1   0.0 m   28.608839 N
-Kinetic 0.03435 J    potential 68.69402 J    spring 0.0 J
+1    (-0.060525, 2.398801) m    0.019816 rad    (0.000095, -0.004797) m/s    spin 0.079261 rad/s
+Link 1   pin 0 to 1   0 m   28.608839 N
+Kinetic 0.03435 J    potential 68.69402 J    spring 0 J
 ```
 
 Write `2,4` for `2.4` in the last line and you are shown where:
