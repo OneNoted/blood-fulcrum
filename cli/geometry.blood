@@ -37,9 +37,11 @@ priv struct Mover {
 }
 
 priv fn read_shape(mut r: fulcrum.Reader) -> fulcrum.Shape fails { fulcrum.Fault } {
-    let form = r.next_word() ?? fail r.here(.Count)
-    if form != "disc" && form != "box" { fail r.here(.Verb) }
-    let shape = r.shape(form)?
+    let shape = match r.next_word() ?? fail r.here(.Count) {
+        "disc" => r.disc_shape()?,
+        "box" => r.box_shape()?,
+        _ => fail r.here(.Verb),
+    }
     let half = shape.half()
     if half.x < 0.00005 || half.y < 0.00005 { fail r.here(.Setting) }
     shape

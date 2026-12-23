@@ -130,8 +130,8 @@ priv fn read_relay(row: [f64], mut w: fulcrum.World) fails { Rejection } {
     let source = count(row[1], fulcrum.MAX_SENSORS)?
     let target = count(row[2], fulcrum.MAX_BODIES)?
     let trigger = fulcrum.Trigger.from_code(count(row[3], 9)?, count(row[4], fulcrum.LONGEST_TIMER)?) ?? fail .State
-    let verb = match count(row[0], 3)? { 1 => "relay", 2 => "jet", 3 => "kick", _ => fail .State }
-    let action = fulcrum.Action.new(verb, target, fulcrum.xy(row[5], row[6]), fulcrum.xy(row[7], row[8])) ?? fail .State
+    let effect: fulcrum.Effect = match count(row[0], 3)? { 1 => .Drive, 2 => .Jet, 3 => .Kick, _ => fail .State }
+    let action = effect.on(target, fulcrum.xy(row[5], row[6]), fulcrum.xy(row[7], row[8])) ?? fail .State
     let log = read_relay_log(row)?
     expect_state(source > 0 && log.since <= w.tick && log.rises <= w.tick && log.applied <= w.tick)?
     expect_state((log.since == 0) == (log.rises == 0) && !(log.on && log.since == 0))?

@@ -16,6 +16,9 @@ pub enum Trigger {
 }
 
 @derive(Copy, Eq)
+pub enum Effect { Drive, Jet, Kick }
+
+@derive(Copy, Eq)
 pub enum Action {
     Drive { pin: u64, off: Motor, on: Motor }
     Jet { body: u64, mount: Vec2, force: Vec2 }
@@ -45,15 +48,29 @@ pub fn World.add_relay(mut w: World, move relay: Relay) -> u64 fails { Refusal }
 }
 
 pub fn World.replace_relay(mut w: World, relay: u64, move next: Relay) fails { Refusal } {
-    if relay >= w.relays.len() || !next.action.is_like(w.relays[relay].action) { fail .Target }
+    if relay >= w.relays.len() || next.action.effect() != w.relays[relay].action.effect() { fail .Target }
     w.check_relay(next, .Some(relay))?
     w.relays[relay] = move next
 }
 
-pub fn Action.is_like(a: Action, b: Action) -> bool {
-    match (a, b) {
-        (.Drive { .. }, .Drive { .. }) | (.Jet { .. }, .Jet { .. }) | (.Kick { .. }, .Kick { .. }) => true,
-        _ => false,
+pub fn Effect.on(e: Effect, target: u64, first: Vec2, second: Vec2) -> Option<Action> {
+    if target == 0 { return .None }
+    .Some(match e {
+        .Drive => .Drive {
+            pin: target - 1,
+            off: Motor { speed: first.x, torque: first.y },
+            on: Motor { speed: second.x, torque: second.y },
+        },
+        .Jet => .Jet { body: target, mount: first, force: second },
+        .Kick => .Kick { body: target, mount: first, impulse: second },
+    })
+}
+
+pub fn Action.effect(a: Action) -> Effect {
+    match a {
+        .Drive { .. } => .Drive,
+        .Jet { .. } => .Jet,
+        .Kick { .. } => .Kick,
     }
 }
 

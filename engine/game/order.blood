@@ -69,7 +69,7 @@ pub fn Order.fits(o: Order, w: World) -> bool {
 
 pub fn read_order(source: str) -> Job fails { Fault } {
     let r = Reader.new(source)?
-    let job = r.job("order", .Credits)?
+    let job = r.job(.Credits)?
     loop {
         let verb = r.next_verb() ?? fail r.here(.Terms)
         match verb {
@@ -87,8 +87,11 @@ pub fn read_order(source: str) -> Job fails { Fault } {
     job
 }
 
-pub fn Reader.job(mut r: Reader, title: str, currency: Currency) -> Job fails { Fault } {
-    let problem: Problem = match currency { .Credits => .Terms, .Presses => .Rules }
+pub fn Reader.job(mut r: Reader, currency: Currency) -> Job fails { Fault } {
+    let (title, problem): (str, Problem) = match currency {
+        .Credits => ("order", .Terms),
+        .Presses => ("arcade", .Rules),
+    }
     let world = r.header()?
     loop {
         let verb = r.next_verb() ?? fail r.here(problem)
@@ -106,20 +109,30 @@ pub fn Reader.job(mut r: Reader, title: str, currency: Currency) -> Job fails { 
 }
 
 pub fn Reader.condition(mut r: Reader, verb: str, mut o: Order, unknown: Problem) fails { Fault } {
-    if verb != "trip" && verb != "hold" && verb != "avoid" { fail r.refuse(unknown) }
-    let id = r.whole(.Goal)?
-    let amount = if verb == "avoid" { 1 } else { r.whole(.Goal)? }
-    r.end()?
-    if id == 0 || id > o.supply.sensors || o.guards.contains(id - 1) { fail r.refuse(.Goal) }
-    if verb == "avoid" {
-        if o.goals.any({ g => g.sensor == id - 1 }) { fail r.refuse(.Goal) }
-        o.guards.push(id - 1)
-        return
+    match verb {
+        "trip" => r.goal(.Trip, LONGEST_RUN, mut o)?,
+        "hold" => r.goal(.Hold, o.deadline, mut o)?,
+        "avoid" => r.guard(mut o)?,
+        _ => fail r.refuse(unknown),
     }
-    let task: Task = if verb == "hold" { .Hold } else { .Trip }
-    let longest = if task is .Hold { o.deadline } else { LONGEST_RUN }
-    if amount == 0 || amount > longest || o.goals.len() == MAX_GOALS { fail r.refuse(.Goal) }
+}
+
+priv fn Reader.goal(mut r: Reader, task: Task, longest: u64, mut o: Order) fails { Fault } {
+    let (id, amount) = (r.whole(.Goal)?, r.whole(.Goal)?)
+    r.end()?
+    if !o.may_watch(id) || amount == 0 || amount > longest || o.goals.len() == MAX_GOALS { fail r.refuse(.Goal) }
     o.goals.push(Goal { task, sensor: id - 1, amount })
+}
+
+priv fn Reader.guard(mut r: Reader, mut o: Order) fails { Fault } {
+    let id = r.whole(.Goal)?
+    r.end()?
+    if !o.may_watch(id) || o.goals.any({ g => g.sensor == id - 1 }) { fail r.refuse(.Goal) }
+    o.guards.push(id - 1)
+}
+
+priv fn Order.may_watch(o: Order, id: u64) -> bool {
+    id > 0 && id <= o.supply.sensors && !o.guards.contains(id - 1)
 }
 
 priv fn Reader.stock(mut r: Reader, mut stock: Vec<Item>) fails { Fault } {

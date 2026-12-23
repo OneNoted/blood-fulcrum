@@ -81,10 +81,10 @@ pub fn Reader.vector(mut r: Reader) -> Vec2 fails { Fault } { xy(r.number()?, r.
 
 pub fn Reader.degrees(mut r: Reader) -> f64 fails { Fault } { r.number()? * std.f64.PI / 180.0 }
 
-pub fn Reader.shape(mut r: Reader, form: str) -> Shape fails { Fault } {
-    let at = r.vector()?
-    if form == "disc" { return disc(at, r.number()?) }
-    let size = r.vector()?
+pub fn Reader.disc_shape(mut r: Reader) -> Shape fails { Fault } { disc(r.vector()?, r.number()?) }
+
+pub fn Reader.box_shape(mut r: Reader) -> Shape fails { Fault } {
+    let (at, size) = (r.vector()?, r.vector()?)
     box(at, size.x, size.y, r.degrees()?)
 }
 

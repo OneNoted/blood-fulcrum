@@ -7,7 +7,7 @@ pub struct Game {
 
 pub fn read_game(source: str) -> Game fails { Fault } {
     let r = Reader.new(source)?
-    let job = r.job("arcade", .Presses)?
+    let job = r.job(.Presses)?
     loop {
         let verb = r.next_verb() ?? fail r.here(.Rules)
         if verb == "play" { break }
