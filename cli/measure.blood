@@ -103,7 +103,7 @@ pub fn record_signal(
     if stride == 0 { fail refuse("the stride must be positive") }
     let s = fulcrum.Solver.new()
     out.write_str("tick,time,value\n")?
-    while true {
+    loop {
         let value = w.measure(s, signal, id) catch { _ => fail refuse("this machine has no such part to measure: $id") }
         out.write_str("${w.tick},${w.seconds()},$value\n")?
         if w.tick >= ticks { break }

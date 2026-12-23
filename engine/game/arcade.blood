@@ -8,14 +8,14 @@ pub struct Game {
 pub fn read_game(source: str) -> Game fails { Fault } {
     let r = Reader.new(source)?
     let job = r.job("arcade", .Presses)?
-    while true {
+    loop {
         let verb = r.next_verb() ?? fail r.here(.Rules)
         if verb == "play" { break }
         r.condition(verb, mut job.order, .Rules)?
     }
     let wired = job.world.wired_keys()
     if job.order.goals.is_empty() || wired.is_empty() { fail r.refuse(.Rules) }
-    job.order.build_at = r.verb_start()
+    job.order.build_at = r.line_start()
     let header = r.refuse(.Rules)
     let tape = r.tape(wired)?
     if tape.len() > job.order.deadline { fail header }
@@ -25,7 +25,7 @@ pub fn read_game(source: str) -> Game fails { Fault } {
 pub fn read_same_game(template: str, entry: str) -> Game fails { Fault } {
     let original = read_game(template)?
     let game = read_game(entry)?
-    if !same_words(template[..original.job.order.build_at], entry[..game.job.order.build_at]) {
+    if template[..original.job.order.build_at].split_whitespace() != entry[..game.job.order.build_at].split_whitespace() {
         fail Fault { line: 1, column: 1, problem: .Changed }
     }
     game

@@ -49,7 +49,7 @@ pub fn Reader.refuse(r: Reader, problem: Problem) -> Fault {
     Fault { line: r.row, column: r.verb - r.line + 1, problem }
 }
 
-pub fn Reader.verb_start(r: Reader) -> u64 { r.line }
+pub fn Reader.line_start(r: Reader) -> u64 { r.line }
 
 pub fn Reader.next_line_start(r: Reader) -> u64 { std.num.min(r.at + 1, r.source.len()) }
 
@@ -111,20 +111,4 @@ pub fn decimal(text: str) -> Option<f64> {
     if digits == 0 { return .None }
     let size = value.to_f64() / std.num.max(scale, 1).to_f64()
     .Some(if text.starts_with("-") { -size } else { size })
-}
-
-pub fn same_words(a: str, b: str) -> bool {
-    let left = Reader { source: a }
-    let right = Reader { source: b }
-    while true {
-        let next = left.next_verb()
-        if next != right.next_verb() { return false }
-        if next is .None { return true }
-        while true {
-            let word = left.next_word()
-            if word != right.next_word() { return false }
-            if word is .None { break }
-        }
-    }
-    false
 }

@@ -70,7 +70,7 @@ pub fn Order.fits(o: Order, w: World) -> bool {
 pub fn read_order(source: str) -> Job fails { Fault } {
     let r = Reader.new(source)?
     let job = r.job("order", .Credits)?
-    while true {
+    loop {
         let verb = r.next_verb() ?? fail r.here(.Terms)
         match verb {
             "allow" => r.stock(mut job.order.stock)?,
@@ -90,7 +90,7 @@ pub fn read_order(source: str) -> Job fails { Fault } {
 pub fn Reader.job(mut r: Reader, title: str, currency: Currency) -> Job fails { Fault } {
     let problem: Problem = match currency { .Credits => .Terms, .Presses => .Rules }
     let world = r.header()?
-    while true {
+    loop {
         let verb = r.next_verb() ?? fail r.here(problem)
         if verb == title { break }
         r.build(verb, mut world)?
@@ -98,7 +98,7 @@ pub fn Reader.job(mut r: Reader, title: str, currency: Currency) -> Job fails { 
     let version = r.whole(problem)?
     let order = Order {
         currency, deadline: r.whole(problem)?, budget: r.whole(problem)?, par_cost: r.whole(problem)?,
-        par_ticks: r.whole(problem)?, supply: Supply.of(world), terms_at: r.verb_start(),
+        par_ticks: r.whole(problem)?, supply: Supply.of(world), terms_at: r.line_start(),
     }
     r.end()?
     if version != 1 || !order.has_sound_terms() { fail r.refuse(problem) }
@@ -225,7 +225,7 @@ priv fn Action.is_small(a: Action) -> bool {
 pub fn read_same_order(template: str, entry: str) -> Job fails { Fault } {
     let original = read_order(template)?
     let job = read_order(entry)?
-    if !same_words(template[..original.order.build_at], entry[..job.order.build_at]) {
+    if template[..original.order.build_at].split_whitespace() != entry[..job.order.build_at].split_whitespace() {
         fail Fault { line: 1, column: 1, problem: .Changed }
     }
     job
