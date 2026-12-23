@@ -43,6 +43,7 @@ test "a saturated flight cannot score a delivery" {
     let a = Job { world: move w, order }.start()
     a.press(Keys.only(1))?
     assert a.trial.outcome == .Some(.Overloaded) && a.trial.splits.is_empty()
+    assert a.world.flight == .Some(FlightLog { impacts: MAX_IMPACTS, saturated: 1 })
 }
 
 test "arcade parsing keeps the plan, the goals and the tape apart" {

@@ -1,11 +1,11 @@
 namespace fulcrum
 
-priv const VERBS: [(str, u64); 41] = [
+priv const VERBS: [(str, u64); 42] = [
     ("flight", 1), ("gravity", 2), ("disc", 6), ("box", 8), ("adddisc", 7), ("addbox", 9), ("velocity", 4), ("pin", 4),
     ("rod", 7), ("cable", 7), ("spring", 9), ("guide", 6), ("gear", 3), ("drive", 3), ("pose", 4), ("duplicate", 3),
     ("erase", 1), ("density", 2), ("reshape", 6), ("trim", 1), ("unlink", 1), ("pivot", 3), ("ratio", 2), ("tension", 4),
     ("zone", 5), ("beam", 6), ("limit", 3), ("timer", 3), ("button", 1), ("editzone", 6), ("editbeam", 7), ("editlimit", 4),
-    ("edittimer", 4), ("discard", 1), ("relay", 8), ("jet", 8), ("kick", 8), ("editrelay", 9), ("editjet", 9),
+    ("edittimer", 4), ("editbutton", 2), ("discard", 1), ("relay", 8), ("jet", 8), ("kick", 8), ("editrelay", 9), ("editjet", 9),
     ("editkick", 9), ("unwire", 1),
 ]
 

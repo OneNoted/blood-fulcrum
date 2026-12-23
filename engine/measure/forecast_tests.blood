@@ -23,7 +23,7 @@ test "a preview from the second body uses the correct side of the impact" {
     assert track.hits() == 1
     let sample = track.waypoints[30]
     assert close(sample.when, 60.0) && part_hit(track, 30) == .Some(0)
-    assert close(sample.at.x, 1.0)
+    assert close(sample.at.x, 1.0) && sample.hit is .Some(touch) && close(touch.point.x, 0.5)
     assert near(track.waypoints[track.waypoints.len() - 1].at, xy(2.0, 0.0))
 }
 

@@ -123,6 +123,6 @@ Tab moves between controls. Arrow keys nudge numeric fields. Shift multiplies a 
 
 ## Checks
 
-`mise run test-page` needs Node.js 22 and Chromium. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file in a fresh headless profile with the network blocked, draws a part, runs all twenty example plans, delivers the ten work orders, wins the eight games with their recorded runs, compares a saved WAV with the command line and tries eight window sizes.
+`mise run test-page` needs Node.js 22 and Chromium. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file in a fresh headless profile with the network blocked, draws a part, runs all twenty example plans, delivers the ten work orders, wins the eight games with their recorded runs, compares a saved WAV with the command line and tries eight window sizes. Then it does the same for the landing page: its machines, its puzzle, its plan editor and its links.
 
 `mise run site` builds the public pages into `build/site`: the landing page from [site/](../site), the workshop and the arcade.
