@@ -5,7 +5,9 @@ import { pathToFileURL } from "node:url"
 import { once } from "node:events"
 import { strict as assert } from "node:assert"
 
-export async function inGame(check, { manualClock = false } = {}) {
+const workshop = pathToFileURL(resolve("build/fulcrum.html")).href
+
+export async function inGame(check, { manualClock = false, address = workshop } = {}) {
     const folder = mkdtempSync(resolve("build", "test-profile-"))
     const chrome = spawn(process.env.CHROMIUM || "chromium", [
         "--headless", "--no-first-run", "--no-default-browser-check",
@@ -14,7 +16,7 @@ export async function inGame(check, { manualClock = false } = {}) {
         "--disable-background-networking", "--disable-component-update",
         "--disable-domain-reliability", "--disable-client-side-phishing-detection",
         "--disable-features=OptimizationHints,MediaRouter,OptimizationGuideModelDownloading",
-        "--host-resolver-rules=MAP * ~NOTFOUND", "--mute-audio", "--disable-default-apps",
+        "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--mute-audio", "--disable-default-apps",
         "--user-data-dir=" + join(folder, "profile"), "--remote-debugging-pipe", "about:blank",
     ], {
         stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
@@ -31,8 +33,9 @@ export async function inGame(check, { manualClock = false } = {}) {
         for (const text of batch) {
             const event = JSON.parse(text)
             if (event.method === "Runtime.exceptionThrown") failures.push(event.params.exceptionDetails)
-            if (event.method === "Network.requestWillBeSent" && /^https?:/.test(event.params.request.url)) {
-                failures.push("External request attempted")
+            const wanted = event.method === "Network.requestWillBeSent" ? event.params.request.url : ""
+            if (/^https?:/.test(wanted) && !wanted.startsWith(address)) {
+                failures.push("External request attempted: " + wanted)
             }
             const promise = waiting.get(event.id)
             if (!promise) continue
@@ -72,7 +75,6 @@ export async function inGame(check, { manualClock = false } = {}) {
         ` })
         await command("Runtime.enable")
         await command("Network.enable")
-        await command("Network.setBlockedURLs", { urls: ["http://*", "https://*"] })
         await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] })
         const size = (width, height) => command("Emulation.setDeviceMetricsOverride", {
             width, height, mobile: false, deviceScaleFactor: 1,
@@ -84,12 +86,12 @@ export async function inGame(check, { manualClock = false } = {}) {
             return item.result.value
         }
         const navigate = async () => {
-            await command("Page.navigate", { url: pathToFileURL(resolve("build/fulcrum.html")).href })
+            await command("Page.navigate", { url: address })
             for (let i = 0; i < 80; i++) {
-                if (await evaluate("!!document.body?.dataset.ready")) return
+                if (await evaluate("!!document.body?.matches('[data-ready],.live')")) return
                 await new Promise(resolve => setTimeout(resolve, 25))
             }
-            throw Error("Game never appeared: " + JSON.stringify(failures))
+            throw Error("The page never got ready: " + JSON.stringify(failures))
         }
         const click = async selector => {
             const where = await evaluate(`(() => {

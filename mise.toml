@@ -26,5 +26,5 @@ depends = ["build", "wasm"]
 run = "node tests/oracle/same_bits.mjs"
 
 [tasks.test-page]
-depends = ["build", "workshop"]
-run = "node tests/page/page.mjs"
+depends = ["build", "workshop", "site"]
+run = ["node tests/page/page.mjs", "node tests/page/landing.mjs"]

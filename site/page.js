@@ -288,8 +288,10 @@ function openPlan() {
         },
     })
     function tell(frame) {
-        const turned=frame[2]?Math.abs(frame[bodyAt(1)+2])*DEG:0
-        const text=turned<.05?"The beam is level.":`The beam has turned ${turned.toFixed(turned<10?1:0)}°.`
+        const round=frame[partAt(1)+1],turned=Math.abs(frame[bodyAt(1)+2])*DEG
+        const text=!frame[2]?"There is nothing on the sheet yet.":
+            turned>=.05?`The ${round?"first disc":"beam"} has turned ${turned.toFixed(turned<10?1:0)}°.`:
+            round?"The first disc has not turned.":"The beam is level."
         if($("tilt").textContent!==text) $("tilt").textContent=text
     }
     function explain() {
