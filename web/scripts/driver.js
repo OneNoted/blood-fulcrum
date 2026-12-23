@@ -1,4 +1,4 @@
-const e = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)))).exports
+const e = new WebAssembly.Instance(engine).exports
 e.blood_free(e.blood_alloc(1<<22,8),1<<22)
 const count=e.automation_words()
 const alloc=n=>e.blood_alloc(n,8)

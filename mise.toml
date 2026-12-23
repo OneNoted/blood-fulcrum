@@ -15,7 +15,11 @@ run = "blood build fulcrum.wasm --target wasm32-unknown-unknown --emit cdylib -o
 
 [tasks.workshop]
 depends = ["wasm"]
-run = "blood run fulcrum.web.main"
+run = "blood run fulcrum.web.main -- workshop"
+
+[tasks.site]
+depends = ["wasm"]
+run = "blood run fulcrum.web.main -- site"
 
 [tasks.oracle]
 depends = ["build", "wasm"]

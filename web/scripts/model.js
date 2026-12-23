@@ -154,7 +154,7 @@ function openDesign(doc,{remember=false,fit=true,focus=false,preload=0,run=false
     $("name").textContent=ui.name
     styleAssignment()
     buildPads(benchPad,ui.order?0:buttonMask(state))
-    document.title=ui.name+" · Fulcrum"
+    if(remember) document.title=ui.name+" · Fulcrum"
     rewind()
     if(fit) fitView()
     if(preload) runFor(preload)

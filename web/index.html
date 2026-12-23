@@ -6,15 +6,15 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#193331">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:">
-<title>Fulcrum · Machine shop</title>
+@@HEAD@@
 <style>@@CSS@@</style>
 </head>
-<body>
+<body data-open="@@OPEN@@">
 <header>
-    <div class="brand">
+    <a class="brand" id="home" href="../" title="About Fulcrum">
         <svg viewBox="0 0 42 39" width="38" height="36" aria-hidden="true"><path fill="#ff7746" d="M1 30 18 2h7L8 30zm11 0L27 5l4 7-11 18zm12 0 9-15 9 15zM1 33h41v4H1z"/></svg>
-        <span>FULCRUM</span>
-    </div>
+        <h1>Fulcrum</h1>
+    </a>
     <button id="library" title="Open the machine library" aria-label="Machine library"><i data-icon="shelf"></i><span id="name">Geared feed</span><i data-icon="down"></i></button>
     <div id="transport" role="group" aria-label="Simulation controls">
         <button id="reset" data-icon="reset" title="Rewind to the design (Home)"></button>
@@ -265,6 +265,7 @@
     </div>
 </dialog>
 <div id="failure" hidden></div>
+<noscript><p>@@DESCRIPTION@@</p><p>Fulcrum draws and simulates its machines with JavaScript and WebAssembly. Turn JavaScript on to use it, or <a href="../">read about it first</a>.</p></noscript>
 <script>@@GAME@@</script>
 </body>
 </html>

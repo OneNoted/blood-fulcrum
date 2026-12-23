@@ -79,17 +79,20 @@ function gridPitch(s) {
     return a
 }
 function drawPaper(c,v) {
-    const w=v.width,h=v.height
-    c.fillStyle="#edece2"
-    c.fillRect(0,0,w,h)
-    const o=px(v,0,0)
     const spacing=gridPitch(v.scale)
     const legend=spacing*v.scale>v.width*.33?spacing/2:spacing
     $("scale").textContent=number(legend)+" m"
     $("scale").style.width=Math.round(legend*v.scale)+"px"
     $("zoomlevel").textContent=Math.round(100*v.scale/v.fit)+"%"
-    if(!ui.layers.grid) return
-    const d=spacing*v.scale/5
+    drawGrid(c,v,ui.layers.grid)
+}
+function drawGrid(c,v,lines=true) {
+    const w=v.width,h=v.height
+    c.fillStyle="#edece2"
+    c.fillRect(0,0,w,h)
+    if(!lines) return
+    const o=px(v,0,0)
+    const d=gridPitch(v.scale)*v.scale/5
     c.lineCap="butt"
     for(let i=Math.ceil(-o.x/d);i<(w-o.x)/d;i++) {
         const x=Math.round(o.x+i*d)+.5

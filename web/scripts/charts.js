@@ -157,12 +157,6 @@ function drawGraph() {
     line(c,cursor,top-5,cursor,bottom,"#ff905d",1.3)
     ring(c,cursor,level,4.2,"#f79355","#102824",1.5)
 }
-function numberLabel(value) {
-    if(Math.abs(value)<.005) return "0.00"
-    if(Math.abs(value)>=10000) return value.toExponential(1)
-    if(Math.abs(value)>=1000) return value.toFixed(0)
-    return value.toFixed(Math.abs(value)>=100?1:2)
-}
 function scrub(event) {
     const {left,right,first,last,span}=graphWindow
     const local=event.clientX-$("graph").getBoundingClientRect().left

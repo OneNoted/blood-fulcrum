@@ -71,9 +71,17 @@ function number(value) {
     const v=Math.abs(value)
     return v>=100000?value.toExponential(2):fix(value,v>=100?1:3).toString()
 }
+function numberLabel(value) {
+    if(Math.abs(value)<.005) return "0.00"
+    if(Math.abs(value)>=10000) return value.toExponential(1)
+    if(Math.abs(value)>=1000) return value.toFixed(0)
+    return value.toFixed(Math.abs(value)>=100?1:2)
+}
 const join=(word,...args)=>[word,...args.map(n=>n.toFixed(7).replace(/\.?0+$/,"").replace(/^-0$/,"0"))].join(" ")
 const bodyAt=id=>16+8*(id-1)
 const partAt=id=>400+16*(id-1)
 const linkAt=id=>1680+26*(id-1)
+const sensorAt=id=>5248+24*(id-1)
+const relayAt=id=>5824+16*(id-1)
 const TAU=Math.PI*2
 const DEG=180/Math.PI

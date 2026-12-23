@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#193331">
+@@HEAD@@
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"blood-fulcrum","description":"Source code of the Fulcrum physics engine, workshop and command line","codeRepository":"https://github.com/OneNoted/blood-fulcrum","programmingLanguage":"Blood","url":"https://github.com/OneNoted/blood-fulcrum"}</script>
+<link rel="preload" href="assets/d-din-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page.css">
+<noscript><style>#hero,#parcel,#stops,#verdict,#tables canvas,#edits,#signature,#desk figure { display:none } #desk { grid-template-columns:1fr }</style></noscript>
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<header>
+    <a class="brand" href="./" aria-label="Fulcrum, start page">
+        <svg viewBox="0 0 42 39" width="34" height="32" aria-hidden="true"><path fill="#ff7746" d="M1 30 18 2h7L8 30zm11 0L27 5l4 7-11 18zm12 0 9-15 9 15zM1 33h41v4H1z"/></svg>
+        <span>Fulcrum</span>
+    </a>
+    <nav aria-label="Main">
+        <a href="workshop/">Workshop</a>
+        <a href="arcade/">Arcade</a>
+        <a href="https://github.com/OneNoted/blood-fulcrum/tree/main/docs">Guides</a>
+        <a href="https://github.com/OneNoted/blood-fulcrum">Source</a>
+    </nav>
+</header>
+<main>
+    <section id="top">
+        <div id="pitch">
+            <h1>Build a machine, then grab it while it runs</h1>
+            <p>Fulcrum is a 2D physics engine with a drawing board on top. Join gears, springs and motors, read the forces, solve ten building puzzles or play eight arcade games.</p>
+            <p class="ways"><a class="button" href="workshop/">Open the workshop</a> <a class="button quiet" href="arcade/">Play the arcade</a></p>
+        </div>
+        <img id="poster" src="assets/feed.webp" width="1200" height="450" alt="An orange gear drives a larger green gear. A gold rod joins it to a blue block that slides between two rails and stretches a spring.">
+        <canvas id="hero" role="img" aria-label="The machine chosen below, running. Drag a moving part to pull on it."></canvas>
+    </section>
+    <div id="bar" hidden>
+        <div id="machines" role="group" aria-label="Machine">
+            <button type="button" data-machine="feed" aria-pressed="true">Geared feed</button>
+            <button type="button" data-machine="turnstile" aria-pressed="false">Turnstile</button>
+            <button type="button" data-machine="bridge" aria-pressed="false">Footbridge</button>
+            <button type="button" data-machine="chain" aria-pressed="false">Hanging chain</button>
+            <button type="button" data-machine="crank" aria-pressed="false">Bell crank</button>
+        </div>
+        <a id="take" href="workshop/">Open it in the workshop</a>
+        <div id="controls">
+            <button id="pause" type="button">Pause</button>
+            <button id="again" type="button">Start over</button>
+            <button id="shove" type="button">Give it a shove</button>
+            <label id="motor">Motor <input id="speed" type="range" min="-8" max="8" step="0.1" value="4.4"> <output id="rate" for="speed"></output></label>
+        </div>
+    </div>
+
+    <section id="workshop">
+        <div class="words">
+            <h2>Draw it, run it, measure it</h2>
+            <p>The workshop has fourteen tools. Draw a disc and a box, drag a rod between them, click a motor onto the disc and press Space. Change your mind and undo it.</p>
+            <dl>
+                <dt>Go back in time</dt>
+                <dd>The recorder keeps the last eight seconds. Drag along the graph to an earlier moment and run on from there.</dd>
+                <dt>Read any value</dt>
+                <dd>Speed, energy, load, torque and power come as a live graph or a CSV file.</dd>
+                <dt>Wire it up</dt>
+                <dd>Light beams, zones, timers and load switches turn motors, jets and kickers on and off.</dd>
+                <dt>Listen to it</dt>
+                <dd>Impacts, wheels and motors make sound. Save it as a WAV file.</dd>
+            </dl>
+            <p class="ways"><a class="button" href="workshop/">Open the workshop</a> <a href="workshop/index.html" download="fulcrum.html">Download it as one file, @@KILOBYTES@@ KB</a></p>
+            <p class="aside">The file works without a server or a network. Your drawings stay in your browser.</p>
+        </div>
+        <a class="picture" href="workshop/"><img src="assets/workshop.webp" width="1440" height="900" loading="lazy" alt="The workshop: drawing tools on the left, a geared machine on graph paper, a dial that shows the motor at 4.4 radians per second, and a graph of the block's position"></a>
+    </section>
+
+    <section id="puzzles">
+        <figure>
+            <canvas id="parcel" width="1200" height="640" role="img" aria-label="A carriage slides along a rail toward a green zone. A red line waits behind it."></canvas>
+            <figcaption>
+                <div role="group" aria-label="What to add" id="stops">
+                    <button type="button" data-stop="" aria-pressed="true">Add nothing</button>
+                    <button type="button" data-stop="box 2.4 0 .4 1 0 0 .15 .65" aria-pressed="false">Add a soft block</button>
+                    <button type="button" data-stop="box 2.4 0 .4 1 0 0 .95 .65" aria-pressed="false">Add a bouncy block</button>
+                </div>
+                <output id="verdict">The carriage starts at 3 m/s.</output>
+            </figcaption>
+        </figure>
+        <div class="words">
+            <h2>Ten puzzles, each with a budget</h2>
+            <p>This is the first one. The carriage has to stay in the green zone for a whole second, and the red line ends the test. You have four credits. A fixed block costs two.</p>
+            <p>You build, then you let go. Stars are for delivering, for spending little and for being quick.</p>
+            <ul class="run">
+                <li><a href="workshop/#order=parcel">Parcel stop</a></li>
+                <li><a href="workshop/#order=spillway">Spillway</a></li>
+                <li><a href="workshop/#order=catch">Catch</a></li>
+                <li><a href="workshop/#order=buffer">Soft landing</a></li>
+                <li><a href="workshop/#order=switchback">Switchback</a></li>
+                <li><a href="workshop/#order=cadence">Cadence</a></li>
+                <li><a href="workshop/#order=reducer">Reducer</a></li>
+                <li><a href="workshop/#order=index">Dead centre</a></li>
+                <li><a href="workshop/#order=hoist">Hoist</a></li>
+                <li><a href="workshop/#order=dispatch">Split shift</a></li>
+            </ul>
+        </div>
+    </section>
+
+    <section id="games">
+        <div class="words">
+            <h2>Eight arcade games with real momentum</h2>
+            <p>Each game is a machine with one to four buttons and a list of targets. Nothing stops on the spot. Rewind a run one tick at a time, change a move and carry on, or save it as a text file that anybody can replay and check.</p>
+            <p class="ways"><a class="button" href="arcade/">Open the arcade</a> <span id="hover" hidden>Point at a game to see it won.</span></p>
+        </div>
+        <ul id="tables">
+            <li><a href="arcade/#game=press"><canvas data-game="press"></canvas><strong>Punch clock</strong> <span>Let go of the drive in time to stop in the bay.</span></a></li>
+            <li><a href="arcade/#game=tram"><canvas data-game="tram"></canvas><strong>Last tram</strong> <span>Cross the middle and brake inside the stop.</span></a></li>
+            <li><a href="arcade/#game=swing"><canvas data-game="swing"></canvas><strong>Bell tower</strong> <span>Swing left, right and left, but not too far.</span></a></li>
+            <li><a href="arcade/#game=twins"><canvas data-game="twins"></canvas><strong>Double shift</strong> <span>Two cars, one brake each, one press each.</span></a></li>
+            <li><a href="arcade/#game=hopper"><canvas data-game="hopper"></canvas><strong>Skipjack</strong> <span>Kick the disc through three windows.</span></a></li>
+            <li><a href="arcade/#game=dock"><canvas data-game="dock"></canvas><strong>Air lock</strong> <span>Steer four jets through a slot and dock.</span></a></li>
+            <li><a href="arcade/#game=vault"><canvas data-game="vault"></canvas><strong>Spring vault</strong> <span>Pull down, fly up and settle in between.</span></a></li>
+            <li><a href="arcade/#game=balance"><canvas data-game="balance"></canvas><strong>Tilting yard</strong> <span>Tilt a rail to roll a wheel there and back.</span></a></li>
+        </ul>
+    </section>
+
+    <section id="plan">
+        <div class="words">
+            <h2>A machine is a few lines of text</h2>
+            <p>This is a whole one. The left disc weighs twice as much as the right one and sits half as far from the pin, so the beam stays level. Change a number and see what happens.</p>
+        </div>
+        <div id="desk">
+            <div id="editor">
+                <label for="source">lever.fcm</label>
+                <textarea id="source" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">fulcrum 1 0
+box 0 2.4 6.4 .18 0 1 0 .4
+pin 0 1 0 2.4
+adddisc 1 -1.5 2.4 .25 6 0 .5
+adddisc 1 3 2.4 .25 3 0 .5
+</textarea>
+                <p id="signature" aria-live="polite">box X Y WIDTH HEIGHT DEGREES DENSITY BOUNCE GRIP</p>
+                <div id="edits" role="group" aria-label="Changes to try">
+                    <button type="button" data-from="adddisc 1 3 2.4" data-to="adddisc 1 2.7 2.4">Move the right disc in</button>
+                    <button type="button" data-add="drive 1 2 60">Put a motor on the pin</button>
+                    <button type="button" data-add="disc 2.5 5 .3 3 .3 .5">Drop a ball on it</button>
+                    <button type="button">Undo all</button>
+                </div>
+            </div>
+            <figure>
+                <canvas id="lever" width="1200" height="800" role="img" aria-label="The machine that the text describes, running. Drag a part to pull on it."></canvas>
+                <figcaption><output id="tilt">The beam is level.</output> <a id="share" href="workshop/">Open it in the workshop</a></figcaption>
+            </figure>
+        </div>
+        <p class="aside"><a href="https://github.com/OneNoted/blood-fulcrum/blob/main/docs/plans.md">The plan format</a> covers joints, motors, sensors and relays. <a href="https://github.com/OneNoted/blood-fulcrum/tree/main/examples">Twenty example machines</a> are in the repository.</p>
+    </section>
+
+    <section id="terminal">
+        <div class="words">
+            <h2>The same engine on the command line</h2>
+            <p>The program runs a plan, records a signal, measures the work of a motor, scores a puzzle and renders sound. Here a motor spins a flywheel up for two seconds and brakes it for one. What goes in comes out.</p>
+            <h3>Install</h3>
+            <p>Take the archive for Linux or macOS from the <a href="https://github.com/OneNoted/blood-fulcrum/releases/latest">latest release</a>, or build it with <a href="https://blood-lang.org">Blood</a>.</p>
+            <pre tabindex="0"><code>git clone https://github.com/OneNoted/blood-fulcrum
+cd blood-fulcrum
+blood build
+./fulcrum --help</code></pre>
+        </div>
+        <pre tabindex="0" class="screen"><code><b>./fulcrum dyno drive 1 240 4 5 120 0 10</b>
+Pin 1
+
+Phase 1   target 4.0 rad/s   cap 5.0 N·m
+  240 ticks   0.63662 turns   4.0 rad/s
+  20.0 J supplied   0.0 J absorbed   peak 19.958333 W
+  240 ticks at cap   rms error 2.302183 rad/s
+
+Phase 2   target 0.0 rad/s   cap 10.0 N·m
+  120 ticks   0.31831 turns   0.0 rad/s
+  0.0 J supplied   20.0 J absorbed   peak 39.833333 W
+  120 ticks at cap   rms error 2.294962 rad/s
+
+Total
+  360 ticks   0.95493 turns   0.0 rad/s
+  20.0 J supplied   20.0 J absorbed   peak 39.833333 W
+  360 ticks at cap   rms error 2.299779 rad/s</code></pre>
+    </section>
+
+    <section id="inside">
+        <div>
+            <h2>How it works</h2>
+            <p>The engine moves everything 120 times a second. In each tick it applies gravity, finds the parts that touch and then passes impulses through contacts and joints until they agree. With continuous flight on, a fast disc is followed to the moment it touches something, so it bounces where it should.</p>
+            <p>A run always repeats. The program on your computer and the WebAssembly in this page give the same numbers, down to the last bit. That is why a saved game can be checked by somebody else.</p>
+            <p>It is written in <a href="https://blood-lang.org">Blood</a>. The engine is a library without any input or output, and once it is warm a tick allocates no memory. You can <a href="https://github.com/OneNoted/blood-fulcrum/blob/main/docs/engine.md">use it from Blood</a> or <a href="https://github.com/OneNoted/blood-fulcrum/blob/main/docs/wasm.md">from JavaScript</a>.</p>
+        </div>
+        <div>
+            <h2>What it cannot do</h2>
+            <ul>
+                <li>Shapes are discs and boxes, or bodies joined from them. There are no free polygons, and nothing bends or breaks.</li>
+                <li>A machine holds 48 bodies, 80 parts and 48 joints. It is a workbench, not a crowd simulator.</li>
+                <li>Only free discs are followed between two ticks. A thin box can pass through another at high speed.</li>
+                <li>Gear teeth are drawn. The ratio is kept by a joint, and teeth never slip.</li>
+                <li>Blood is pre-alpha, so the library can change with it.</li>
+            </ul>
+        </div>
+    </section>
+</main>
+<footer>
+    <div class="cell name"><span>Drawing</span><strong>Fulcrum</strong></div>
+    <div class="cell"><span>Units</span>Metres, kilograms, seconds</div>
+    <div class="cell"><span>Clock</span>120 ticks per second</div>
+    <div class="cell"><span>Material</span><a href="https://blood-lang.org">Blood</a>, compiled to WebAssembly</div>
+    <div class="cell links"><span>Sheets</span>
+        <a href="https://github.com/OneNoted/blood-fulcrum">Source code</a>
+        <a href="https://github.com/OneNoted/blood-fulcrum/tree/main/docs">Guides</a>
+        <a href="https://github.com/OneNoted/blood-fulcrum/releases">Releases</a>
+        <a href="https://github.com/OneNoted/blood-fulcrum/issues">Report a problem</a>
+    </div>
+    <div class="cell links"><span>From the same shop</span>
+        <a href="https://onenoted.github.io/blood-rivet/">Rivet, a parametric CAD modeler</a>
+        <a href="https://onenoted.github.io/blood-farad/">Farad, a circuit simulator</a>
+        <a href="https://onenoted.github.io/blood-apogee/">Apogee, a flight game</a>
+        <a href="https://github.com/OneNoted/blood-transfusions-boogaloo">All 24 projects</a>
+    </div>
+</footer>
+</body>
+</html>

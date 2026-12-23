@@ -58,7 +58,7 @@ function linkPanel(id) {
     return html+`<div class="commands last">${action("erase","Remove link","trash","warn")}${action("chart","Measure","trace")}</div>`
 }
 function worldPanel() {
-    return titleBlock("settings","Environment",state[2]+" bodies · "+state[4]+" links","green")
+    return titleBlock("settings","Environment",state[2]+(state[2]===1?" body · ":" bodies · ")+state[4]+(state[4]===1?" link":" links"),"green")
         +pairReadings(["Kinetic","kinetic","J"],["Elastic","elastic","J"])
         +pairReadings(["Potential","potential","J"],["Contacts","contacts",""])
         +(!ui.order?flightControl():"")

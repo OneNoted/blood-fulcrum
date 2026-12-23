@@ -1,0 +1,67 @@
+namespace fulcrum.web
+
+priv const ROOT: str = "build/site"
+
+priv const LANDING_SCRIPTS: [str; 8] = ["icons", "driver", "model", "drawing", "overlay", "sensors", "orders", "cabinet"]
+
+pub fn write_site() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for folder in ["workshop", "arcade", "assets"] { std.sys.Fs.make_dir_all("$ROOT/$folder")? }
+    let (workshop, arcade) = (Opening.Workshop, Opening.Arcade)
+    let bench = workshop.pack()?
+    put("workshop/index.html", bench)?
+    put("arcade/index.html", arcade.pack()?)?
+    put("index.html", landing(bench.len() / 1000)?)?
+    put("page.js", script()?)?
+    put("sitemap.xml", sitemap([front(), workshop.page(), arcade.page()]))?
+    copy("site/page.css", "page.css")?
+    copy(ENGINE, "fulcrum.wasm")?
+    let assets = std.sys.Fs.list("site/assets")?
+    for asset in assets { copy("site/assets/${asset.name}", "assets/${asset.name}")? }
+    "Wrote ${7 + assets.len()} files to $ROOT"
+}
+
+priv fn front() -> Page {
+    Page {
+        path: "",
+        title: "Fulcrum: 2D physics sandbox for gears, springs and motors",
+        description: "Build a machine and grab it while it runs. A 2D physics engine with a drawing board, ten building puzzles and eight arcade games, in your browser.",
+        card: "card.png",
+        pictured: "Two meshing gears push a sliding block against a spring on a drawing board",
+        kind: "SoftwareApplication",
+        category: "EducationalApplication",
+    }
+}
+
+priv fn landing(kilobytes: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let page = front()
+    std.sys.Fs.read_text("site/index.html")?
+        .replace("@@HEAD@@", page.head("assets/icon.svg", "assets/touch-icon.png"))
+        .replace("@@KILOBYTES@@", "$kilobytes")
+}
+
+priv fn script() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = "const engine=await WebAssembly.compileStreaming(fetch(new URL(\"fulcrum.wasm\",import.meta.url)));\n"
+    text.push(machines()?)
+    text.push("const runs=${gather("games/runs", ".keys")?};\n")
+    text.push(join_scripts(LANDING_SCRIPTS)?)
+    text.push(std.sys.Fs.read_text("site/page.js")?)
+    text
+}
+
+priv fn sitemap(pages: [Page]) -> str {
+    let places = std.text.join([" <url><loc>${page.address()}</loc></url>\n" for page in pages], "")
+    """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    $places</urlset>
+
+    """
+}
+
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic("$ROOT/$path", std.bytes.of_str(text))?
+}
+
+priv fn copy(from: str, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic("$ROOT/$path", std.sys.Fs.read(from)?)?
+}

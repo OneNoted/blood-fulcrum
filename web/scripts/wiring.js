@@ -1,5 +1,3 @@
-const sensorAt=id=>5248+24*(id-1)
-const relayAt=id=>5824+16*(id-1)
 const sensorNames=["","Zone","Beam","Load switch","Timer","Button"]
 const relayNames=["","Motor switch","Jet","Kicker"]
 const modeNames=["","Follow","Toggle","Pulse","Latch","Both","Either","Count","Delay","Invert"]

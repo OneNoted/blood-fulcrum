@@ -1,0 +1,83 @@
+namespace fulcrum.web
+
+pub const ENGINE: str = "build/fulcrum.wasm"
+
+priv const STYLES: [str; 5] = ["shop", "jobs", "shots", "arcade", "audio"]
+
+priv const SCRIPTS: [str; 20] = [
+    "icons", "driver", "model", "drawing", "overlay", "charts", "inspector", "wiring", "sensors", "controls",
+    "files", "orders", "jobs", "author", "shots", "pads", "arcade", "cabinet", "audio", "shop",
+]
+
+@derive(Copy)
+pub enum Opening { Workshop, Arcade }
+
+pub fn Opening.page(o: Opening) -> Page {
+    match o {
+        .Workshop => Page {
+            path: "workshop/",
+            title: "Fulcrum workshop: draw and run 2D machines online",
+            description: "Draw discs, boxes, gears, springs and motors, press Run and pull on them. Read every force as a graph. Free, in your browser, and it works offline.",
+            card: "card.png",
+            pictured: "Two meshing gears push a sliding block against a spring on a drawing board",
+            kind: "WebApplication",
+            category: "DesignApplication",
+        },
+        .Arcade => Page {
+            path: "arcade/",
+            title: "Fulcrum arcade: eight physics games in your browser",
+            description: "Brake a tram, swing a bell and fly through an air lock with one to four buttons. Eight free physics games you can rewind, replay and share.",
+            card: "arcade-card.png",
+            pictured: "Eight small machines on a dark screen, each with numbered targets",
+            kind: "VideoGame",
+            category: "GameApplication",
+        },
+    }
+}
+
+pub fn Opening.pack(o: Opening) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let page = o.page()
+    let icon = "data:image/svg+xml;base64,${encode("site/assets/icon.svg")?}"
+    let touch_icon = "data:image/png;base64,${encode("site/assets/touch-icon.png")?}"
+    let script = "(()=>{\n\"use strict\";\nconst engine=new WebAssembly.Module(Uint8Array.from(atob(\""
+    script.push(encode(ENGINE)?)
+    script.push("\"),c=>c.charCodeAt(0)));\n")
+    script.push(machines()?)
+    script.push(join_scripts(SCRIPTS)?)
+    script.push("})()")
+    let style = ""
+    for name in STYLES { style.push(std.sys.Fs.read_text("web/styles/$name.css")?) }
+    std.sys.Fs.read_text("web/index.html")?
+        .replace("@@HEAD@@", page.head(icon, touch_icon))
+        .replace("@@DESCRIPTION@@", page.description)
+        .replace("@@OPEN@@", if o is .Arcade { "arcade" } else { "bench" })
+        .replace("@@CSS@@", style)
+        .replace("@@GAME@@", script)
+}
+
+pub fn machines() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let examples = gather("examples", ".fcm")?
+    let orders = gather("orders", ".fjo")?
+    let games = gather("games", ".fga")?
+    "const examples=$examples;\nconst orders=$orders;\nconst games=$games;\n"
+}
+
+pub fn join_scripts(names: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let joined = ""
+    for name in names { joined.push("${std.sys.Fs.read_text("web/scripts/$name.js")?}\n") }
+    joined
+}
+
+pub fn gather(folder: str, suffix: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let names = [entry.name.clone() for entry in std.sys.Fs.list(folder)? if entry.name.ends_with(suffix)]
+    names.sort()
+    let texts: Map<str, str> = Map.new()
+    for name in names {
+        texts.insert(name[..name.len() - suffix.len()].clone(), std.sys.Fs.read_text(std.path.join(folder, name))?)
+    }
+    std.json.encode(texts)
+}
+
+priv fn encode(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.enc.base64_str(std.sys.Fs.read(path)?, .Standard)
+}

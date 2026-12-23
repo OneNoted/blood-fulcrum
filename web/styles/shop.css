@@ -20,7 +20,7 @@ button { min-width:0; gap:7px; padding:0 10px; height:36px; border:1px solid tra
 button:disabled { opacity:.36; cursor:default }
 button:not(:disabled):hover { background:#29584a13 }
 button:not(:disabled):active { transform:translateY(1px) }
-button:focus-visible,canvas:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px solid #ee762e; outline-offset:1px; z-index:4 }
+a:focus-visible,button:focus-visible,canvas:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px solid #ee762e; outline-offset:1px; z-index:4 }
 input,textarea,select { border:1px solid #b5c2b9; border-radius:4px; background:#fffef8; min-width:0; padding:8px; width:100% }
 input,textarea { user-select:text }
 select { cursor:pointer }
@@ -32,7 +32,10 @@ button.green,button.green:hover { background:#146b60; color:#fff }
 button.green:hover { background:#0b5549 }
 .warn { color:#b53f21 }
 header { display:flex; background:var(--ink); align-items:center; padding:0 20px; color:#f8f6e8; gap:18px }
-.brand { display:flex; align-items:center; gap:9px; font-size:20px; font-weight:900; letter-spacing:.8px }
+.brand { display:flex; align-items:center; gap:9px; color:inherit; font-size:20px; font-weight:900; letter-spacing:.8px; text-decoration:none; border-radius:4px }
+h1 { margin:0; font-size:inherit; font-weight:inherit; text-transform:uppercase }
+noscript { position:absolute; inset:66px 0 0; z-index:9; padding:24px; background:var(--paper); font-size:17px; line-height:1.5 }
+noscript p { max-width:60ch; margin-bottom:16px }
 #library { padding-left:19px; border-left:1px solid #dfece23a; border-radius:0 4px 4px 0; max-width:clamp(170px,20vw,300px); font-weight:500; font-size:15px; gap:10px }
 #library span { overflow:hidden; text-overflow:ellipsis }
 #library i:first-child { color:#a0c4b8 }
@@ -223,7 +226,7 @@ kbd { font:12px var(--mono); border:1px solid var(--rule); border-bottom-width:2
     #inspect { display:flex; height:36px; width:36px }
     #closePanel { display:flex; margin-left:auto }
     #transport { left:54% }
-    .brand span { display:none }
+    .brand h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
     #library { max-width:24vw }
     #actions { gap:4px }
 }

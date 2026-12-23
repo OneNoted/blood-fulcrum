@@ -1,0 +1,75 @@
+namespace fulcrum.web
+
+priv const HOME: str = "https://onenoted.github.io/blood-fulcrum/"
+
+pub struct Page {
+    path: str
+    title: str
+    description: str
+    card: str
+    pictured: str
+    kind: str
+    category: str
+}
+
+pub fn Page.address(p: Page) -> str { "$HOME${p.path}" }
+
+pub fn Page.head(p: Page, icon: str, touch_icon: str) -> str {
+    let address = p.address()
+    let card = "${HOME}assets/${p.card}"
+    let facts = p.facts(address, card)
+    """
+    <title>${p.title}</title>
+    <meta name="description" content="${p.description}">
+    <link rel="canonical" href="$address">
+    <link rel="icon" type="image/svg+xml" href="$icon">
+    <link rel="apple-touch-icon" href="$touch_icon">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Fulcrum">
+    <meta property="og:title" content="${p.title}">
+    <meta property="og:description" content="${p.description}">
+    <meta property="og:url" content="$address">
+    <meta property="og:image" content="$card">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="${p.pictured}">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">$facts</script>
+    """
+}
+
+priv fn Page.facts(p: Page, address: str, card: str) -> str {
+    std.json.encode(Facts {
+        context: "https://schema.org",
+        kind: p.kind.clone(),
+        name: "Fulcrum",
+        headline: p.title.clone(),
+        description: p.description.clone(),
+        url: address.clone(),
+        image: card.clone(),
+        category: p.category.clone(),
+        system: "Any system with a web browser",
+        offers: Offer { kind: "Offer", price: "0", currency: "USD" },
+    })
+}
+
+@derive(std.Json)
+priv struct Facts {
+    @std.Json(rename: "@context") context: str
+    @std.Json(rename: "@type") kind: str
+    name: str
+    headline: str
+    description: str
+    url: str
+    image: str
+    @std.Json(rename: "applicationCategory") category: str
+    @std.Json(rename: "operatingSystem") system: str
+    offers: Offer
+}
+
+@derive(std.Json)
+priv struct Offer {
+    @std.Json(rename: "@type") kind: str
+    price: str
+    @std.Json(rename: "priceCurrency") currency: str
+}

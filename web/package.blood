@@ -1,5 +1,5 @@
 Package {
     name: "fulcrum.web"
     entry: "fulcrum.web.main"
-    caps: [.Fs, .Stdio]
+    caps: [.Env, .Fs, .Stdio]
 }
