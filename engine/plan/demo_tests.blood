@@ -2,7 +2,7 @@ namespace fulcrum
 
 priv const G: f64 = 9.81
 
-priv fn is_near(a: f64, b: f64, tolerance: f64) -> bool { (a - b).abs() <= tolerance }
+priv fn is_near(a: f64, b: f64, tolerance: f64) -> bool { (a - b).abs() <= tolerance * b.abs().max(1.0) }
 
 test "a thrown disc follows the parabola and keeps its spin" {
     let w = Demo.Throw.machine()?

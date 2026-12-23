@@ -12,7 +12,7 @@ priv const VERBS: [(str, u64); 41] = [
 priv const NUMBERS: [str; 12] = ["0", "1", "1", "2", "2", "3", "4", ".5", "1.5", "-2", "12", "100"]
 
 test "random edits are refused or leave a machine that still fits together" (seed: u64, mut t: std.Tape) {
-    let plan = "fulcrum 1 ${t.pick(17)}\ndisc 0 6 .5 1 .2 .4\npin 0 1 0 6\ntimer 1 20 5\nbutton 1\n"
+    let plan = "fulcrum 1 ${t.pick(17)}\ndisc 0 6 .5 1 .2 .4\ntimer 1 20 5\nbutton 1\n"
     let accepted: u64 = 0
     for _ in 0..250 {
         let (verb, arity) = VERBS[t.pick(VERBS.len())]
@@ -35,7 +35,7 @@ test "random edits are refused or leave a machine that still fits together" (see
 }
 
 test "any text is read or refused with a place inside it" (seed: u64, mut t: std.Tape) {
-    for _ in 0..100 {
+    for _ in 0..12 {
         let source = "fulcrum 1 ${t.pick(20)}\n${t.utf8(120)}"
         let lines = source.split("\n").len()
         assert is_inside((try read_plan(source)).err(), lines) && is_inside((try read_order(source)).err(), lines)

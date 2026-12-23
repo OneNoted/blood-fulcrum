@@ -46,7 +46,10 @@ pub fn Signal.subject(s: Signal) -> Subject {
 
 pub fn World.measure(w: World, s: Solver, signal: Signal, subject: u64) -> f64 fails { Refusal } {
     match signal.subject() {
-        .Machine => signal.of_machine(w.totals(), s.pairs.len()),
+        .Machine => {
+            if subject != 0 { fail .Target }
+            signal.of_machine(w.totals(), s.pairs.len())
+        },
         .Body => {
             if subject == GROUND { fail .Target }
             signal.of_body(w.body(subject)?)
