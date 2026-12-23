@@ -2,9 +2,9 @@
 
 Each work order is a design puzzle. The machine starts in a fixed state. Make it complete a sequence of tasks using only the allowed stock. The test runs hands off, one physics tick at a time.
 
-## Play offline
+## Play in the workshop
 
-Build the [workshop](workshop.md) and open **Jobs** or press O. All ten tickets are open from the start. The last build and best result for each ticket persist where local storage is available. The board shows stars across all orders. A higher star count wins, then a higher score. Use **Load best** to recover an earlier design.
+In the [workshop](https://onenoted.github.io/blood-fulcrum/workshop/) open **Jobs** or press O. All ten tickets are open from the start. The last build and best result for each ticket persist where local storage is available. The board shows stars across all orders. A higher star count wins, then a higher score. Use **Load best** to recover an earlier design.
 
 ![A work order in progress with two completed milestones on the recorder](reducer.png)
 
@@ -18,15 +18,15 @@ The supplied parts stay locked. Select them to see their size, load or initial s
 
 Open [Parcel stop](../orders/parcel.fjo). A 1 kg carriage starts at x = −3 m moving right at 3 m/s. S1 watches the receiving bay. It must remain occupied for one second. S2 is a guard beyond the bay. Hitting it ends the test immediately.
 
-Try `build/fulcrum judge orders/parcel.fjo`. The unmodified carriage reaches the guard after 248 ticks. Copy the file to `my-stop.fjo` and add a fixed bumper below `build`.
+Try `./fulcrum judge orders/parcel.fjo`. The unmodified carriage reaches the guard after 248 ticks. Copy the file to `my-stop.fjo` and add a fixed bumper below `build`.
 
 ```text
 box 2.4 0 .4 1 0 0 .15 .65
 ```
 
-Run `build/fulcrum judge my-stop.fjo`. This bumper costs two credits. The carriage enters S1 at tick 140 and the order completes on tick 259. Try changing bounce from .15 to .95. The box rebounds out of the bay before the required second elapses.
+Run `./fulcrum judge my-stop.fjo`. This bumper costs two credits. The carriage enters S1 at tick 140 and the order completes on tick 259. Try changing bounce from .15 to .95. The box rebounds out of the bay before the required second elapses.
 
-A second file can provide additional instructions. For instance `build/fulcrum judge orders/switchback.fjo orders/answers/switchback.txt --json` returns the result of a powered reversal. Invalid input exits with status 2. An unsuccessful test is a valid result with zero stars.
+A second file can provide additional instructions. For instance `./fulcrum judge orders/switchback.fjo orders/answers/switchback.txt --json` returns the result of a powered reversal. Invalid input exits with status 2. An unsuccessful test is a valid result with zero stars.
 
 The `--csv` option records the judge’s progress at every tick from the initial state through the first result. Each row gives the number of completed goals, the current sensor, progress and requirement, the outcome (`running` until there is one), stars and points. A new stage starts with zero progress on the row where its predecessor finished.
 
@@ -50,7 +50,7 @@ Each order has a [worked build](../orders/answers) with all three stars. Alterna
 ## Check a shared entry
 
 ```sh
-build/fulcrum verify orders/parcel.fjo submission.fjo --json
+./fulcrum verify orders/parcel.fjo submission.fjo --json
 ```
 
 This compares the supplied machine and contract through the build marker, then simulates the submitted construction. Both files must be valid. The comparison ignores spacing, blank lines and line endings. Number spellings, instruction order and other tokens must match. A changed order can be played as a custom puzzle. It earns no stars on a built-in ticket.
@@ -100,6 +100,15 @@ Supplied components are locked. Player-built components can be moved, resized, t
 
 Limit spring stiffness to 250 N/m, damping to 50 N·s/m and initial stretch or compression to 4 m. Motor limits are 12 rad/s and 100 N·m. Kicks and jets allow a 3 m mounting offset and vector magnitude up to 12 N·s and 50 N respectively. Overloaded simulations with omitted contacts cannot score.
 
-## Library
+## Use it from Blood
 
-`read_order(bytes, mut world, mut order)` commits the machine and terms together on success. `add_solution(bytes, mut world, mut order)` applies further construction atomically at tick zero. `judge(mut world, order)` leaves the machine on the tick of the first outcome. For interactive stepping call `start_trial(world, order)` once, then `trial_step(mut world, mut solver, order, mut trial)` once per tick. The step advances the mechanism and scores the result. The JSON result of `judge --json` lists every goal with its progress and the tick it was done, the cost, stars and points.
+```blood
+let job = fulcrum.read_order(text)?
+job.extend("box 2.4 0 .4 1 0 0 .15 .65\n")?
+let attempt = fulcrum.judge(move job)
+let award = attempt.award()
+```
+
+`read_order` returns the machine together with its terms. `extend` adds building instructions and refuses what the stock, the budget or the size limits do not allow. `judge` runs the test to its first outcome. `attempt.trial` has the outcome, the tick and the tick of each finished goal, and `award` the stars and the score.
+
+To follow the test tick by tick use `job.start()`, then `attempt.tick()` while `attempt.is_running()`. `judge --json` prints the same: every goal with its progress, the cost, the stars and the score.

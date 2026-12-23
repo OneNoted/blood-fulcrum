@@ -174,7 +174,7 @@ Both functions validate the complete supplied prefix before writing. A mask usin
 
 Use `listen_tick` for one workshop step with an optional grip, `listen_order(frame, 6208, card, 128, sounds, 2369)` for a work order or `listen_game(frame, 6208, card, 128, mask, sounds, 2369)` for one arcade tick. Each call advances simulation. Use only one stepping function per tick. The two judged calls update the same card fields as their silent counterparts and write zero events if a trial has already ended.
 
-The [pickup and mixer interface](acoustics.md#use-from-blood-or-webassembly) describes the sound buffer, mixer state and output format. For a scored recording, feed empty blocks after the result so the final notes play. To replay a recording without disturbing the live state, use separate frame, card and mixer buffers.
+The [pickup and mixer interface](acoustics.md#use-it-from-webassembly) describes the sound buffer, mixer state and output format. For a scored recording, feed empty blocks after the result so the final notes play. To replay a recording without disturbing the live state, use separate frame, card and mixer buffers.
 
 ## Flight records
 

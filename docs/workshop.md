@@ -1,6 +1,6 @@
 # At the bench
 
-Run `mise run workshop` and open `build/fulcrum.html` directly in a modern browser. This one file contains the engine, drawings, controls and example plans. There is no server or network dependency.
+[Open the workshop](https://onenoted.github.io/blood-fulcrum/workshop/) in your browser. It is one file with the engine, the drawings and the examples in it, so you can save it and use it without a network. `mise run workshop` builds the same file as `build/fulcrum.html`.
 
 ## First test
 
@@ -62,7 +62,7 @@ Try reducing the impulse. Select **Kicker 01**, click **Edit wiring** and change
 
 For a load-dependent circuit open **Cutout**. Watch the spring reading reach 38 N. The relay switches from drive to brake. Every two seconds a timer opens the latch for six ticks. If the switch stays high, the brake engages again.
 
-**Event CSV** exports all transitions up to the cursor in the last eight seconds of recorded history. Returning to an old pose and running replaces the events after that pose. The inspector shows the ten latest entries, newest first. The graph and graph CSV include exact transitions for active, trips, output, rises and beam or timer readings. Other signals use the normal four-tick samples. For longer recordings, start a native run with `build/fulcrum events examples/shuttle.fcm 1800`.
+**Event CSV** exports all transitions up to the cursor in the last eight seconds of recorded history. Returning to an old pose and running replaces the events after that pose. The inspector shows the ten latest entries, newest first. The graph and graph CSV include exact transitions for active, trips, output, rises and beam or timer readings. Other signals use the normal four-tick samples. For longer recordings, start a native run with `./fulcrum events examples/shuttle.fcm 1800`.
 
 ## Play and share a work order
 
@@ -98,7 +98,9 @@ In work orders a guard, a timeout and a successful delivery each end the run. Th
 
 Open **Plan** to rename a design, edit its [instructions](plans.md), import a file, copy the text or download a `.fcm` file. Apply replaces the current design only after a successful parse. Undo and redo retain up to 100 design changes in this window. A local draft survives a reload if the browser provides storage for local files. Save a separate file before closing the page or changing devices. Neither a plan nor the draft contains the motion recording.
 
-You can also run the exported design with `build/fulcrum run my-machine.fcm 120`. For a trace at every tick use `build/fulcrum scope my-machine.fcm energy 0 600`. This includes transient peaks the interactive recorder may miss.
+A link can carry a machine too. `workshop/#name=Lever&plan=...` opens the plan in the address, encoded like a form field, `workshop/#order=parcel` opens a work order and `arcade/#game=tram` a game. The names are those of the files in [orders/](../orders) and [games/](../games).
+
+You can also run the exported design with `./fulcrum run my-machine.fcm 120`. For a trace at every tick use `./fulcrum scope my-machine.fcm energy 0 600`. This includes transient peaks the interactive recorder may miss.
 
 ## Keyboard
 
@@ -122,3 +124,5 @@ Tab moves between controls. Arrow keys nudge numeric fields. Shift multiplies a 
 ## Checks
 
 `mise run test-page` needs Node.js 22 and Chromium. Set `CHROMIUM` to the executable if it is not called `chromium`. The test opens the file in a fresh headless profile with the network blocked, draws a part, runs all twenty example plans, delivers the ten work orders, wins the eight games with their recorded runs, compares a saved WAV with the command line and tries eight window sizes.
+
+`mise run site` builds the public pages into `build/site`: the landing page from [site/](../site), the workshop and the arcade.

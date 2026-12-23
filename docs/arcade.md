@@ -4,7 +4,7 @@ A game is a [machine](plans.md) with player-operated buttons, an ordered list of
 
 ## Play in the workshop
 
-Run `mise run workshop` and open `build/fulcrum.html`. Choose **Arcade** or press **Y**. Your machine stays on the bench, paused while you play.
+[Open the arcade](https://onenoted.github.io/blood-fulcrum/arcade/) in your browser. In the workshop choose **Arcade** or press **Y**. Your machine stays on the bench, paused while you play.
 
 Start with **Punch clock**. Hold Down to drive the crank. As the yellow slider crosses the glowing beam, release the button. The brake needs room to stop. The slider must stay in the yellow bay for 0.90 seconds. Try quarter speed to see what the brake does.
 
@@ -38,18 +38,20 @@ The eight built-in games remember the best verified run for each table when the 
 ## Play a recording
 
 ```sh
-build/fulcrum arcade games/tram.fga games/runs/tram.keys
-build/fulcrum arcade games/balance.fga games/runs/balance.keys --json
-build/fulcrum arcade games/swing.fga games/runs/swing.keys --csv
+./fulcrum arcade games/tram.fga games/runs/tram.keys
+./fulcrum arcade games/balance.fga games/runs/balance.keys --json
+./fulcrum arcade games/swing.fga games/runs/swing.keys --csv
 ```
 
 The optional .keys file replaces the recording embedded in the game. With no replacement the command plays the file as saved, including partial runs. CSV contains one row per tick. The first row is the initial state. The remaining rows show the active mask, press count, completed goals, next sensor, progress and target, blocked input, outcome, stars and score.
 
 Open the speaker above the table to preview or save the complete recording, including future moves when you are watching from the start. Rendering leaves your position on the table unchanged. A goal plays a single note. A win sounds a major triad. An unsuccessful round ends with two close low notes. You can play every table with the sound off.
 
-Use `build/fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys` to render the same [stereo track](acoustics.md#score-a-game) offline. Supply a fresh WAV filename and omit the keys file if your game already includes a run.
+Use `./fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys` to render the same [stereo track](acoustics.md#score-a-game) offline. Supply a fresh WAV filename and omit the keys file if your game already includes a run.
 
 ## The eight tables
+
+![Eight machines on the arcade shelf, including the pendulum, the shuttle and the four-jet docking table](arcade.png)
 
 | Game | Controls | To win |
 | --- | --- | --- |
@@ -91,11 +93,11 @@ Finish with a recording whose duration is at most the deadline. The whole game m
 ## Check an entry
 
 ```sh
-build/fulcrum referee games/tram.fga my-run.fga --json
+./fulcrum referee games/tram.fga my-run.fga --json
 ```
 
 Every instruction before the recording must match the reference game, including number spellings. Spacing and blank lines may differ. If either file is invalid or the instructions differ, the referee reports an error. A valid entry can still lose or end before a verdict.
 
-The referee rejects a press that would go over budget. It finishes that tick with the previous button levels and records loss code 7. A saturated solver also ends the run. Guard signals count before goals. A delivery on the final tick is valid.
+The referee rejects a press that would go over budget. It finishes that tick with the previous button levels and the run is lost. A machine that is too much for the solver also ends the run. Guard signals count before goals. A delivery on the final tick is valid.
 
 A win earns a star plus one each for the press and time targets. The score starts at 1000, adds 500 times the unspent fraction of the press budget and 500 times the unused fraction of time. Round each bonus down separately.

@@ -77,8 +77,8 @@ When the centre of mass changes, the original world locations of the other fixtu
 The [echo bench](../examples/echo.fcm) runs a 6 cm disc at 96 m/s in a narrow channel. There is 24 cm of travel between contacts. The first bounce takes 1.25 ms, followed by one every 2.5 ms. The two directional beams each count 200 trips per second.
 
 ```sh
-build/fulcrum impacts examples/echo.fcm 1
-build/fulcrum run examples/echo.fcm 120 --json
+./fulcrum impacts examples/echo.fcm 1
+./fulcrum run examples/echo.fcm 120 --json
 ```
 
 The impact log includes time in seconds, fraction of the tick, both one-based part numbers, contact point, normal, normal and tangential impulses in N·s, and a flag for ticks that reached the event limit.
@@ -103,7 +103,7 @@ timer 30 120 12
 
 To change an instrument in place prefix the instruction with `edit` and insert its ID. For example `edittimer 4 60 120 30` changes the fourth sensor. `discard 3` removes the third and closes the gap. Deleting a watched link or body also removes the affected sensor.
 
-Try `build/fulcrum scope examples/reader.fcm trips 1 150 3` to trace objects crossing the first beam of a [two-gate counter](../examples/reader.fcm). The three lane speeds give crossing ticks 48, 90 and 120. Use `reading` for the live input, `active` for a zero or one, `held` for total seconds high, or `peak` for the largest input. The JSON snapshot includes the last trip, last falling edge and uninterrupted high duration in ticks.
+Try `./fulcrum scope examples/reader.fcm trips 1 150 3` to trace objects crossing the first beam of a [two-gate counter](../examples/reader.fcm). The three lane speeds give crossing ticks 48, 90 and 120. Use `reading` for the live input, `active` for a zero or one, `held` for total seconds high, or `peak` for the largest input. The JSON snapshot includes the last trip, last falling edge and uninterrupted high duration in ticks.
 
 ## Relay circuits
 
@@ -145,4 +145,4 @@ Durations and trip thresholds are whole numbers from 1 to 100000. The sensor and
 - [Spring return](../examples/return.fcm) adds a return spring and reverses the drive on the crank press.
 - [Drawbridge](../examples/drawbridge.fcm) uses a hinged deck, counterweight, supporting spring, safety cable and rolling load.
 
-Run `build/fulcrum run examples/drawbridge.fcm 120` to inspect the deck at one second. Use `--csv` for a trajectory or `--json` for a complete report. A damaged file gives the line and one-based byte column of the bad field or instruction. A plan describes the initial setup. Export a separate trace to keep the simulated motion.
+Run `./fulcrum run examples/drawbridge.fcm 120` to inspect the deck at one second. Use `--csv` for a trajectory or `--json` for a complete report. A damaged file gives the line and one-based byte column of the bad field or instruction. A plan describes the initial setup. Export a separate trace to keep the simulated motion.

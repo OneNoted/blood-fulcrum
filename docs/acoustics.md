@@ -3,9 +3,9 @@
 The pickup observes one completed simulation tick. It reads actual contact impulses, shaft speed and relay changes. Use it as a trace when you want to hear where something changes without plotting every body.
 
 ```sh
-build/fulcrum listen drive 360
-build/fulcrum listen examples/echo.fcm 2
-build/fulcrum listen examples/cart.fcm 252 examples/cart.keys
+./fulcrum listen drive 360
+./fulcrum listen examples/echo.fcm 2
+./fulcrum listen examples/cart.fcm 252 examples/cart.keys
 ```
 
 The optional [button recording](controls.md) starts at tick one. Controls release at the end of the tape if the run continues. The CSV gives tick, absolute time in seconds, the kind of sound by name (clack, roll, whir, hiss, chime, click or note), source ID, secondary ID, fraction of the tick, pitch in hertz, normalized level, horizontal position in metres and the measured value that drives the sound.
@@ -31,9 +31,9 @@ The pickup is a mapping from simulated measurements to sound controls. The frequ
 ## Export a stereo track
 
 ```sh
-build/fulcrum wav drive 360 spindle.wav
-build/fulcrum wav examples/cart.fcm 252 tram.wav examples/cart.keys
-build/fulcrum wav bounce 400 rebound.wav
+./fulcrum wav drive 360 spindle.wav
+./fulcrum wav examples/cart.fcm 252 tram.wav examples/cart.keys
+./fulcrum wav bounce 400 rebound.wav
 ```
 
 Choose a fresh .wav path and a length between 1 and 3600 ticks. Each tick produces 200 stereo frames at 24000 Hz. The result is a standard 16-bit PCM file. Export a little more time than you need to let the final note ring out.
@@ -47,9 +47,9 @@ A strike rings at a pitch that falls with the square root of the reduced mass. I
 Open [Sound in the workshop](workshop.md#record-a-machine) to play with the pickups. The same three plans run from the command line.
 
 ```sh
-build/fulcrum wav examples/carillon.fcm 480 bells.wav
-build/fulcrum listen examples/polybeat.fcm 240
-build/fulcrum wav examples/hammers.fcm 600 chords.wav examples/hammers.keys
+./fulcrum wav examples/carillon.fcm 480 bells.wav
+./fulcrum listen examples/polybeat.fcm 240
+./fulcrum wav examples/hammers.fcm 600 chords.wav examples/hammers.keys
 ```
 
 In [Polybeat](../examples/polybeat.fcm) each disc travels 5.2 metres between contacts. The speeds are 10.4, 7.8 and 5.2 metres per second. Divide the distance by each speed to find the period. After two seconds all three strike together, with the middle disc on the opposite side. The two outer lanes return to their starting ends.
@@ -59,24 +59,33 @@ In [Polybeat](../examples/polybeat.fcm) each disc travels 5.2 metres between con
 ## Score a game
 
 ```sh
-build/fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys
-build/fulcrum score-wav my-run.fga my-run.wav
+./fulcrum score-wav games/tram.fga crossing.wav games/runs/tram.keys
+./fulcrum score-wav my-run.fga my-run.wav
 ```
 
 Choose a fresh filename. Supply a [game](arcade.md) containing a run or give a separate recording as the last argument. The score starts at the first tick and ends at the earlier of the last recorded input and the result. It includes up to 48 extra blocks of decay within the two-minute file limit. Input files remain unchanged.
 
 Scored trials add a 392 Hz note on an intermediate goal, a C major chord on a win or a low minor second on a loss. These start exactly at the closing boundary of the relevant tick. The judge reports each change once. A repeated call after a terminal result returns an empty pickup.
 
-## Use from Blood or WebAssembly
+## Use it from Blood
 
-In Blood, call `listen(world, solver)` after `tick`. The resulting `Pickup` contains `count` valid `Cue` entries. Consume them before the next tick if every change matters.
+```blood
+let mixer = fulcrum.Mixer.new()
+let pcm = std.bytes.Bytes.new()
+for _ in 0..240 {
+    solver.tick(mut world)
+    fulcrum.push_pcm(mut pcm, mixer.render(solver.listen(world))?)
+}
+```
+
+`solver.listen(world)` returns the cues of the tick that just ended. `mixer.render(cues)` turns them into 400 samples, left and right in turn. Render an empty list to let the sound decay. For a puzzle or a game call `attempt.listen()` after each tick, which adds the notes for goals and results. `push_wav_header(mut out, frames)` writes the 44 bytes that belong before the samples of a WAV file.
+
+## Use it from WebAssembly
 
 `listen_tick(frame, count, body, localX, localY, targetX, targetY, impacts, 290, sounds, acoustic_words())` advances the machine once and writes both the [flight log](wasm.md#flight-records) and sound events. Pass body zero for hands-off playback. The other arguments specify a world-space grip target and a body-local grip point. The output buffers hold doubles. The first sound word is the count, followed by eight values per event in CSV order, omitting tick and absolute time.
 
-In Blood, keep one `Mixer` and call `render_audio(mut mixer, pickup, mut samples)` per tick. The output is 400 interleaved floating-point samples starting with left. Pass an empty `Pickup` to let a sound decay without advancing a machine.
-
-In WebAssembly, start with a zeroed array of `mixer_words()` doubles. Pass it to `mix_audio(mixer, 340, sounds, 2369, samples, 400)`. Save the mixer state alongside the world to resume a recording without a seam. The first four words hold the format version, block count, dropped voices and active voices. The remaining fields hold oscillator, envelope and noise states. Failed calls leave the mixer and samples untouched.
+Start with a zeroed array of `mixer_words()` doubles. Pass it to `mix_audio(mixer, 340, sounds, 2369, samples, 400)`. Save the mixer state alongside the world to resume a recording without a seam. The first four words hold the format version, block count, dropped voices and active voices. The remaining fields hold oscillator, envelope and noise states. Failed calls leave the mixer and samples untouched.
 
 For WAV output, write the 44 bytes from `audio_header(ticks, output, 44)` followed by each 800-byte block from `audio_pcm(samples, 400, output, 800)`. The sample rate is available from `audio_rate()`.
 
-For a scored simulation use `listen_trial(world, solver, trial)` immediately after stepping the trial in Blood. In a WebAssembly host use [listen_order or listen_game](wasm.md#audio) to step and read once.
+For a scored simulation use [listen_order or listen_game](wasm.md#audio), which step and listen in one call.
