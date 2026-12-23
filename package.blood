@@ -1,7 +1,7 @@
 Package {
     name: "fulcrum.cli"
     src: "cli"
-    entry: "fulcrum.cli.main"
+    entry: "fulcrum.main"
     deps: [Dep { name: "fulcrum" }]
     caps: [.Env, .Fs, .Stdio]
 }

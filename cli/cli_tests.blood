@@ -4,19 +4,14 @@ priv const CART: str = "fulcrum 1 0\ngravity 0 0\nbox 0 0 1 1 0 1 0 0\nbutton 2\
 priv const ORDER: str = "fulcrum 1 0\ntimer 2 6 1\norder 1 16 2 1 10\nallow ground\ntrip 1 1\nbuild\n"
 priv const GAME: str = "fulcrum 1 0\nbutton 2\narcade 1 10 2 1 4\nhold 1 2\nplay 1 0\n"
 
-priv fn run(args: Vec<str>) -> str needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } {
-    let out = std.io.StdoutWriter.new()
+priv fn output(
+    args: Vec<str>,
+) -> str needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } fails { std.Malformed } {
     std.sys.Stdio.Capture.clear_stdout()
-    try {
-        obey(cli.parse<Command>(args)?, mut out)?
-        out.finish()?
-        std.sys.Stdio.Capture.stdout_text()?
-    } catch {
-        Refused { why } => "refused: $why",
-        std.sys.IoError { path, kind } => "io: $path $kind",
-        cli.Usage { message, .. } => "usage: $message",
-        std.Malformed { .. } => "malformed",
-    }
+    std.sys.Stdio.Capture.clear_stderr()
+    let status = run(args)
+    let text = std.sys.Stdio.Capture.stdout_text()?
+    if status == 0 { text } else { "$status $text${std.sys.Stdio.Capture.stderr_text()?}" }
 }
 
 priv fn write_files() needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -30,68 +25,68 @@ priv fn write_files() needs { std.sys.Fs } fails { std.sys.IoError } {
 test "a run prints a table, CSV or JSON" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         write_files()?
-        assert run(["run", "throw", "120"]).starts_with("Tick 120   1.0 s    0 contacting pairs\n1    (0.0, 4.095) m")
-        let csv = run(["run", "cart.fcm", "2", "--csv"]).lines()
+        assert output(["run", "throw", "120"])?.starts_with("Tick 120   1.0 s    0 contacting pairs\n1    (0.0, 4.095) m")
+        let csv = output(["run", "cart.fcm", "2", "--csv"])?.lines()
         assert csv.len() == 4 && csv[0] == "tick,id,x,y,angle,vx,vy,spin" && csv[3] == "2,1,0.0,0.0,0.0,0.0,0.0,0.0"
-        assert run(["run", "press", "1", "--json"]).contains("{\"joint\":\"guide\",")
-        assert run(["play", "cart.fcm", "cart.keys"]).contains("Relay 1   high   1 rises   2 applications")
+        assert output(["run", "press", "1", "--json"])?.contains("{\"joint\":\"guide\",")
+        assert output(["play", "cart.fcm", "cart.keys"])?.contains("Relay 1   high   1 rises   2 applications")
     }
 }
 
 test "a mistake in a file is shown where it is" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.write_text("bad.fcm", "fulcrum 1 0\n\tdisc 0 0 x 1 0 0\n")?
-        assert run(["run", "bad.fcm", "1"]) ==
-            "refused: bad.fcm:2:11: invalid decimal number\n   disc 0 0 x 1 0 0\n            ^"
-        assert run(["run", "nothing", "1"]) == "refused: nothing: no such plan or demo, see --help"
-        assert run(["run", "throw", "14401"]) == "refused: at most 14400 ticks per run"
-        assert run(["mass", "disc", "0", "0", "nan", "1"]).starts_with("refused: arguments: invalid decimal number")
-        assert run(["run", "throw", "many"]).starts_with("usage: ")
+        assert output(["run", "bad.fcm", "1"])? ==
+            "2 error: bad.fcm:2:11: invalid decimal number\n   disc 0 0 x 1 0 0\n            ^\n"
+        assert output(["run", "nothing", "1"])? == "2 error: nothing: no such plan or demo, see --help\n"
+        assert output(["run", "throw", "14401"])? == "2 error: at most 14400 ticks per run\n"
+        assert output(["mass", "disc", "0", "0", "nan", "1"])?.starts_with("2 error: arguments: invalid decimal number")
+        assert output(["run", "throw", "many"])?.starts_with("2 error: invalid value 'many'")
     }
 }
 
 test "orders and games are judged from their files" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         write_files()?
-        assert run(["judge", "order.fjo"]).starts_with("Delivered    2/16 ticks    0/2 credits\n  1   trip S1 × 1   done at tick 2\n3/3 stars")
-        assert run(["judge", "order.fjo", "--csv"]).ends_with("2,1,0,0,0,delivered,3,1937\n")
-        assert run(["verify", "order.fjo", "order.fjo", "--json"]).contains("\"delivered\":true,\"tick\":2,")
-        assert run(["arcade", "game.fga"]).starts_with("In progress    0/10 ticks")
-        assert run(["arcade", "game.fga", "win.keys"]).starts_with("Delivered    3/10 ticks    1/2 presses")
+        assert output(["judge", "order.fjo"])?.starts_with("Delivered    2/16 ticks    0/2 credits\n  1   trip S1 × 1   done at tick 2\n3/3 stars")
+        assert output(["judge", "order.fjo", "--csv"])?.ends_with("2,1,0,0,0,delivered,3,1937\n")
+        assert output(["verify", "order.fjo", "order.fjo", "--json"])?.contains("\"delivered\":true,\"tick\":2,")
+        assert output(["arcade", "game.fga"])?.starts_with("In progress    0/10 ticks")
+        assert output(["arcade", "game.fga", "win.keys"])?.starts_with("Delivered    3/10 ticks    1/2 presses")
         std.sys.write_text("easy.fga", GAME.replace("hold 1 2", "hold 1 1"))?
-        assert run(["referee", "game.fga", "easy.fga"]).contains("the supplied machine or work order has changed")
+        assert output(["referee", "game.fga", "easy.fga"])?.contains("the supplied machine or work order has changed")
     }
 }
 
 test "sound goes into a new WAV file and never over an old one" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
-        assert run(["wav", "drive", "12", "spin.wav"]).starts_with("Wrote 2400 stereo frames at 24000 Hz to spin.wav")
+        assert output(["wav", "drive", "12", "spin.wav"])?.starts_with("Wrote 2400 stereo frames at 24000 Hz to spin.wav")
         let wav = std.sys.Fs.read("spin.wav")?
         assert wav.len() == 44 + 2400 * 4 && wav.view_of()[0..4] == b"RIFF"
-        assert run(["wav", "drive", "12", "spin.wav"]) == "refused: spin.wav: already exists"
-        assert run(["wav", "drive", "12", "spin.mp3"]) == "refused: spin.mp3: expected a name ending in .wav"
+        assert output(["wav", "drive", "12", "spin.wav"])? == "2 error: spin.wav: already exists\n"
+        assert output(["wav", "drive", "12", "spin.mp3"])? == "2 error: spin.mp3: expected a name ending in .wav\n"
     }
 }
 
 test "measurements answer in rows" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         write_files()?
-        assert run(["scope", "throw", "y", "1", "120", "120"]).starts_with("tick,time,value\n0,0.0,3.0\n120,1.0,4.09")
-        assert run(["scope", "throw", "load", "1", "3"]) == "refused: this machine has no such part to measure: 1"
-        assert run(["dyno", "drive", "1", "120", "4", "5"]).contains("120 ticks at cap")
-        assert run(["dyno", "drive", "1", "0", "4", "5"]).starts_with("refused: use 1 to 14400")
-        assert run(["impacts", "throw", "3"]) == "refused: choose a plan with 'flight 1'"
-        assert run(["events", "order.fjo", "3"]).starts_with("refused: order.fjo:3:1: unknown instruction")
+        assert output(["scope", "throw", "y", "1", "120", "120"])?.starts_with("tick,time,value\n0,0.0,3.0\n120,1.0,4.09")
+        assert output(["scope", "throw", "load", "1", "3"])? == "2 error: this machine has no such part to measure: 1\n"
+        assert output(["dyno", "drive", "1", "120", "4", "5"])?.contains("120 ticks at cap")
+        assert output(["dyno", "drive", "1", "0", "4", "5"])?.starts_with("2 error: use 1 to 14400")
+        assert output(["impacts", "throw", "3"])? == "2 error: choose a plan with 'flight 1'\n"
+        assert output(["events", "order.fjo", "3"])?.starts_with("2 error: order.fjo:3:1: unknown instruction")
     }
 }
 
 test "shapes on the command line follow the plan format" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
-        assert run(["mass", "box", "0", "0", "2", "3", "10", "2"]) == "Area 6.0 m²   mass 12.0 kg   inertia 13.0 kg·m²\n"
-        assert run(["contact", "disc", "0", "0", "1", "disc", "9", "0", "1"]) == "Separated\n"
-        assert run(["sweep", "disc", "0", "0", "1", "4", "0", "disc", "5", "0", "1", "0", "0"]).starts_with("Contact at 75.0%")
-        assert run(["cast", "exchange", "1", "8", "0"]).ends_with("part 1 meets part 2 on body 2\n")
-        assert run(["strike", "disc", "-1", "0", "1", "2", "4", "0", "0", "disc", "1", "0", "1", "2", "-2", "0", "0", "1", "0"])
+        assert output(["mass", "box", "0", "0", "2", "3", "10", "2"])? == "Area 6.0 m²   mass 12.0 kg   inertia 13.0 kg·m²\n"
+        assert output(["contact", "disc", "0", "0", "1", "disc", "9", "0", "1"])? == "Separated\n"
+        assert output(["sweep", "disc", "0", "0", "1", "4", "0", "disc", "5", "0", "1", "0", "0"])?.starts_with("Contact at 75.0%")
+        assert output(["cast", "exchange", "1", "8", "0"])?.ends_with("part 1 meets part 2 on body 2\n")
+        assert output(["strike", "disc", "-1", "0", "1", "2", "4", "0", "0", "disc", "1", "0", "1", "2", "-2", "0", "0", "1", "0"])?
             .contains("A   (-2.0, 0.0) m/s")
     }
 }

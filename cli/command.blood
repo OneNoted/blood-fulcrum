@@ -1,0 +1,217 @@
+namespace fulcrum.cli
+
+@derive(cli.Command)
+@cli.Command(
+    name: "fulcrum",
+    about: "Build machines from text plans, run them at 120 ticks per second and measure every part",
+    after_help: "MACHINE is a .fcm plan or a demo: throw, exchange, bounce, ramp, tower, rack, pendulum, cable, spring,\nchain, bridge, drive, gears, press, eccentric, turnstile.\n\nSHAPE is disc X Y RADIUS or box X Y WIDTH HEIGHT DEGREES. BODY is SHAPE DENSITY VX VY SPIN.\nLengths are in metres, density in kg/m2 (0 fixes a body), spin in rad/s, counterclockwise.",
+)
+priv enum Command {
+    @cli.Command(help: "Simulate a machine and print where every body ends up")
+    Run {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+        @cli.Command(help: "Print the final state as JSON", conflicts: "csv")
+        json: bool
+        @cli.Command(help: "Print every body at every tick as CSV")
+        csv: bool
+    }
+    @cli.Command(help: "Simulate a machine while a .keys recording presses its buttons")
+    Play {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "A .keys recording") keys: str
+        @cli.Command(help: "Print the final state as JSON", conflicts: "csv")
+        json: bool
+        @cli.Command(help: "Print every body at every tick as CSV")
+        csv: bool
+    }
+    @cli.Command(help: "Run a work order, with an optional file of building instructions")
+    Judge {
+        @cli.Command(positional: true, help: "A .fjo work order") order: str
+        @cli.Command(positional: true, help: "Building instructions to add") build: Option<str>
+        @cli.Command(help: "Print the verdict as JSON", conflicts: "csv")
+        json: bool
+        @cli.Command(help: "Print the score at every tick as CSV")
+        csv: bool
+    }
+    @cli.Command(help: "Judge somebody's work order after checking that they left its terms alone")
+    Verify {
+        @cli.Command(positional: true, help: "A .fjo work order") order: str
+        @cli.Command(positional: true, help: "The file to check") entry: str
+        @cli.Command(help: "Print the verdict as JSON")
+        json: bool
+    }
+    @cli.Command(help: "Score an arcade run, with an optional .keys recording")
+    Arcade {
+        @cli.Command(positional: true, help: "A .fga game") game: str
+        @cli.Command(positional: true, help: "A .keys recording") keys: Option<str>
+        @cli.Command(help: "Print the verdict as JSON", conflicts: "csv")
+        json: bool
+        @cli.Command(help: "Print the score at every tick as CSV")
+        csv: bool
+    }
+    @cli.Command(help: "Score somebody's arcade run after checking that they left the game alone")
+    Referee {
+        @cli.Command(positional: true, help: "A .fga game") game: str
+        @cli.Command(positional: true, help: "The file to check") entry: str
+        @cli.Command(help: "Print the verdict as JSON")
+        json: bool
+    }
+    @cli.Command(help: "Drive a pin through phases of TICKS SPEED TORQUE and measure the work done")
+    Dyno {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "Number of the pin in the plan") pin: u64
+        @cli.Command(positional: true, allow_non_letter_hyphens: true, help: "TICKS SPEED TORQUE for each phase") phases: Vec<f64>
+        @cli.Command(help: "Print the readings as JSON", conflicts: "csv")
+        json: bool
+        @cli.Command(help: "Print the shaft at every tick as CSV")
+        csv: bool
+    }
+    @cli.Command(help: "Record one signal of a machine, body, link, sensor or relay as CSV")
+    Scope {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true) signal: fulcrum.Signal
+        @cli.Command(positional: true, help: "Number of the body, link, sensor or relay; 0 for the machine")
+        id: u64
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+        @cli.Command(positional: true, default: "1", help: "Ticks between two rows") stride: u64
+    }
+    @cli.Command(help: "List every sensor and relay that switches as CSV")
+    Events {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+    }
+    @cli.Command(help: "List every impact of a free disc within a tick as CSV")
+    Impacts {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+    }
+    @cli.Command(help: "Predict the path of a disc launched from its place as CSV")
+    Aim {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "Number of the body in the plan") body: u64
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) vx: f64
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) vy: f64
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) spin: f64
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+    }
+    @cli.Command(help: "Find what a body meets first when moved in a straight line")
+    Cast {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "Number of the body in the plan") body: u64
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) dx: f64
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) dy: f64
+        @cli.Command(help: "Print the first contact as JSON")
+        json: bool
+    }
+    @cli.Command(help: "List what a machine sounds like as CSV")
+    Listen {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+        @cli.Command(positional: true, help: "A .keys recording") keys: Option<str>
+    }
+    @cli.Command(help: "Render the sound of a machine as a stereo WAV file")
+    Wav {
+        @cli.Command(positional: true, help: "A .fcm plan or the name of a demo") machine: str
+        @cli.Command(positional: true, help: "How long to run, 120 ticks to the second") ticks: u64
+        @cli.Command(positional: true, help: "The new .wav file") out: str
+        @cli.Command(positional: true, help: "A .keys recording") keys: Option<str>
+    }
+    @cli.Command(help: "Render the sound of an arcade run as a stereo WAV file")
+    ScoreWav {
+        @cli.Command(positional: true, help: "A .fga game") game: str
+        @cli.Command(positional: true, help: "The new .wav file") out: str
+        @cli.Command(positional: true, help: "A .keys recording") keys: Option<str>
+    }
+    @cli.Command(help: "Find area, mass and moment of inertia: SHAPE DENSITY")
+    Mass {
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) words: Vec<str>
+        @cli.Command(help: "Print JSON")
+        json: bool
+    }
+    @cli.Command(help: "Find where two shapes touch: SHAPE SHAPE")
+    Contact {
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) words: Vec<str>
+        @cli.Command(help: "Print JSON")
+        json: bool
+    }
+    @cli.Command(help: "Find when two moving shapes first touch: SHAPE DX DY SHAPE DX DY")
+    Sweep {
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) words: Vec<str>
+        @cli.Command(help: "Print JSON")
+        json: bool
+    }
+    @cli.Command(help: "Collide two bodies: BODY BODY BOUNCE GRIP")
+    Strike {
+        @cli.Command(positional: true, allow_non_letter_hyphens: true) words: Vec<str>
+        @cli.Command(help: "Print JSON")
+        json: bool
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let out = std.io.StdoutWriter.new()
+        obey(cli.parse<Command>(args)?, mut out)?
+        out.finish()?
+        0
+    } catch {
+        Refused { why } => {
+            std.sys.Stdio.eprintln("error: $why")
+            2
+        },
+        std.sys.IoError { kind: .BrokenPipe, .. } => 0,
+        std.sys.IoError { kind, path } => {
+            std.sys.Stdio.eprintln("error: $path: $kind")
+            1
+        },
+        usage => cli.report(usage),
+    }
+}
+
+priv fn obey(
+    move command: Command,
+    mut out: std.io.StdoutWriter,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Refused, std.sys.IoError } {
+    match move command {
+        .Run { machine, ticks, json, csv } => {
+            let limit = run_length(ticks)?
+            simulate(open_machine(machine)?, fulcrum.Tape {}, limit, format_of(json, csv), mut out)?
+        },
+        .Play { machine, keys, json, csv } => {
+            let w = open_machine(machine)?
+            let tape = open_tape(keys, w)?
+            let ticks = tape.len()
+            simulate(move w, move tape, ticks, format_of(json, csv), mut out)?
+        },
+        .Judge { order, build, json, csv } => judge(order, build, format_of(json, csv), mut out)?,
+        .Verify { order, entry, json } => verify(order, entry, json, mut out)?,
+        .Arcade { game, keys, json, csv } => arcade(game, keys, format_of(json, csv), mut out)?,
+        .Referee { game, entry, json } => referee(game, entry, json, mut out)?,
+        .Dyno { machine, pin, phases, json, csv } =>
+            measure_shaft(open_machine(machine)?, pin, phases, format_of(json, csv), mut out)?,
+        .Scope { machine, signal, id, ticks, stride } =>
+            record_signal(open_machine(machine)?, signal, id, run_length(ticks)?, stride, mut out)?,
+        .Events { machine, ticks } => list_events(open_machine(machine)?, run_length(ticks)?, mut out)?,
+        .Impacts { machine, ticks } => list_impacts(open_machine(machine)?, run_length(ticks)?, mut out)?,
+        .Aim { machine, body, vx, vy, spin, ticks } =>
+            predict(open_machine(machine)?, body, fulcrum.xy(vx, vy), spin, ticks, mut out)?,
+        .Cast { machine, body, dx, dy, json } =>
+            cast_body(open_machine(machine)?, body, fulcrum.xy(dx, dy), json, mut out)?,
+        .Listen { machine, ticks, keys } => {
+            let w = open_machine(machine)?
+            let tape = open_optional_tape(keys, w)?
+            list_sounds(move w, tape, run_length(ticks)?, mut out)?
+        },
+        .Wav { machine, ticks, out: path, keys } => {
+            let w = open_machine(machine)?
+            let tape = open_optional_tape(keys, w)?
+            render_machine(move w, tape, ticks, path, mut out)?
+        },
+        .ScoreWav { game, out: path, keys } => render_game(open_game(game, keys)?, path, mut out)?,
+        .Mass { words, json } => show_mass(words, json, mut out)?,
+        .Contact { words, json } => show_contact(words, json, mut out)?,
+        .Sweep { words, json } => show_sweep(words, json, mut out)?,
+        .Strike { words, json } => show_strike(words, json, mut out)?,
+    }
+}
