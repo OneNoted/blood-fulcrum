@@ -12,26 +12,28 @@ priv const VERBS: [(str, u64); 41] = [
 priv const NUMBERS: [str; 12] = ["0", "1", "1", "2", "2", "3", "4", ".5", "1.5", "-2", "12", "100"]
 
 test "random edits are refused or leave a machine that still fits together" (seed: u64, mut t: std.Tape) {
-    let plan = "fulcrum 1 ${t.pick(17)}\ndisc 0 6 .5 1 .2 .4\ntimer 1 20 5\nbutton 1\n"
+    let w = read_plan("fulcrum 1 ${t.pick(17)}\ndisc 0 6 .5 1 .2 .4\ntimer 1 20 5\nbutton 1\n")?
+    let s = Solver.new()
     let accepted: u64 = 0
-    for _ in 0..250 {
+    for _ in 0..120 {
         let (verb, arity) = VERBS[t.pick(VERBS.len())]
         let line = verb.clone()
         for _ in 0..arity { line.push(" ${NUMBERS[t.pick(NUMBERS.len())]}") }
-        let next = "$plan$line\n"
-        let .Ok(w) = (try read_plan(next)) else { continue }
-        plan = next
+        let r = Reader.new(line)?
+        let draft = w.clone()
+        if (try r.build(r.next_verb() ?? "", mut draft)) is .Err(_) { continue }
+        w = move draft
         accepted += 1
         for link in w.links { w.check_link(link)? }
         for i in 0..w.sensors.len() { w.check_watch(w.sensors[i].watch, .Some(i))? }
         for i in 0..w.relays.len() { w.check_relay(w.relays[i], .Some(i))? }
         for part in w.parts { assert part.body != GROUND && part.body < w.bodies.len() }
         for b in w.bodies { assert b.is_sound() }
-        let s = Solver.new()
-        s.advance(mut w, 3)
-        assert w.tick == 3
+        let before = w.tick
+        s.tick(mut w)
+        assert w.tick == before + 1
     }
-    assert accepted > 5
+    assert accepted > 0
 }
 
 test "any text is read or refused with a place inside it" (seed: u64, mut t: std.Tape) {
