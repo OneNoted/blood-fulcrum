@@ -122,7 +122,7 @@ nav a { padding:10px 0 }
 #terminal h3 { margin-top:1.9rem }
 #terminal h3+p { margin-top:.35rem }
 pre { overflow-x:auto; border-radius:6px; font:14.500px/1.6 var(--mono) }
-.words pre { margin-top:1rem; padding:14px 18px; border:1px solid var(--rule); background:var(--paper) }
+.words pre { margin-top:1rem; padding:14px 16px; font-size:13.2px; border:1px solid var(--rule); background:var(--paper) }
 .screen { padding:22px 26px; background:var(--deep); color:#cfe2d6 }
 .screen b { color:var(--gold); font-weight:400 }
 
